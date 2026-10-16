@@ -115,6 +115,7 @@ class MainActivity : ComponentActivity() {
     private var errorMessage by mutableStateOf<String?>(null)
     private var infoMessage by mutableStateOf<String?>(null)
     private var selectedScreen by mutableStateOf(AppScreen.Overview)
+    private var selectedUserId by mutableStateOf<Int?>(null)
     private var dashboard by mutableStateOf(JSONObject())
     private var devices by mutableStateOf(emptyList<JSONObject>())
     private var users by mutableStateOf(emptyList<JSONObject>())
@@ -155,6 +156,7 @@ class MainActivity : ComponentActivity() {
                         dashboard = dashboard,
                         devices = devices,
                         users = users,
+                        selectedUserId = selectedUserId,
                         dnsRules = dnsRules,
                         network = network,
                         firewall = firewall,
@@ -165,6 +167,7 @@ class MainActivity : ComponentActivity() {
                         errorMessage = errorMessage,
                         infoMessage = infoMessage,
                         onNavigate = ::navigate,
+                        onOpenUserSettings = ::openUserSettings,
                         onRefresh = ::refreshCurrent,
                         onAction = ::runAction,
                         onSaveNetwork = ::saveNetwork,
@@ -218,6 +221,7 @@ class MainActivity : ComponentActivity() {
                     requiresTotp = false
                     authenticated = true
                     selectedScreen = AppScreen.Overview
+                    selectedUserId = null
                     refreshData()
                     infoMessage = "Connected successfully."
                 } else {
@@ -259,19 +263,27 @@ class MainActivity : ComponentActivity() {
         when (selectedScreen) {
             AppScreen.Firewall -> loadFirewall()
             AppScreen.Logs -> loadSystemLogs()
-            AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> refreshData()
+            AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> refreshData()
         }
     }
 
     private fun navigate(screen: AppScreen) {
         selectedScreen = screen
+        if (screen != AppScreen.UserSettings) selectedUserId = null
         errorMessage = null
         infoMessage = null
         when (screen) {
             AppScreen.Firewall -> loadFirewall()
             AppScreen.Logs -> loadSystemLogs()
-            AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> Unit
+            AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> Unit
         }
+    }
+
+    private fun openUserSettings(userId: Int) {
+        selectedUserId = userId
+        selectedScreen = AppScreen.UserSettings
+        errorMessage = null
+        infoMessage = null
     }
 
     private fun loadFirewall() {
@@ -383,7 +395,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class AppScreen(val label: String) {
-    Overview("Overview"), Devices("Devices"), Users("Users"), DNS("DNS"), More("More"),
+    Overview("Overview"), Devices("Devices"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), More("More"),
     Network("Network"), Firewall("Firewall"), Logs("System Logs"), Settings("Settings")
 }
 
@@ -592,6 +604,7 @@ private fun MainShell(
     dashboard: JSONObject,
     devices: List<JSONObject>,
     users: List<JSONObject>,
+    selectedUserId: Int?,
     dnsRules: List<JSONObject>,
     network: JSONObject,
     firewall: JSONObject,
@@ -602,6 +615,7 @@ private fun MainShell(
     errorMessage: String?,
     infoMessage: String?,
     onNavigate: (AppScreen) -> Unit,
+    onOpenUserSettings: (Int) -> Unit,
     onRefresh: () -> Unit,
     onAction: (String, Boolean, suspend () -> Unit) -> Unit,
     onSaveNetwork: (JSONObject) -> Unit,
@@ -609,8 +623,9 @@ private fun MainShell(
     onLogout: () -> Unit,
     onClearMessage: () -> Unit
 ) {
-    BackHandler(enabled = selected in setOf(AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings)) {
-        onNavigate(AppScreen.More)
+    val selectedUser = users.firstOrNull { it.optInt("id") == selectedUserId }
+    BackHandler(enabled = selected in setOf(AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings)) {
+        onNavigate(if (selected == AppScreen.UserSettings) AppScreen.Users else AppScreen.More)
     }
     Scaffold(
         containerColor = Canvas,
@@ -623,8 +638,8 @@ private fun MainShell(
                     }
                 },
                 navigationIcon = {
-                    if (selected in setOf(AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings)) {
-                        IconButton(onClick = { onNavigate(AppScreen.More) }) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") }
+                    if (selected in setOf(AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings)) {
+                        IconButton(onClick = { onNavigate(if (selected == AppScreen.UserSettings) AppScreen.Users else AppScreen.More) }) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") }
                     }
                 },
                 actions = {
@@ -637,7 +652,7 @@ private fun MainShell(
             NavigationBar(containerColor = Color.White) {
                 listOf(AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.DNS, AppScreen.More).forEach { destination ->
                     NavigationBarItem(
-                        selected = selected == destination || (selected in setOf(AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings) && destination == AppScreen.More),
+                        selected = selected == destination || (selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected in setOf(AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings) && destination == AppScreen.More),
                         onClick = { onNavigate(destination) },
                         icon = { Icon(destination.icon(), contentDescription = destination.label) },
                         label = { Text(destination.label, fontSize = 10.sp) },
@@ -657,7 +672,8 @@ private fun MainShell(
             when (selected) {
                 AppScreen.Overview -> OverviewScreen(dashboard, devices, users, busy, onNavigate)
                 AppScreen.Devices -> DevicesScreen(devices, users, busy, onAction)
-                AppScreen.Users -> UsersScreen(users, busy, onAction)
+                AppScreen.Users -> UsersScreen(users, busy, onAction, onOpenUserSettings)
+                AppScreen.UserSettings -> if (selectedUser != null) UserSettingsScreen(selectedUser, busy, onAction, onNavigate) else EmptyState("User not found", "Refresh the user list and try again.")
                 AppScreen.DNS -> DnsScreen(dnsRules, busy, onAction)
                 AppScreen.Network -> NetworkScreen(network, busy, onSaveNetwork)
                 AppScreen.More -> MoreScreen(serverUrl, onNavigate, onLogout)
@@ -672,7 +688,7 @@ private fun MainShell(
 private fun AppScreen.icon() = when (this) {
     AppScreen.Overview -> Icons.Filled.Dashboard
     AppScreen.Devices -> Icons.Filled.Devices
-    AppScreen.Users -> Icons.Filled.People
+    AppScreen.Users, AppScreen.UserSettings -> Icons.Filled.People
     AppScreen.DNS -> Icons.Filled.Dns
     AppScreen.More -> Icons.Filled.MoreHoriz
     AppScreen.Network -> Icons.Filled.Speed
@@ -823,7 +839,7 @@ private fun DeviceCard(device: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: 
 }
 
 @Composable
-private fun UsersScreen(users: List<JSONObject>, busy: Boolean, onAction: (String, Boolean, suspend () -> Unit) -> Unit) {
+private fun UsersScreen(users: List<JSONObject>, busy: Boolean, onAction: (String, Boolean, suspend () -> Unit) -> Unit, onOpenUserSettings: (Int) -> Unit) {
     var query by remember { mutableStateOf("") }
     var topUpUser by remember { mutableStateOf<JSONObject?>(null) }
     var addUser by remember { mutableStateOf(false) }
@@ -839,7 +855,7 @@ private fun UsersScreen(users: List<JSONObject>, busy: Boolean, onAction: (Strin
                 UserCard(user, onBlock = { block ->
                     val id = user.optInt("id")
                     onAction(if (block) "User access blocked." else "User admin block cleared.", true) { apiPatchCompat("/api/users/$id", JSONObject().put("block", block)) }
-                }, onTopUp = { topUpUser = user })
+                }, onTopUp = { topUpUser = user }, onOpenSettings = { onOpenUserSettings(user.optInt("id")) })
             }
             if (filtered.isEmpty()) item { EmptyState("No users found", "Try a different search or refresh the dashboard.") }
         }
@@ -858,7 +874,7 @@ private fun UsersScreen(users: List<JSONObject>, busy: Boolean, onAction: (Strin
 }
 
 @Composable
-private fun UserCard(user: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: () -> Unit) {
+private fun UserCard(user: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: () -> Unit, onOpenSettings: () -> Unit) {
     val name = user.optString("name").ifBlank { "Unnamed user" }
     val allowance = user.optDouble("allowance_gb", 0.0)
     val used = user.optDouble("used_gb", 0.0)
@@ -872,8 +888,8 @@ private fun UserCard(user: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: () -
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(name, fontWeight = FontWeight.Bold, color = Ink, fontSize = 16.sp)
-                    Text("User #${user.optInt("id")} · ${user.optInt("devicesCount", user.optJSONArray("devices")?.length() ?: 0)} devices", color = Muted, fontSize = 12.sp)
+                    Text(name, modifier = Modifier.clickable(onClick = onOpenSettings), fontWeight = FontWeight.Bold, color = Blue, fontSize = 16.sp)
+                    Text("User #${user.optInt("id")} · ${user.optInt("devicesCount", user.optJSONArray("devices")?.length() ?: 0)} devices · Tap name for settings", color = Muted, fontSize = 11.sp)
                 }
                 if (user.optBoolean("protected", false)) StatusPill("SYSTEM", Blue)
                 else if (user.optBoolean("guest", false)) StatusPill("GUEST", Amber)
@@ -888,6 +904,196 @@ private fun UserCard(user: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: () -
                 OutlinedButton(onClick = onTopUp, modifier = Modifier.weight(1f), enabled = !user.optBoolean("protected", false)) { Text("Top up") }
                 Button(onClick = { onBlock(!adminBlocked) }, modifier = Modifier.weight(1f), enabled = !user.optBoolean("protected", false), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = if (adminBlocked) Mint else Ink)) { Text(if (adminBlocked) "Unblock" else "Block") }
             }
+        }
+    }
+}
+
+@Composable
+private fun UserSettingsScreen(
+    user: JSONObject,
+    busy: Boolean,
+    onAction: (String, Boolean, suspend () -> Unit) -> Unit,
+    onNavigate: (AppScreen) -> Unit
+) {
+    val userId = user.optInt("id")
+    var name by remember(userId) { mutableStateOf(user.optString("name")) }
+    var quotaMode by remember(userId) { mutableStateOf(user.optString("quota_mode", "auto").ifBlank { "auto" }) }
+    var fixedGb by remember(userId) { mutableStateOf(user.optDouble("fixed_gb", 10.0).toEditable()) }
+    var limitDown by remember(userId) { mutableStateOf(user.optDouble("limit_down_mbps", 0.0).toEditable()) }
+    var limitUp by remember(userId) { mutableStateOf(user.optDouble("limit_up_mbps", 0.0).toEditable()) }
+    var historyDays by remember(userId) { mutableStateOf(if (user.isNull("history_days")) "" else user.optInt("history_days").toString()) }
+    var dnsServer by remember(userId) { mutableStateOf(user.optString("dns_server", "")) }
+    var exemptQuota by remember(userId) { mutableStateOf(user.optBoolean("exempt_quota", false)) }
+    var vpnBypass by remember(userId) { mutableStateOf(user.optBoolean("vpn_bypass", false)) }
+    var throttleEnabled by remember(userId) { mutableStateOf(user.optBoolean("daily_throttle_enabled", false)) }
+    var dailyLimit by remember(userId) { mutableStateOf(user.optDouble("daily_throttle_limit_gb", 5.0).toEditable()) }
+    var throttleDown by remember(userId) { mutableStateOf(user.optDouble("throttle_download_speed_mbps", 10.0).toEditable()) }
+    var throttleUp by remember(userId) { mutableStateOf(user.optDouble("throttle_upload_speed_mbps", 2.0).toEditable()) }
+    val devices = user.optJSONArray("devices").toObjectList()
+    val used = user.optDouble("used_gb", 0.0)
+    val allowance = user.optDouble("allowance_gb", 0.0)
+    val todayUsed = user.optDouble("today_usage_gb", 0.0)
+    val quotaPercent = if (allowance > 0) (used / allowance).toFloat().coerceIn(0f, 1f) else 0f
+    val parsedFixed = fixedGb.trim().toDoubleOrNull()
+    val parsedDown = limitDown.trim().toDoubleOrNull()
+    val parsedUp = limitUp.trim().toDoubleOrNull()
+    val parsedDailyLimit = dailyLimit.trim().toDoubleOrNull()
+    val parsedThrottleDown = throttleDown.trim().toDoubleOrNull()
+    val parsedThrottleUp = throttleUp.trim().toDoubleOrNull()
+    val parsedHistory = historyDays.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
+    val inputsValid = name.isNotBlank() &&
+        (quotaMode != "fixed" || (parsedFixed != null && parsedFixed > 0)) &&
+        parsedDown != null && parsedDown >= 0 && parsedUp != null && parsedUp >= 0 &&
+        (historyDays.isBlank() || (parsedHistory != null && parsedHistory in 0..365)) &&
+        parsedDailyLimit != null && parsedDailyLimit >= 0 &&
+        parsedThrottleDown != null && parsedThrottleDown >= 0 &&
+        parsedThrottleUp != null && parsedThrottleUp >= 0
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = CircleShape, color = Color(0xFFE9EEFF), modifier = Modifier.size(48.dp)) {
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.People, null, tint = Blue, modifier = Modifier.size(25.dp)) }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(name.ifBlank { "Unnamed user" }, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Ink)
+                        Text("User #$userId · ${devices.size} device(s)", fontSize = 12.sp, color = Muted)
+                    }
+                    if (user.optBoolean("protected", false)) StatusPill("SYSTEM", Blue)
+                    else if (user.optBoolean("guest", false)) StatusPill("GUEST", Amber)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("${used.fmt()} GB used", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    Text(if (allowance > 0) "${allowance.fmt()} GB quota" else if (exemptQuota) "Unlimited quota" else "No quota assigned", fontSize = 12.sp, color = Muted)
+                }
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { quotaPercent }, modifier = Modifier.fillMaxWidth().height(5.dp),
+                    color = if (quotaPercent > .9f) Danger else Blue, trackColor = Color(0xFFE7EBF2)
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Today: ${todayUsed.fmt()} GB", color = Muted, fontSize = 11.sp)
+                    Text(if (user.optBoolean("today_throttled", false)) "Daily throttle active" else if (throttleEnabled) "Daily throttle enabled" else "Daily throttle off", color = if (user.optBoolean("today_throttled", false)) Amber else Muted, fontSize = 11.sp)
+                }
+            }
+        }
+
+        SettingsCard("General", "Edit this user's account and quota policy.") {
+            OutlinedTextField(name, { name = it }, modifier = Modifier.fillMaxWidth(), label = { Text("User name") }, singleLine = true)
+            Text("Quota mode", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Ink)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = quotaMode == "disabled", onClick = { quotaMode = "disabled" }, label = { Text("Disabled") })
+                FilterChip(selected = quotaMode == "auto", onClick = { quotaMode = "auto" }, label = { Text("Auto") })
+                FilterChip(selected = quotaMode == "fixed", onClick = { quotaMode = "fixed" }, label = { Text("Fixed quota") })
+            }
+            if (quotaMode == "fixed") {
+                OutlinedTextField(fixedGb, { fixedGb = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Fixed allowance (GB)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(limitDown, { limitDown = it }, modifier = Modifier.weight(1f), label = { Text("Max download (Mbps)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                OutlinedTextField(limitUp, { limitUp = it }, modifier = Modifier.weight(1f), label = { Text("Max upload (Mbps)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            }
+            Text("Set a speed limit to 0 for unlimited speed. These limits apply to all devices owned by this user.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+        }
+
+        SettingsCard("Daily throttle", "Apply reduced speeds after this user's total daily usage reaches the allowance.") {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Enable daily throttle", fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 14.sp)
+                    Text("Today: ${todayUsed.fmt()} GB · ${if (user.optBoolean("today_throttled", false)) "Throttled" else "Full speed"}", color = Muted, fontSize = 11.sp)
+                }
+                Switch(checked = throttleEnabled, onCheckedChange = { throttleEnabled = it }, enabled = !busy)
+            }
+            if (throttleEnabled) {
+                OutlinedTextField(dailyLimit, { dailyLimit = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Daily allowance (GB)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(throttleDown, { throttleDown = it }, modifier = Modifier.weight(1f), label = { Text("Throttled download") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    OutlinedTextField(throttleUp, { throttleUp = it }, modifier = Modifier.weight(1f), label = { Text("Throttled upload") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                }
+                Text("Throttle speeds are in Mbps.", color = Muted, fontSize = 11.sp)
+            }
+        }
+
+        SettingsCard("DNS and history", "Customize this user's DNS resolver and history retention.") {
+            OutlinedTextField(dnsServer, { dnsServer = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Upstream DNS server") }, placeholder = { Text("Blank = inherit default") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+            OutlinedTextField(historyDays, { historyDays = it.filter(Char::isDigit).take(3) }, modifier = Modifier.fillMaxWidth(), label = { Text("History retention (days)") }, placeholder = { Text("Blank = server default; 0 = off") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            Text("History retention must be between 0 and 365 days, or blank to use the server default.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+        }
+
+        SettingsCard("Quota and routing", "Optional exceptions that apply to this user and all of their devices.") {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Exempt from quota", fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 14.sp)
+                    Text("Never quota-block this user; manual admin blocks still apply.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                }
+                Switch(checked = exemptQuota, onCheckedChange = { exemptQuota = it }, enabled = !busy)
+            }
+            HorizontalDivider(color = Color(0xFFE7EBF2))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Bypass shared VPN tunnel", fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 14.sp)
+                    Text("Route this user's devices directly instead of through the shared VPN.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                }
+                Switch(checked = vpnBypass, onCheckedChange = { vpnBypass = it }, enabled = !busy)
+            }
+        }
+
+        SettingsCard("Assigned devices", "These devices inherit the user's quota, routing and aggregate speed policy.") {
+            if (devices.isEmpty()) {
+                Text("No devices are assigned to this user.", color = Muted, fontSize = 12.sp)
+            } else {
+                devices.forEach { device ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(shape = RoundedCornerShape(9.dp), color = Color(0xFFE9EEFF), modifier = Modifier.size(36.dp)) {
+                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Devices, null, tint = Blue, modifier = Modifier.size(19.dp)) }
+                        }
+                        Spacer(Modifier.width(9.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(device.optString("name").ifBlank { "Unnamed device" }, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Ink)
+                            Text("${device.optString("ip").ifBlank { "No IP" }} · ${device.optString("mac")}", color = Muted, fontSize = 10.sp)
+                        }
+                        StatusPill(if (device.optBoolean("connected", false)) "ONLINE" else "OFFLINE", if (device.optBoolean("connected", false)) Mint else Muted)
+                    }
+                }
+            }
+        }
+
+        Button(
+            onClick = {
+                val body = JSONObject()
+                    .put("name", name.trim())
+                    .put("quota_mode", quotaMode)
+                    .put("fixed_gb", if (quotaMode == "fixed") parsedFixed else JSONObject.NULL)
+                    .put("limit_down_mbps", parsedDown)
+                    .put("limit_up_mbps", parsedUp)
+                    .put("history_days", parsedHistory ?: JSONObject.NULL)
+                    .put("exempt_quota", exemptQuota)
+                    .put("vpn_bypass", vpnBypass)
+                    .put("daily_throttle_enabled", throttleEnabled)
+                    .put("daily_throttle_limit_gb", parsedDailyLimit)
+                    .put("throttle_download_speed_mbps", parsedThrottleDown)
+                    .put("throttle_upload_speed_mbps", parsedThrottleUp)
+                onAction("User settings saved.", true) {
+                    apiPatchCompat("/api/users/$userId", body)
+                    apiPatchCompat("/api/users/$userId/dns", JSONObject().put("dns_server", dnsServer.trim()))
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            enabled = !busy && inputsValid,
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+            else Text("Save user settings", fontWeight = FontWeight.SemiBold)
+        }
+        OutlinedButton(onClick = { onNavigate(AppScreen.Users) }, modifier = Modifier.fillMaxWidth().height(46.dp), enabled = !busy, shape = RoundedCornerShape(14.dp)) {
+            Text("Back to users")
+        }
+        if (user.optBoolean("protected", false)) {
+            Text("This is a protected system user. Deletion is not allowed by the server.", color = Amber, fontSize = 11.sp, lineHeight = 15.sp)
         }
     }
 }
