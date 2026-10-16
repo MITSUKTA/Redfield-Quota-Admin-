@@ -182,6 +182,8 @@ class MainActivity : ComponentActivity() {
     private var firewallLog by mutableStateOf(JSONObject())
     private var systemLogs by mutableStateOf(emptyList<String>())
     private var liveTraffic by mutableStateOf(LiveTrafficMetrics())
+    private var dailyUsageHistory by mutableStateOf(emptyList<JSONObject>())
+    private var dailyHistoryLoading by mutableStateOf(false)
     private var liveUserMetrics by mutableStateOf<Map<Int, LiveUserMetrics>>(emptyMap())
     private var lastLiveMetricsFingerprint: String = ""
     private var livePollingJob: Job? = null
@@ -218,6 +220,8 @@ class MainActivity : ComponentActivity() {
                         devices = devices,
                         users = users,
                         liveTraffic = liveTraffic,
+                        dailyUsageHistory = dailyUsageHistory,
+                        dailyHistoryLoading = dailyHistoryLoading,
                         liveUserMetrics = liveUserMetrics,
                         selectedUserId = selectedUserId,
                         selectedDeviceId = selectedDeviceId,
@@ -486,6 +490,7 @@ class MainActivity : ComponentActivity() {
         when (selectedScreen) {
             AppScreen.Firewall -> loadFirewall()
             AppScreen.Logs -> loadSystemLogs()
+            AppScreen.DailyUsageHistory -> loadDailyUsageHistory()
             AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> refreshData()
         }
     }
@@ -499,6 +504,7 @@ class MainActivity : ComponentActivity() {
         when (screen) {
             AppScreen.Firewall -> loadFirewall()
             AppScreen.Logs -> loadSystemLogs()
+            AppScreen.DailyUsageHistory -> loadDailyUsageHistory()
             AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> Unit
         }
     }
@@ -516,6 +522,22 @@ class MainActivity : ComponentActivity() {
         selectedScreen = AppScreen.DeviceSettings
         errorMessage = null
         infoMessage = null
+    }
+
+    private fun loadDailyUsageHistory() {
+        lifecycleScope.launch {
+            dailyHistoryLoading = dailyUsageHistory.isEmpty()
+            try {
+                val payload = api.getObject("/api/usage/daily?days=30")
+                dailyUsageHistory = payload.optJSONArray("items").toObjectList()
+                errorMessage = null
+            } catch (e: Exception) {
+                handleAuthError(e)
+                errorMessage = e.message ?: "Could not load daily usage history."
+            } finally {
+                dailyHistoryLoading = false
+            }
+        }
     }
 
     private fun loadFirewall() {
@@ -563,6 +585,10 @@ class MainActivity : ComponentActivity() {
 
     private suspend fun refreshDataForCurrentScreen() {
         when (selectedScreen) {
+            AppScreen.DailyUsageHistory -> {
+                val payload = api.getObject("/api/usage/daily?days=30")
+                dailyUsageHistory = payload.optJSONArray("items").toObjectList()
+            }
             AppScreen.Firewall -> {
                 firewall = api.getObject("/api/firewall")
                 firewallLog = api.getObject("/api/firewall/log")
@@ -647,7 +673,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class AppScreen(val label: String) {
-    Overview("Overview"), Devices("Devices"), DeviceSettings("Device Settings"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), More("More"),
+    Overview("Overview"), DailyUsageHistory("Usage History"), Devices("Devices"), DeviceSettings("Device Settings"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), More("More"),
     Network("Network"), Firewall("Firewall"), Logs("System Logs"), Settings("Settings")
 }
 
@@ -963,6 +989,8 @@ private fun MainShell(
     devices: List<JSONObject>,
     users: List<JSONObject>,
     liveTraffic: LiveTrafficMetrics,
+    dailyUsageHistory: List<JSONObject>,
+    dailyHistoryLoading: Boolean,
     liveUserMetrics: Map<Int, LiveUserMetrics>,
     selectedUserId: Int?,
     selectedDeviceId: Int?,
@@ -989,8 +1017,9 @@ private fun MainShell(
 ) {
     val selectedUser = users.firstOrNull { it.optInt("id") == selectedUserId }
     val selectedDevice = devices.firstOrNull { it.optInt("id") == selectedDeviceId }
-    BackHandler(enabled = selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings)) {
+    BackHandler(enabled = selected in setOf(AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings)) {
         onNavigate(when (selected) {
+            AppScreen.DailyUsageHistory -> AppScreen.Overview
             AppScreen.UserSettings -> AppScreen.Users
             AppScreen.DeviceSettings -> AppScreen.Devices
             else -> AppScreen.More
@@ -1021,8 +1050,9 @@ private fun MainShell(
                     }
                 },
                 navigationIcon = {
-                    if (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings)) {
+                    if (selected in setOf(AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings)) {
                         IconButton(onClick = { onNavigate(when (selected) {
+                            AppScreen.DailyUsageHistory -> AppScreen.Overview
                             AppScreen.UserSettings -> AppScreen.Users
                             AppScreen.DeviceSettings -> AppScreen.Devices
                             else -> AppScreen.More
@@ -1039,7 +1069,7 @@ private fun MainShell(
             NavigationBar(containerColor = AppSurface) {
                 listOf(AppScreen.Overview, AppScreen.Users, AppScreen.Devices, AppScreen.More).forEach { destination ->
                     NavigationBarItem(
-                        selected = selected == destination || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings) && destination == AppScreen.More),
+                        selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings) && destination == AppScreen.More),
                         onClick = { onNavigate(destination) },
                         icon = { Icon(destination.icon(), contentDescription = destination.label) },
                         label = { Text(destination.label, fontSize = 10.sp) },
@@ -1066,6 +1096,7 @@ private fun MainShell(
             ) { screen ->
                 when (screen) {
                     AppScreen.Overview -> OverviewScreen(dashboard, devices, users, liveTraffic, busy, onNavigate)
+                    AppScreen.DailyUsageHistory -> DailyUsageHistoryScreen(dailyUsageHistory, dailyHistoryLoading)
                     AppScreen.Devices -> DevicesScreen(devices, users, busy, onAction, onOpenDeviceSettings)
                     AppScreen.DeviceSettings -> if (selectedDevice != null) DeviceSettingsScreen(selectedDevice, users, busy, onAction, onNavigate) else EmptyState("Device not found", "Refresh the device list and try again.")
                     AppScreen.Users -> UsersScreen(users, liveUserMetrics, busy, onAction, onOpenUserSettings)
@@ -1084,6 +1115,7 @@ private fun MainShell(
 
 private fun AppScreen.icon() = when (this) {
     AppScreen.Overview -> Icons.Filled.Dashboard
+    AppScreen.DailyUsageHistory -> Icons.Filled.History
     AppScreen.Devices, AppScreen.DeviceSettings -> Icons.Filled.Devices
     AppScreen.Users, AppScreen.UserSettings -> Icons.Filled.People
     AppScreen.DNS -> Icons.Filled.Dns
@@ -1130,7 +1162,7 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
             }
         }
         LiveTrafficCard(liveTraffic)
-        DailyUsageCard(liveTraffic.todayUsageGb)
+        DailyUsageCard(liveTraffic.todayUsageGb) { onNavigate(AppScreen.DailyUsageHistory) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricCard("Connected", connected.toString(), "of ${devices.size} devices", Mint, Modifier.weight(1f))
             MetricCard("Blocked", blocked.toString(), "devices", Danger, Modifier.weight(1f))
@@ -1177,9 +1209,9 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
 }
 
 @Composable
-private fun DailyUsageCard(todayUsageGb: Double) {
+private fun DailyUsageCard(todayUsageGb: Double, onClick: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = AppSurface)
     ) {
@@ -1199,11 +1231,91 @@ private fun DailyUsageCard(todayUsageGb: Double) {
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("Today's total usage", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text("All managed devices · resets daily", color = Muted, fontSize = 11.sp)
+                Text("Tap to view the last 30 days", color = Muted, fontSize = 11.sp)
             }
             Text("${todayUsageGb.fmt()} GB", color = Ink, fontWeight = FontWeight.Bold, fontSize = 21.sp, maxLines = 1)
         }
     }
+}
+
+@Composable
+private fun DailyUsageHistoryScreen(dailyItems: List<JSONObject>, loading: Boolean) {
+    val total30 = dailyItems.sumOf { it.optDouble("total_gb", 0.0).coerceAtLeast(0.0) }
+    val highest = dailyItems.maxOfOrNull { it.optDouble("total_gb", 0.0).coerceAtLeast(0.0) }?.coerceAtLeast(0.01) ?: 0.01
+    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = HeroSurface)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Last 30 days", color = Color(0xFFB8C5E2), fontSize = 13.sp)
+                Text("${total30.fmt()} GB", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text("Total traffic across all managed devices", color = Color(0xFFB8C5E2), fontSize = 12.sp)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Daily usage", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                if (dailyItems.isEmpty() && loading) {
+                    Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                } else if (dailyItems.isEmpty()) {
+                    Text("No history is available yet. Check the server connection and try again.", color = Muted, fontSize = 12.sp)
+                } else {
+                    Row(Modifier.fillMaxWidth().height(118.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+                        dailyItems.forEach { item ->
+                            val value = item.optDouble("total_gb", 0.0).coerceAtLeast(0.0)
+                            val barHeight = if (value <= 0.0) 2.dp else (8f + 92f * (value / highest).toFloat()).dp
+                            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
+                                Box(Modifier.fillMaxWidth(0.72f).height(barHeight).clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)).background(if (value == 0.0) AppTrack else Mint))
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(dailyItems.firstOrNull()?.optString("date", "")?.let(::shortUsageDate).orEmpty(), color = Muted, fontSize = 9.sp)
+                        Text(dailyItems.getOrNull(dailyItems.size / 2)?.optString("date", "")?.let(::shortUsageDate).orEmpty(), color = Muted, fontSize = 9.sp)
+                        Text(dailyItems.lastOrNull()?.optString("date", "")?.let(::shortUsageDate).orEmpty(), color = Muted, fontSize = 9.sp)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("DAY BY DAY", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("Download + upload", color = Muted, fontSize = 10.sp)
+        }
+        Spacer(Modifier.height(6.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(bottom = 18.dp), modifier = Modifier.weight(1f)) {
+            items(dailyItems.asReversed(), key = { it.optString("date") }, contentType = { "daily-usage" }) { item ->
+                val date = item.optString("date", "")
+                val down = item.optDouble("download_gb", 0.0)
+                val up = item.optDouble("upload_gb", 0.0)
+                val total = item.optDouble("total_gb", down + up)
+                Card(shape = RoundedCornerShape(13.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(shortUsageDate(date), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Icon(Icons.Filled.ArrowDownward, contentDescription = null, tint = Mint, modifier = Modifier.size(13.dp))
+                                    Text("${down.fmt()} GB", color = Muted, fontSize = 10.sp)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Icon(Icons.Filled.ArrowUpward, contentDescription = null, tint = Blue, modifier = Modifier.size(13.dp))
+                                    Text("${up.fmt()} GB", color = Muted, fontSize = 10.sp)
+                                }
+                            }
+                        }
+                        Text("${total.fmt()} GB", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun shortUsageDate(date: String): String {
+    if (date.length < 10) return date
+    val month = date.substring(5, 7)
+    val day = date.substring(8, 10)
+    return "$month/$day"
 }
 
 @Composable
