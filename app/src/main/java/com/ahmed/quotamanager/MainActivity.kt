@@ -11,6 +11,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedContent
@@ -143,7 +146,10 @@ private const val SERVER_COUNTER_SAMPLE_SECONDS = 15.0
 
 private data class LiveTrafficMetrics(
     val downloadMbps: Double = 0.0,
-    val uploadMbps: Double = 0.0
+    val uploadMbps: Double = 0.0,
+    // Sum of each user's server-computed usage for the current server-local date.
+    // The API changes this value naturally at midnight without deleting history.
+    val todayUsageGb: Double = 0.0
 )
 
 private data class LiveUserMetrics(
@@ -296,6 +302,7 @@ class MainActivity : ComponentActivity() {
             usersNow.sortedBy { it.optInt("id") }.forEach { user ->
                 append(user.optInt("id")).append(':')
                 append(user.optDouble("used_gb")).append(':')
+                append(user.optDouble("today_usage_gb", 0.0)).append(':')
             }
         }
         if (fingerprint == lastLiveMetricsFingerprint) return
@@ -303,9 +310,13 @@ class MainActivity : ComponentActivity() {
 
         val downBytes = devicesNow.sumOf { it.optLong("live_down").coerceAtLeast(0L) }
         val upBytes = devicesNow.sumOf { it.optLong("live_up").coerceAtLeast(0L) }
+        val todayUsageGb = usersNow.sumOf { user ->
+            user.optDouble("today_usage_gb", 0.0).coerceAtLeast(0.0)
+        }
         liveTraffic = LiveTrafficMetrics(
             downloadMbps = sampleBytesToMbps(downBytes),
-            uploadMbps = sampleBytesToMbps(upBytes)
+            uploadMbps = sampleBytesToMbps(upBytes),
+            todayUsageGb = todayUsageGb
         )
 
         liveUserMetrics = usersNow.associate { user ->
@@ -995,7 +1006,12 @@ private fun MainShell(
                             Image(
                                 painter = painterResource(id = R.drawable.ic_launcher_custom),
                                 contentDescription = "Redfield app icon",
-                                modifier = Modifier.size(32.dp)
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .border(2.dp, Color(0xFF7B1D2D), CircleShape)
+                                    .padding(3.dp)
+                                    .clip(CircleShape)
                             )
                             Spacer(Modifier.width(10.dp))
                             Text("Redfield", fontWeight = FontWeight.Bold, color = Ink, fontSize = 20.sp)
@@ -1114,6 +1130,7 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
             }
         }
         LiveTrafficCard(liveTraffic)
+        DailyUsageCard(liveTraffic.todayUsageGb)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricCard("Connected", connected.toString(), "of ${devices.size} devices", Mint, Modifier.weight(1f))
             MetricCard("Blocked", blocked.toString(), "devices", Danger, Modifier.weight(1f))
@@ -1155,6 +1172,36 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
                     Text("${metrics.uploadMbps.fmtMbps()} Mbps", color = Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DailyUsageCard(todayUsageGb: Double) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = AppSurface)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Mint.copy(alpha = .13f),
+                modifier = Modifier.size(42.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.History, contentDescription = null, tint = Mint, modifier = Modifier.size(23.dp))
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Today's total usage", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("All managed devices · resets daily", color = Muted, fontSize = 11.sp)
+            }
+            Text("${todayUsageGb.fmt()} GB", color = Ink, fontWeight = FontWeight.Bold, fontSize = 21.sp, maxLines = 1)
         }
     }
 }
