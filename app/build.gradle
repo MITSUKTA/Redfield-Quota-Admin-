@@ -12,8 +12,8 @@ android {
         applicationId 'com.ahmed.quotamanager.nativeapp'
         minSdk 23
         targetSdk 34
-        versionCode 3
-        versionName '2.2.0-native'
+        versionCode 5
+        versionName '2.4.0-native'
     }
 
     buildTypes {
