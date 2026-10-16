@@ -27,3 +27,19 @@ The app does not bundle the server database or backend. It connects to the confi
 Redfield checks for a fresh dashboard sample every 3 seconds while Overview or Users is visible. The current backend publishes live byte deltas on its approximately 15-second maintenance tick, so Mbps is an average across that sample window; the Android app does not invent sub-second rates. True 1–2 second per-device rates require a separate lightweight server-side counter sampler.
 
 The Users cards show native download/upload arrow icons and compact Mbps values (no Unicode arrow characters). The Android launcher label is Redfield.
+
+
+## Redfield navigation update (2.7.0)
+
+- The Overview top bar shows the Redfield icon and name. The server address is no longer repeated in the top bar.
+- The bottom navigation now shows Overview, Users, Devices, and More.
+- DNS rules are available under More and the More navigation item remains selected while using DNS, Network, Firewall, Logs, or Settings.
+- Pressing Back from DNS returns to More.
+
+
+## Redfield navigation polish (2.7.0)
+
+- Overview's app bar now displays the custom app icon and the Redfield brand instead of the Overview heading.
+- The server address is hidden from the app bar and from the More overview card; it remains editable in Settings.
+- Bottom navigation is now Overview, Users, Devices, More. DNS rules are available from More only.
+- DNS's nested screen has a back action to More, and the More tab remains selected for DNS and other administration pages.

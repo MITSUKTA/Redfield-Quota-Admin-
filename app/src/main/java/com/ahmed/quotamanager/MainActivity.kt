@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -83,6 +84,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
@@ -976,7 +978,7 @@ private fun MainShell(
 ) {
     val selectedUser = users.firstOrNull { it.optInt("id") == selectedUserId }
     val selectedDevice = devices.firstOrNull { it.optInt("id") == selectedDeviceId }
-    BackHandler(enabled = selected in setOf(AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings)) {
+    BackHandler(enabled = selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings)) {
         onNavigate(when (selected) {
             AppScreen.UserSettings -> AppScreen.Users
             AppScreen.DeviceSettings -> AppScreen.Devices
@@ -988,13 +990,22 @@ private fun MainShell(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
+                    if (selected == AppScreen.Overview) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_launcher_custom),
+                                contentDescription = "Redfield app icon",
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text("Redfield", fontWeight = FontWeight.Bold, color = Ink, fontSize = 20.sp)
+                        }
+                    } else {
                         Text(selected.label, fontWeight = FontWeight.Bold, color = Ink, fontSize = 20.sp)
-                        Text(serverUrl.removePrefix("http://").removePrefix("https://"), color = Muted, fontSize = 10.sp, maxLines = 1)
                     }
                 },
                 navigationIcon = {
-                    if (selected in setOf(AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings)) {
+                    if (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings)) {
                         IconButton(onClick = { onNavigate(when (selected) {
                             AppScreen.UserSettings -> AppScreen.Users
                             AppScreen.DeviceSettings -> AppScreen.Devices
@@ -1010,9 +1021,9 @@ private fun MainShell(
         },
         bottomBar = {
             NavigationBar(containerColor = AppSurface) {
-                listOf(AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.DNS, AppScreen.More).forEach { destination ->
+                listOf(AppScreen.Overview, AppScreen.Users, AppScreen.Devices, AppScreen.More).forEach { destination ->
                     NavigationBarItem(
-                        selected = selected == destination || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings) && destination == AppScreen.More),
+                        selected = selected == destination || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings) && destination == AppScreen.More),
                         onClick = { onNavigate(destination) },
                         icon = { Icon(destination.icon(), contentDescription = destination.label) },
                         label = { Text(destination.label, fontSize = 10.sp) },
@@ -1045,7 +1056,7 @@ private fun MainShell(
                     AppScreen.UserSettings -> if (selectedUser != null) UserSettingsScreen(selectedUser, busy, onAction, onNavigate, onOpenDeviceSettings) else EmptyState("User not found", "Refresh the user list and try again.")
                     AppScreen.DNS -> DnsScreen(dnsRules, busy, onAction)
                     AppScreen.Network -> NetworkScreen(network, busy, onSaveNetwork)
-                    AppScreen.More -> MoreScreen(serverUrl, onNavigate, onLogout)
+                    AppScreen.More -> MoreScreen(onNavigate, onLogout)
                     AppScreen.Firewall -> FirewallScreen(firewall, firewallLog, busy, onAction)
                     AppScreen.Logs -> LogsScreen(systemLogs)
                     AppScreen.Settings -> SettingsScreen(serverUrl, busy, onSaveServer, darkMode, onDarkModeChange, onLogout)
@@ -1114,7 +1125,6 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
         SectionHeader("Quick access", "Open a management section")
         QuickAction("Manage devices", "View clients, usage and access", Icons.Filled.Devices) { onNavigate(AppScreen.Devices) }
         QuickAction("Manage users", "Quotas, blocks and top-ups", Icons.Filled.People) { onNavigate(AppScreen.Users) }
-        QuickAction("DNS rules", "Review domain filters", Icons.Filled.Dns) { onNavigate(AppScreen.DNS) }
         if (busy) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
     }
 }
@@ -1742,18 +1752,15 @@ private fun NetworkScreen(network: JSONObject, busy: Boolean, onSave: (JSONObjec
 }
 
 @Composable
-private fun MoreScreen(serverUrl: String, onNavigate: (AppScreen) -> Unit, onLogout: () -> Unit) {
+private fun MoreScreen(onNavigate: (AppScreen) -> Unit, onLogout: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Administration", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Ink)
         Text("Advanced tools and application settings", color = Muted, fontSize = 13.sp)
+        QuickAction("DNS rules", "Review and manage domain filters", Icons.Filled.Dns) { onNavigate(AppScreen.DNS) }
         QuickAction("Network configuration", "Bandwidth shaping and routing", Icons.Filled.Speed) { onNavigate(AppScreen.Network) }
         QuickAction("Firewall", "Status, recent events and temporary IP bans", Icons.Filled.Shield) { onNavigate(AppScreen.Firewall) }
         QuickAction("System logs", "Review recent server events", Icons.Filled.History) { onNavigate(AppScreen.Logs) }
         QuickAction("Settings", "Server URL and sign-in session", Icons.Filled.Settings) { onNavigate(AppScreen.Settings) }
-        SettingsCard("Connected server", "The app communicates directly with the existing Quota Manager API.") {
-            Text(serverUrl, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            Text("Use HTTPS for remote administration. Plain HTTP should be limited to a trusted private network.", color = Muted, fontSize = 12.sp)
-        }
         OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
             Icon(Icons.Filled.Logout, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Sign out")
         }
