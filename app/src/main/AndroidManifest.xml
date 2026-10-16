@@ -6,7 +6,7 @@
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher_custom"
         android:roundIcon="@drawable/ic_launcher_custom"
-        android:label="Quota Manager Native"
+        android:label="Redfield"
         android:supportsRtl="false"
         android:usesCleartextTraffic="true"
         android:theme="@style/AppTheme">

@@ -30,6 +30,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Delete
@@ -131,8 +133,10 @@ private val Danger: Color get() = if (appDarkModeState.value) Color(0xFFFF9399) 
 private val ThrottleRed = Color(0xFFFF4D5F)
 private val JsonMediaType = "application/json; charset=utf-8".toMediaType()
 private const val DEFAULT_SERVER_URL = "http://192.168.1.100:8080"
-private const val LIVE_POLL_INTERVAL_MS = 8_000L
-// The server's packet-counter snapshot is refreshed by its ~15-second maintenance loop.
+private const val LIVE_POLL_INTERVAL_MS = 3_000L
+// The app checks for a newer sample every 3 seconds. The backend currently emits
+// byte deltas on its ~15-second maintenance tick, so displayed rates remain honest
+// averages over that sample window rather than fabricated instantaneous rates.
 private const val SERVER_COUNTER_SAMPLE_SECONDS = 15.0
 
 private data class LiveTrafficMetrics(
@@ -865,7 +869,7 @@ private fun StartupScreen() {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             BrandMark(Modifier.size(72.dp))
             Spacer(Modifier.height(18.dp))
-            Text("Quota Manager", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Ink)
+            Text("Redfield", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Ink)
             Spacer(Modifier.height(16.dp))
             CircularProgressIndicator(color = Blue)
             Spacer(Modifier.height(8.dp))
@@ -904,7 +908,7 @@ private fun LoginScreen(
             Spacer(Modifier.height(28.dp))
             BrandMark(Modifier.size(72.dp))
             Spacer(Modifier.height(18.dp))
-            Text("Quota Manager", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Ink)
+            Text("Redfield", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Ink)
             Text("Native network administration", color = Muted, fontSize = 14.sp)
             Spacer(Modifier.height(28.dp))
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = AppSurface), elevation = CardDefaults.cardElevation(2.dp)) {
@@ -1434,13 +1438,24 @@ private fun UserCard(user: JSONObject, liveMetrics: LiveUserMetrics?, onBlock: (
                 Text(if (allowance > 0) "${allowance.fmt()} GB quota" else if (user.optBoolean("exempt_quota")) "Quota exempt" else "Auto quota", fontSize = 12.sp, color = Muted)
             }
             if (liveMetrics != null) {
-                Text(
-                    "Live avg. (~15s): ↓ ${liveMetrics.downloadMbps.fmtMbps()} Mbps  ·  ↑ ${liveMetrics.uploadMbps.fmtMbps()} Mbps",
-                    color = Muted,
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                // Use native Material icons rather than Unicode arrows: some fonts/encodings
+                // rendered the old glyphs as stray characters (for example "ij").
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Filled.ArrowDownward, contentDescription = "Download speed", tint = Mint, modifier = Modifier.size(15.dp))
+                        Text(liveMetrics.downloadMbps.fmtMbps(), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Text("Mbps", color = Muted, fontSize = 9.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Filled.ArrowUpward, contentDescription = "Upload speed", tint = Blue, modifier = Modifier.size(15.dp))
+                        Text(liveMetrics.uploadMbps.fmtMbps(), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Text("Mbps", color = Muted, fontSize = 9.sp)
+                    }
+                }
             }
             androidx.compose.material3.LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(5.dp), color = if (progress > .9f) Danger else Blue, trackColor = AppTrack)
             if (user.optBoolean("blocked", false)) Text(if (user.optBoolean("quota_blocked", false)) "Quota limit reached" else "Access is blocked", color = Amber, fontSize = 12.sp)
@@ -1830,7 +1845,7 @@ private fun SettingsScreen(serverUrl: String, busy: Boolean, onSaveServer: (Stri
         OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
             Icon(Icons.Filled.Logout, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Sign out")
         }
-        Text("Quota Manager Native · Version 2.0.0", color = Muted, fontSize = 11.sp)
+        Text("Redfield · Version 2.6.0", color = Muted, fontSize = 11.sp)
     }
 }
 

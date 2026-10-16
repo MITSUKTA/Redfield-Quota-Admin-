@@ -1,39 +1,29 @@
-# Quota Manager Native Android App
+# Redfield Android App
 
-This is a separate, native Android client for the existing Quota Manager server. It uses Kotlin and Jetpack Compose; it does not embed the website in a WebView.
+Native Kotlin + Jetpack Compose client for the existing Quota Manager gateway API. The app UI is English-only and includes the existing dark mode, user/device settings, throttle badge, saved login flow, and custom launcher icon.
 
-## Features
+## Live traffic and usage update
 
-- Native English-only interface: Overview, Devices, Users, DNS, Network, Firewall, System Logs, and Settings.
-- Connects to the existing Quota Manager REST API.
-- Persistent sign-in using the server-issued `qmsession` token, encrypted with the Android Keystore.
-- Supports the server's optional two-factor login flow.
-- Device controls: search, access block/unblock, quota top-up, create and remove device.
-- User controls: search, access block/unblock, quota top-up, create user.
-- DNS rules: list, enable/disable, add and delete manual rules.
-- Network settings: shaping rates, VPN share and randomized-MAC policy.
-- Firewall status, temporary IP bans/unbans and recent server logs.
-- Configurable server URL.
+- Overview shows aggregate download/upload traffic for the managed devices visible to the Quota Manager API.
+- User cards show the user's period usage and aggregate traffic for that user's devices.
+- Telemetry polling runs only while the app is foregrounded and the Overview or Users tab is selected. It polls `/api/dashboard` every 8 seconds but updates only dedicated Compose state for the traffic panel and user usage values; it does not set the full-screen loading state or replace the screen's main dashboard data.
+- The server exposes `live_up` and `live_down` as byte deltas collected by its approximately 15-second maintenance sample. The app converts these deltas to **average Mbps over that latest sample window**, not an instantaneous physical-interface bitrate. Values normally change when the server publishes a new counter sample. Data is only for managed devices surfaced by the API; unregistered/static-IP bypass devices are not included.
 
-## Build an APK with GitHub Actions
+## Build with GitHub Actions
 
-1. Create a new **private** GitHub repository.
-2. Extract this ZIP on your computer.
-3. Upload the **contents** of the `QuotaManagerNative` folder to the repository root, including `.github/workflows/build-apk.yml`.
-4. Commit the files. The `Build Quota Manager Native APK` workflow should start automatically.
-5. Open **Actions**, choose the latest successful run, and download the `quota-manager-native-apk` artifact.
-6. Extract the downloaded artifact ZIP to get `app-debug.apk`.
+The workflow is at `.github/workflows/build-apk.yml`. Upload the contents of this project directory to the root of a private GitHub repository, preserving `.github/workflows/build-apk.yml`, then commit. The workflow uses Java 17, Android SDK platform/build tools, and Gradle to run `assembleDebug`, and uploads `app-debug.apk` as the `quota-manager-native-apk` artifact.
 
-The GitHub Actions workflow builds the debug APK using Java 17, Gradle 8.9, Android SDK platform 35, and build tools 35.0.0.
+## Install
 
-## Server setup
+Download the `quota-manager-native-apk` artifact from a successful Actions run, extract the artifact ZIP, and install `app-debug.apk`. Debug APKs generated on different CI runs may use different debug-signing keys. If Android refuses to update the existing debug build because of a signature mismatch, uninstall the older debug build first, then install the new APK.
 
-- The default server URL is `http://192.168.1.100:8080`. Change it on the sign-in screen if your server uses a different address or port.
-- The phone and server must be able to reach one another. A private LAN address normally requires the phone to be connected to the same network.
-- HTTP traffic is not encrypted. Use it only on a trusted private network. For remote access, configure HTTPS and do not expose the administration API directly to the public internet.
-- The backend currently maintains one active administrator session token; another login from a different client may invalidate the app's stored session.
-- This project is a native client, not a copy of the server. The existing server and API must remain online for administration actions to work.
+## Network/security notes
 
-## Important
+The app does not bundle the server database or backend. It connects to the configured server API. HTTP is allowed for a trusted private LAN; HTTP does not encrypt credentials or session traffic in transit, so do not expose the admin endpoint directly to the public internet. Saved credentials are encrypted using Android Keystore-backed AES-GCM in the app.
 
-The current version implements common administration operations exposed by the source API. It intentionally does not include server credentials, the server database, backend code, or secrets in the APK. Test changes against the server before relying on them for critical network access.
+
+## Live traffic display
+
+Redfield checks for a fresh dashboard sample every 3 seconds while Overview or Users is visible. The current backend publishes live byte deltas on its approximately 15-second maintenance tick, so Mbps is an average across that sample window; the Android app does not invent sub-second rates. True 1–2 second per-device rates require a separate lightweight server-side counter sampler.
+
+The Users cards show native download/upload arrow icons and compact Mbps values (no Unicode arrow characters). The Android launcher label is Redfield.
