@@ -12,7 +12,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -81,6 +80,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -123,6 +123,7 @@ private val Muted: Color get() = if (appDarkModeState.value) Color(0xFF9AAAC2) e
 private val Mint: Color get() = if (appDarkModeState.value) Color(0xFF6CDEB7) else Color(0xFF1C9A74)
 private val Amber: Color get() = if (appDarkModeState.value) Color(0xFFFFD184) else Color(0xFFB7791F)
 private val Danger: Color get() = if (appDarkModeState.value) Color(0xFFFF9399) else Color(0xFFB93838)
+private val ThrottleRed = Color(0xFFFF4D5F)
 private val JsonMediaType = "application/json; charset=utf-8".toMediaType()
 private const val DEFAULT_SERVER_URL = "http://192.168.1.100:8080"
 
@@ -368,16 +369,7 @@ class MainActivity : ComponentActivity() {
             infoMessage = null
             try {
                 action()
-                if (reload) {
-                    when (selectedScreen) {
-                        AppScreen.Firewall -> {
-                            firewall = api.getObject("/api/firewall")
-                            firewallLog = api.getObject("/api/firewall/log")
-                        }
-                        AppScreen.Logs -> systemLogs = api.getObject("/api/logs?limit=120").optJSONArray("lines").toStringList()
-                        else -> refreshDataWithoutBusy()
-                    }
-                }
+                if (reload) refreshDataForCurrentScreen()
                 infoMessage = successMessage
             } catch (e: Exception) {
                 handleAuthError(e)
@@ -386,13 +378,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun refreshDataWithoutBusy() {
-        val d = api.getObject("/api/dashboard")
-        dashboard = d
-        devices = d.optJSONArray("devices").toObjectList()
-        users = d.optJSONArray("users").toObjectList()
-        dnsRules = api.getArray("/api/dns/rules?include_presets=false").toObjectList()
-        network = api.getObject("/api/network")
+    private suspend fun refreshDataForCurrentScreen() {
+        when (selectedScreen) {
+            AppScreen.Firewall -> {
+                firewall = api.getObject("/api/firewall")
+                firewallLog = api.getObject("/api/firewall/log")
+            }
+            AppScreen.Logs -> {
+                systemLogs = api.getObject("/api/logs?limit=120").optJSONArray("lines").toStringList()
+            }
+            AppScreen.DNS -> {
+                dnsRules = api.getArray("/api/dns/rules?include_presets=false").toObjectList()
+            }
+            AppScreen.Network -> {
+                network = api.getObject("/api/network")
+            }
+            AppScreen.Overview, AppScreen.Devices, AppScreen.DeviceSettings,
+            AppScreen.Users, AppScreen.UserSettings -> {
+                val d = api.getObject("/api/dashboard")
+                dashboard = d
+                devices = d.optJSONArray("devices").toObjectList()
+                users = d.optJSONArray("users").toObjectList()
+            }
+            AppScreen.More, AppScreen.Settings -> Unit
+        }
     }
 
     private fun saveNetwork(body: JSONObject) {
@@ -749,7 +758,7 @@ private fun MainShell(
                 targetState = selected,
                 modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
-                    (fadeIn(animationSpec = tween(180)) + slideInHorizontally(animationSpec = tween(220)) { it / 14 }) togetherWith (fadeOut(animationSpec = tween(120)) + slideOutHorizontally(animationSpec = tween(180)) { -it / 20 })
+                    (fadeIn(animationSpec = tween(110)) + slideInHorizontally(animationSpec = tween(135)) { it / 24 }) togetherWith (fadeOut(animationSpec = tween(80)) + slideOutHorizontally(animationSpec = tween(105)) { -it / 28 })
                 },
                 label = "screen-transition"
             ) { screen ->
@@ -840,9 +849,11 @@ private fun DevicesScreen(devices: List<JSONObject>, users: List<JSONObject>, bu
     var topUpDevice by remember { mutableStateOf<JSONObject?>(null) }
     var addDevice by remember { mutableStateOf(false) }
     var removeDevice by remember { mutableStateOf<JSONObject?>(null) }
-    val filtered = devices.filter {
-        val haystack = listOf("name", "mac", "ip", "vendor", "user_name").joinToString(" ") { key -> it.optString(key, "") }
-        haystack.contains(query, ignoreCase = true)
+    val filtered = remember(devices, query) {
+        devices.filter {
+            val haystack = listOf("name", "mac", "ip", "vendor", "user_name").joinToString(" ") { key -> it.optString(key, "") }
+            haystack.contains(query, ignoreCase = true)
+        }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -855,7 +866,7 @@ private fun DevicesScreen(devices: List<JSONObject>, users: List<JSONObject>, bu
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
-            items(filtered, key = { it.optInt("id") }) { device ->
+            items(filtered, key = { it.optInt("id") }, contentType = { "device" }) { device ->
                 DeviceCard(
                     device = device,
                     onBlock = { block -> onAction(if (block) "Device access blocked." else "Device admin block cleared.", true) { apiPatchCompat("/api/devices/${device.optInt("id")}", JSONObject().put("block", block)) } },
@@ -895,7 +906,7 @@ private fun DeviceCard(device: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: 
     val used = device.optDouble("device_used_gb", 0.0)
     val allowance = device.optDouble("allowance_gb", 0.0)
     val percent = if (allowance > 0) (used / allowance).toFloat().coerceIn(0f, 1f) else 0f
-    Card(Modifier.fillMaxWidth().clickable(onClick = onOpenSettings).animateContentSize(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onOpenSettings), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 Surface(shape = RoundedCornerShape(12.dp), color = if (online) OnlineSurface else AppSurfaceAlt, modifier = Modifier.size(42.dp)) {
@@ -1052,7 +1063,9 @@ private fun UsersScreen(users: List<JSONObject>, busy: Boolean, onAction: (Strin
     var query by remember { mutableStateOf("") }
     var topUpUser by remember { mutableStateOf<JSONObject?>(null) }
     var addUser by remember { mutableStateOf(false) }
-    val filtered = users.filter { it.optString("name", "").contains(query, true) || it.optInt("id").toString().contains(query) }
+    val filtered = remember(users, query) {
+        users.filter { it.optString("name", "").contains(query, true) || it.optInt("id").toString().contains(query) }
+    }
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(query, { query = it }, modifier = Modifier.weight(1f), label = { Text("Search users") }, singleLine = true)
@@ -1060,7 +1073,7 @@ private fun UsersScreen(users: List<JSONObject>, busy: Boolean, onAction: (Strin
         }
         Text("${filtered.size} users", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
-            items(filtered, key = { it.optInt("id") }) { user ->
+            items(filtered, key = { it.optInt("id") }, contentType = { "user" }) { user ->
                 UserCard(user, onBlock = { block ->
                     val id = user.optInt("id")
                     onAction(if (block) "User access blocked." else "User admin block cleared.", true) { apiPatchCompat("/api/users/$id", JSONObject().put("block", block)) }
@@ -1089,16 +1102,27 @@ private fun UserCard(user: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: () -
     val used = user.optDouble("used_gb", 0.0)
     val progress = if (allowance > 0) (used / allowance).toFloat().coerceIn(0f, 1f) else 0f
     val adminBlocked = user.optString("block_state") == "admin_off"
-    Card(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(shape = CircleShape, color = IconSurface, modifier = Modifier.size(42.dp)) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.People, null, tint = Blue) }
                 }
                 Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(name, modifier = Modifier.clickable(onClick = onOpenSettings), fontWeight = FontWeight.Bold, color = Blue, fontSize = 16.sp)
-                    Text("User #${user.optInt("id")} · ${user.optInt("devicesCount", user.optJSONArray("devices")?.length() ?: 0)} devices · Tap name for settings", color = Muted, fontSize = 11.sp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            name,
+                            modifier = Modifier.weight(1f).clickable(onClick = onOpenSettings),
+                            fontWeight = FontWeight.Bold,
+                            color = Blue,
+                            fontSize = 16.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (user.optBoolean("today_throttled", false)) StatusPill("THROTTLED", ThrottleRed)
+                    }
+                    Text("User #${user.optInt("id")} · ${user.optInt("devicesCount", user.optJSONArray("devices")?.length() ?: 0)} devices · Tap name for settings", color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (user.optBoolean("protected", false)) StatusPill("SYSTEM", Blue)
                 else if (user.optBoolean("guest", false)) StatusPill("GUEST", Amber)
@@ -1312,7 +1336,9 @@ private fun UserSettingsScreen(
 private fun DnsScreen(rules: List<JSONObject>, busy: Boolean, onAction: (String, Boolean, suspend () -> Unit) -> Unit) {
     var addRule by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    val filtered = rules.filter { it.optString("domain").contains(query, true) || it.optString("action").contains(query, true) }
+    val filtered = remember(rules, query) {
+        rules.filter { it.optString("domain").contains(query, true) || it.optString("action").contains(query, true) }
+    }
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(query, { query = it }, modifier = Modifier.weight(1f), label = { Text("Search DNS rules") }, singleLine = true)
@@ -1320,7 +1346,7 @@ private fun DnsScreen(rules: List<JSONObject>, busy: Boolean, onAction: (String,
         }
         Text("${filtered.size} custom rules", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
-            items(filtered, key = { it.optInt("id") }) { rule ->
+            items(filtered, key = { it.optInt("id") }, contentType = { "dns-rule" }) { rule ->
                 Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
                     Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1464,7 +1490,7 @@ private fun LogsScreen(lines: List<String>) {
         Text("Latest server log entries", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 2.dp, bottom = 8.dp))
         if (lines.isEmpty()) EmptyState("No log entries", "The server has not returned any log lines.")
         else LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 14.dp)) {
-            items(lines) { line ->
+            items(lines, contentType = { "log-line" }) { line ->
                 Surface(shape = RoundedCornerShape(10.dp), color = AppSurface) {
                     Text(line, Modifier.fillMaxWidth().padding(10.dp), color = Ink, fontSize = 11.sp, lineHeight = 15.sp)
                 }
@@ -1595,7 +1621,7 @@ private fun StatusPill(text: String, color: Color) {
 
 @Composable
 private fun QuickAction(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick).animateContentSize(), shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
         Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(shape = RoundedCornerShape(12.dp), color = IconSurface, modifier = Modifier.size(42.dp)) { Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = Blue) } }
             Spacer(Modifier.width(12.dp))
@@ -1610,7 +1636,7 @@ private fun QuickAction(title: String, subtitle: String, icon: androidx.compose.
 
 @Composable
 private fun SettingsCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
         Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Ink)
             Text(subtitle, color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
