@@ -10,6 +10,7 @@ import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -89,6 +90,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -127,6 +131,20 @@ private val Danger: Color get() = if (appDarkModeState.value) Color(0xFFFF9399) 
 private val ThrottleRed = Color(0xFFFF4D5F)
 private val JsonMediaType = "application/json; charset=utf-8".toMediaType()
 private const val DEFAULT_SERVER_URL = "http://192.168.1.100:8080"
+private const val LIVE_POLL_INTERVAL_MS = 8_000L
+// The server's packet-counter snapshot is refreshed by its ~15-second maintenance loop.
+private const val SERVER_COUNTER_SAMPLE_SECONDS = 15.0
+
+private data class LiveTrafficMetrics(
+    val downloadMbps: Double = 0.0,
+    val uploadMbps: Double = 0.0
+)
+
+private data class LiveUserMetrics(
+    val usedGb: Double,
+    val downloadMbps: Double,
+    val uploadMbps: Double
+)
 
 class MainActivity : ComponentActivity() {
     private lateinit var prefs: SharedPreferences
@@ -151,6 +169,10 @@ class MainActivity : ComponentActivity() {
     private var firewall by mutableStateOf(JSONObject())
     private var firewallLog by mutableStateOf(JSONObject())
     private var systemLogs by mutableStateOf(emptyList<String>())
+    private var liveTraffic by mutableStateOf(LiveTrafficMetrics())
+    private var liveUserMetrics by mutableStateOf<Map<Int, LiveUserMetrics>>(emptyMap())
+    private var lastLiveMetricsFingerprint: String = ""
+    private var livePollingJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -183,6 +205,8 @@ class MainActivity : ComponentActivity() {
                         dashboard = dashboard,
                         devices = devices,
                         users = users,
+                        liveTraffic = liveTraffic,
+                        liveUserMetrics = liveUserMetrics,
                         selectedUserId = selectedUserId,
                         selectedDeviceId = selectedDeviceId,
                         darkMode = appDarkModeState.value,
@@ -215,6 +239,83 @@ class MainActivity : ComponentActivity() {
         }
         restoreSession()
     }
+
+    override fun onStart() {
+        super.onStart()
+        startLiveMetricsPolling()
+    }
+
+    override fun onStop() {
+        livePollingJob?.cancel()
+        livePollingJob = null
+        super.onStop()
+    }
+
+    private fun startLiveMetricsPolling() {
+        if (livePollingJob?.isActive == true) return
+        livePollingJob = lifecycleScope.launch {
+            while (isActive) {
+                delay(LIVE_POLL_INTERVAL_MS)
+                // Keep telemetry polling lightweight: only refresh while a screen
+                // that displays live traffic is visible, and never toggle the
+                // full-screen busy state or replace the whole dashboard model.
+                if (!authenticated || selectedScreen !in setOf(AppScreen.Overview, AppScreen.Users)) continue
+                try {
+                    val snapshot = api.getObject("/api/dashboard")
+                    updateLiveMetrics(snapshot)
+                } catch (e: Exception) {
+                    // Normal transient failures should not disrupt the visible screen.
+                    // ApiClient retries once after automatic re-authentication; if that
+                    // still ends in 401, return to the login flow.
+                    if (e is ApiException && e.statusCode == 401) handleAuthError(e)
+                }
+            }
+        }
+    }
+
+    private fun updateLiveMetrics(snapshot: JSONObject) {
+        val devicesNow = snapshot.optJSONArray("devices").toObjectList()
+        val usersNow = snapshot.optJSONArray("users").toObjectList()
+
+        // These API fields are byte deltas from the server's latest ~15s
+        // counter sample, not cumulative byte counters. Convert them to the
+        // average Mbps for that sample window.
+        val fingerprint = buildString {
+            devicesNow.sortedBy { it.optInt("id") }.forEach { device ->
+                append(device.optInt("id")).append(':')
+                append(device.optLong("live_down")).append(':')
+                append(device.optLong("live_up")).append('|')
+            }
+            append('#')
+            usersNow.sortedBy { it.optInt("id") }.forEach { user ->
+                append(user.optInt("id")).append(':')
+                append(user.optDouble("used_gb")).append(':')
+            }
+        }
+        if (fingerprint == lastLiveMetricsFingerprint) return
+        lastLiveMetricsFingerprint = fingerprint
+
+        val downBytes = devicesNow.sumOf { it.optLong("live_down").coerceAtLeast(0L) }
+        val upBytes = devicesNow.sumOf { it.optLong("live_up").coerceAtLeast(0L) }
+        liveTraffic = LiveTrafficMetrics(
+            downloadMbps = sampleBytesToMbps(downBytes),
+            uploadMbps = sampleBytesToMbps(upBytes)
+        )
+
+        liveUserMetrics = usersNow.associate { user ->
+            val userDevices = user.optJSONArray("devices").toObjectList()
+            val userDown = userDevices.sumOf { it.optLong("live_down").coerceAtLeast(0L) }
+            val userUp = userDevices.sumOf { it.optLong("live_up").coerceAtLeast(0L) }
+            user.optInt("id") to LiveUserMetrics(
+                usedGb = user.optDouble("used_gb", 0.0),
+                downloadMbps = sampleBytesToMbps(userDown),
+                uploadMbps = sampleBytesToMbps(userUp)
+            )
+        }
+    }
+
+    private fun sampleBytesToMbps(bytes: Long): Double =
+        bytes.coerceAtLeast(0L).toDouble() * 8.0 / SERVER_COUNTER_SAMPLE_SECONDS / 1_000_000.0
 
     @Suppress("DEPRECATION")
     private fun applySystemBarTheme(dark: Boolean) {
@@ -347,6 +448,7 @@ class MainActivity : ComponentActivity() {
             errorMessage = null
             try {
                 val d = api.getObject("/api/dashboard")
+                updateLiveMetrics(d)
                 dashboard = d
                 devices = d.optJSONArray("devices").toObjectList()
                 users = d.optJSONArray("users").toObjectList()
@@ -460,6 +562,7 @@ class MainActivity : ComponentActivity() {
             AppScreen.Overview, AppScreen.Devices, AppScreen.DeviceSettings,
             AppScreen.Users, AppScreen.UserSettings -> {
                 val d = api.getObject("/api/dashboard")
+                updateLiveMetrics(d)
                 dashboard = d
                 devices = d.optJSONArray("devices").toObjectList()
                 users = d.optJSONArray("users").toObjectList()
@@ -842,6 +945,8 @@ private fun MainShell(
     dashboard: JSONObject,
     devices: List<JSONObject>,
     users: List<JSONObject>,
+    liveTraffic: LiveTrafficMetrics,
+    liveUserMetrics: Map<Int, LiveUserMetrics>,
     selectedUserId: Int?,
     selectedDeviceId: Int?,
     darkMode: Boolean,
@@ -929,10 +1034,10 @@ private fun MainShell(
                 label = "screen-transition"
             ) { screen ->
                 when (screen) {
-                    AppScreen.Overview -> OverviewScreen(dashboard, devices, users, busy, onNavigate)
+                    AppScreen.Overview -> OverviewScreen(dashboard, devices, users, liveTraffic, busy, onNavigate)
                     AppScreen.Devices -> DevicesScreen(devices, users, busy, onAction, onOpenDeviceSettings)
                     AppScreen.DeviceSettings -> if (selectedDevice != null) DeviceSettingsScreen(selectedDevice, users, busy, onAction, onNavigate) else EmptyState("Device not found", "Refresh the device list and try again.")
-                    AppScreen.Users -> UsersScreen(users, busy, onAction, onOpenUserSettings)
+                    AppScreen.Users -> UsersScreen(users, liveUserMetrics, busy, onAction, onOpenUserSettings)
                     AppScreen.UserSettings -> if (selectedUser != null) UserSettingsScreen(selectedUser, busy, onAction, onNavigate, onOpenDeviceSettings) else EmptyState("User not found", "Refresh the user list and try again.")
                     AppScreen.DNS -> DnsScreen(dnsRules, busy, onAction)
                     AppScreen.Network -> NetworkScreen(network, busy, onSaveNetwork)
@@ -959,7 +1064,7 @@ private fun AppScreen.icon() = when (this) {
 }
 
 @Composable
-private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, users: List<JSONObject>, busy: Boolean, onNavigate: (AppScreen) -> Unit) {
+private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, users: List<JSONObject>, liveTraffic: LiveTrafficMetrics, busy: Boolean, onNavigate: (AppScreen) -> Unit) {
     val bundle = dashboard.optJSONObject("bundle") ?: JSONObject()
     val used = bundle.optDouble("used_gb", 0.0)
     val remaining = bundle.optDouble("remaining_gb", 0.0)
@@ -993,6 +1098,7 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
                 }
             }
         }
+        LiveTrafficCard(liveTraffic)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricCard("Connected", connected.toString(), "of ${devices.size} devices", Mint, Modifier.weight(1f))
             MetricCard("Blocked", blocked.toString(), "devices", Danger, Modifier.weight(1f))
@@ -1006,6 +1112,36 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
         QuickAction("Manage users", "Quotas, blocks and top-ups", Icons.Filled.People) { onNavigate(AppScreen.Users) }
         QuickAction("DNS rules", "Review domain filters", Icons.Filled.Dns) { onNavigate(AppScreen.DNS) }
         if (busy) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+    }
+}
+
+@Composable
+private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = AppSurface)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Speed, contentDescription = null, tint = Mint)
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Live internet speed", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("Managed devices · average over the latest ~15s sample", color = Muted, fontSize = 10.sp)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f).background(AppSurfaceAlt, RoundedCornerShape(14.dp)).padding(12.dp)) {
+                    Text("DOWNLOAD", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${metrics.downloadMbps.fmtMbps()} Mbps", color = Mint, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+                Column(Modifier.weight(1f).background(AppSurfaceAlt, RoundedCornerShape(14.dp)).padding(12.dp)) {
+                    Text("UPLOAD", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${metrics.uploadMbps.fmtMbps()} Mbps", color = Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
+        }
     }
 }
 
@@ -1225,7 +1361,7 @@ private fun DeviceSettingsScreen(
 }
 
 @Composable
-private fun UsersScreen(users: List<JSONObject>, busy: Boolean, onAction: (String, Boolean, suspend () -> Unit) -> Unit, onOpenUserSettings: (Int) -> Unit) {
+private fun UsersScreen(users: List<JSONObject>, liveUserMetrics: Map<Int, LiveUserMetrics>, busy: Boolean, onAction: (String, Boolean, suspend () -> Unit) -> Unit, onOpenUserSettings: (Int) -> Unit) {
     var query by remember { mutableStateOf("") }
     var topUpUser by remember { mutableStateOf<JSONObject?>(null) }
     var addUser by remember { mutableStateOf(false) }
@@ -1240,7 +1376,7 @@ private fun UsersScreen(users: List<JSONObject>, busy: Boolean, onAction: (Strin
         Text("${filtered.size} users", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
             items(filtered, key = { it.optInt("id") }, contentType = { "user" }) { user ->
-                UserCard(user, onBlock = { block ->
+                UserCard(user, liveUserMetrics[user.optInt("id")], onBlock = { block ->
                     val id = user.optInt("id")
                     onAction(if (block) "User access blocked." else "User admin block cleared.", true) { apiPatchCompat("/api/users/$id", JSONObject().put("block", block)) }
                 }, onTopUp = { topUpUser = user }, onOpenSettings = { onOpenUserSettings(user.optInt("id")) })
@@ -1262,10 +1398,10 @@ private fun UsersScreen(users: List<JSONObject>, busy: Boolean, onAction: (Strin
 }
 
 @Composable
-private fun UserCard(user: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: () -> Unit, onOpenSettings: () -> Unit) {
+private fun UserCard(user: JSONObject, liveMetrics: LiveUserMetrics?, onBlock: (Boolean) -> Unit, onTopUp: () -> Unit, onOpenSettings: () -> Unit) {
     val name = user.optString("name").ifBlank { "Unnamed user" }
     val allowance = user.optDouble("allowance_gb", 0.0)
-    val used = user.optDouble("used_gb", 0.0)
+    val used = liveMetrics?.usedGb ?: user.optDouble("used_gb", 0.0)
     val progress = if (allowance > 0) (used / allowance).toFloat().coerceIn(0f, 1f) else 0f
     val adminBlocked = user.optString("block_state") == "admin_off"
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
@@ -1296,6 +1432,15 @@ private fun UserCard(user: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: () -
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("${used.fmt()} GB used", fontSize = 12.sp, color = Ink, fontWeight = FontWeight.SemiBold)
                 Text(if (allowance > 0) "${allowance.fmt()} GB quota" else if (user.optBoolean("exempt_quota")) "Quota exempt" else "Auto quota", fontSize = 12.sp, color = Muted)
+            }
+            if (liveMetrics != null) {
+                Text(
+                    "Live avg. (~15s): ↓ ${liveMetrics.downloadMbps.fmtMbps()} Mbps  ·  ↑ ${liveMetrics.uploadMbps.fmtMbps()} Mbps",
+                    color = Muted,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             androidx.compose.material3.LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(5.dp), color = if (progress > .9f) Danger else Blue, trackColor = AppTrack)
             if (user.optBoolean("blocked", false)) Text(if (user.optBoolean("quota_blocked", false)) "Quota limit reached" else "Access is blocked", color = Amber, fontSize = 12.sp)
@@ -1839,6 +1984,7 @@ private fun EmptyState(title: String, subtitle: String) {
 }
 
 private fun Double.fmt(): String = if (this.isFinite()) String.format(java.util.Locale.US, "%.1f", this) else "0.0"
+private fun Double.fmtMbps(): String = if (this.isFinite()) String.format(java.util.Locale.US, "%.2f", this.coerceAtLeast(0.0)) else "0.00"
 private fun Double.toEditable(): String = if (this.isFinite()) this.toString().trimEnd('0').trimEnd('.').ifBlank { "0" } else "0"
 private fun JSONArray?.toObjectList(): List<JSONObject> {
     if (this == null) return emptyList()
