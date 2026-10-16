@@ -48,6 +48,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
 import androidx.compose.material3.DropdownMenu
@@ -167,6 +168,8 @@ class MainActivity : ComponentActivity() {
                 } else if (!authenticated) {
                     LoginScreen(
                         initialUrl = serverUrl,
+                        initialPassword = sessionStore.savedPassword().orEmpty(),
+                        initialRememberPassword = sessionStore.shouldRememberPassword(),
                         busy = busy,
                         requiresTotp = requiresTotp,
                         errorMessage = errorMessage,
@@ -223,31 +226,89 @@ class MainActivity : ComponentActivity() {
 
     private fun restoreSession() {
         lifecycleScope.launch {
-            if (sessionStore.sessionToken().isNullOrBlank()) {
-                checkingSession = false
-                return@launch
-            }
             try {
-                val result = api.getObject("/api/me")
-                authenticated = result.optBoolean("authenticated", false)
-                if (authenticated) refreshData() else sessionStore.clearSession()
-            } catch (e: Exception) {
-                errorMessage = e.message ?: "Could not connect to the server. Check the server URL and network."
-                sessionStore.clearSession()
+                var validSession = false
+                val token = sessionStore.sessionToken()
+                if (!token.isNullOrBlank()) {
+                    try {
+                        val result = api.getObject("/api/me")
+                        validSession = result.optBoolean("authenticated", false)
+                        if (!validSession) sessionStore.clearSession()
+                    } catch (e: Exception) {
+                        if (e is ApiException && e.statusCode == 401) {
+                            sessionStore.clearSession()
+                        } else {
+                            // Keep the saved session/credentials during temporary network failures.
+                            errorMessage = e.message ?: "Could not connect to the server. Check the server URL and network."
+                        }
+                    }
+                }
+
+                if (!validSession) {
+                    validSession = trySavedPasswordLogin()
+                }
+
+                authenticated = validSession
+                if (validSession) {
+                    errorMessage = null
+                    refreshData()
+                } else if (requiresTotp) {
+                    infoMessage = "Your password is saved. Enter a current two-factor code to finish signing in."
+                }
             } finally {
                 checkingSession = false
             }
         }
     }
 
-    private fun login(url: String, password: String, code: String) {
+    private suspend fun trySavedPasswordLogin(): Boolean {
+        val savedPassword = sessionStore.savedPassword() ?: return false
+        return try {
+            val response = api.postObject("/api/login", JSONObject().put("password", savedPassword))
+            when {
+                response.optBoolean("totp", false) -> {
+                    requiresTotp = true
+                    sessionStore.setNeedsTotpCode(true)
+                    errorMessage = null
+                    infoMessage = "Your password is saved. Enter the current code from your authenticator app."
+                    false
+                }
+                response.optBoolean("ok", false) -> {
+                    requiresTotp = false
+                    sessionStore.setNeedsTotpCode(false)
+                    errorMessage = null
+                    infoMessage = "Signed in automatically."
+                    true
+                }
+                else -> {
+                    errorMessage = "Automatic sign-in was not accepted. Please check your saved password."
+                    false
+                }
+            }
+        } catch (e: Exception) {
+            if (e is ApiException && e.statusCode == 401) {
+                requiresTotp = false
+                sessionStore.setNeedsTotpCode(false)
+                errorMessage = "The saved password was rejected. Please sign in again."
+            } else {
+                errorMessage = "Could not sign in automatically. Check the server connection and try again."
+            }
+            false
+        }
+    }
+
+    private fun login(url: String, password: String, code: String, rememberPassword: Boolean) {
         lifecycleScope.launch {
             busy = true
             errorMessage = null
             infoMessage = null
             try {
                 val normalized = normalizeServerUrl(url)
-                if (normalized != serverUrl) sessionStore.clearSession()
+                if (normalized != serverUrl) {
+                    sessionStore.clearSession()
+                    sessionStore.clearSavedPassword()
+                }
+                sessionStore.setRememberPassword(rememberPassword)
                 serverUrl = normalized
                 prefs.edit().putString("server_url", normalized).apply()
                 api.baseUrl = normalized
@@ -256,9 +317,13 @@ class MainActivity : ComponentActivity() {
                 val response = api.postObject("/api/login", body)
                 if (response.optBoolean("totp", false)) {
                     requiresTotp = true
+                    sessionStore.setNeedsTotpCode(true)
+                    if (rememberPassword) sessionStore.savePassword(password) else sessionStore.clearSavedPassword()
                     infoMessage = "Two-factor authentication is enabled. Enter the current code from your authenticator app."
                 } else if (response.optBoolean("ok", false)) {
                     requiresTotp = false
+                    sessionStore.setNeedsTotpCode(false)
+                    if (rememberPassword) sessionStore.savePassword(password) else sessionStore.clearSavedPassword()
                     authenticated = true
                     selectedScreen = AppScreen.Overview
                     selectedUserId = null
@@ -288,11 +353,10 @@ class MainActivity : ComponentActivity() {
                 dnsRules = api.getArray("/api/dns/rules?include_presets=false").toObjectList()
                 network = api.getObject("/api/network")
             } catch (e: Exception) {
-                if (e is ApiException && e.statusCode == 401) {
-                    authenticated = false
-                    sessionStore.clearSession()
+                handleAuthError(e)
+                if (!(e is ApiException && e.statusCode == 401)) {
+                    errorMessage = e.message ?: "Could not refresh the dashboard."
                 }
-                errorMessage = e.message ?: "Could not refresh the dashboard."
             } finally {
                 busy = false
             }
@@ -421,6 +485,7 @@ class MainActivity : ComponentActivity() {
         api.baseUrl = normalized
         prefs.edit().putString("server_url", normalized).apply()
         sessionStore.clearSession()
+        sessionStore.clearSavedPassword()
         authenticated = false
         selectedScreen = AppScreen.Overview
         infoMessage = "Server address saved. Sign in to the new server."
@@ -431,6 +496,8 @@ class MainActivity : ComponentActivity() {
             busy = true
             try { api.postObject("/api/logout", JSONObject()) } catch (_: Exception) { }
             sessionStore.clearSession()
+            sessionStore.clearSavedPassword()
+            sessionStore.setNeedsTotpCode(false)
             authenticated = false
             requiresTotp = false
             passwordResetNotice()
@@ -447,6 +514,14 @@ class MainActivity : ComponentActivity() {
         if (e is ApiException && e.statusCode == 401) {
             sessionStore.clearSession()
             authenticated = false
+            requiresTotp = sessionStore.needsTotpCode()
+            if (requiresTotp) {
+                infoMessage = "Your saved password is available. Enter a current two-factor code to renew the session."
+            } else if (!sessionStore.savedPassword().isNullOrBlank()) {
+                infoMessage = "The session expired. Automatic sign-in was attempted; please verify the saved password if needed."
+            } else {
+                infoMessage = "The session expired. Sign in again to continue."
+            }
         }
     }
 }
@@ -481,6 +556,42 @@ private class SessionStore(private val prefs: SharedPreferences) {
     fun clearSession() {
         prefs.edit().remove("session_token_cipher").remove("session_expiry").apply()
     }
+
+    fun shouldRememberPassword(): Boolean = prefs.getBoolean("remember_password", true)
+
+    fun setRememberPassword(enabled: Boolean) {
+        val editor = prefs.edit().putBoolean("remember_password", enabled)
+        if (!enabled) editor.remove("admin_password_cipher")
+        editor.apply()
+    }
+
+    fun savePassword(password: String) {
+        if (password.isBlank()) return
+        val encrypted = encrypt(password)
+        prefs.edit().putBoolean("remember_password", true)
+            .putString("admin_password_cipher", encrypted).apply()
+    }
+
+    fun savedPassword(): String? {
+        if (!shouldRememberPassword()) return null
+        val encrypted = prefs.getString("admin_password_cipher", null) ?: return null
+        return try {
+            decrypt(encrypted)
+        } catch (_: Exception) {
+            clearSavedPassword()
+            null
+        }
+    }
+
+    fun clearSavedPassword() {
+        prefs.edit().remove("admin_password_cipher").putBoolean("remember_password", false).apply()
+    }
+
+    fun setNeedsTotpCode(required: Boolean) {
+        prefs.edit().putBoolean("needs_totp_code", required).apply()
+    }
+
+    fun needsTotpCode(): Boolean = prefs.getBoolean("needs_totp_code", false)
 
     fun serverUrl(): String = prefs.getString("server_url", DEFAULT_SERVER_URL) ?: DEFAULT_SERVER_URL
 
@@ -550,7 +661,50 @@ private class ApiClient(private val sessionStore: SessionStore, base: String) {
     suspend fun patchObject(path: String, body: JSONObject): JSONObject = JSONObject(request("PATCH", path, body.toString()))
     suspend fun deleteObject(path: String): JSONObject = JSONObject(request("DELETE", path, null))
 
+    private val reauthLock = Any()
+
     private suspend fun request(method: String, path: String, body: String?): String = withContext(Dispatchers.IO) {
+        val tokenBefore = sessionStore.sessionToken()
+        try {
+            requestOnce(method, path, body)
+        } catch (e: ApiException) {
+            if (e.statusCode != 401 || path.substringBefore('?') == "/api/login") throw e
+            if (silentlyReauthenticate(tokenBefore)) {
+                requestOnce(method, path, body)
+            } else {
+                throw e
+            }
+        }
+    }
+
+    private fun silentlyReauthenticate(tokenBefore: String?): Boolean = synchronized(reauthLock) {
+        // If another concurrent request already renewed the session, reuse it.
+        val currentToken = sessionStore.sessionToken()
+        if (!currentToken.isNullOrBlank() && currentToken != tokenBefore) {
+            sessionStore.setNeedsTotpCode(false)
+            return@synchronized true
+        }
+        val password = sessionStore.savedPassword() ?: return@synchronized false
+        try {
+            val response = JSONObject(requestOnce("POST", "/api/login", JSONObject().put("password", password).toString()))
+            when {
+                response.optBoolean("totp", false) -> {
+                    sessionStore.setNeedsTotpCode(true)
+                    false
+                }
+                response.optBoolean("ok", false) -> {
+                    sessionStore.setNeedsTotpCode(false)
+                    true
+                }
+                else -> false
+            }
+        } catch (e: Exception) {
+            if (e is ApiException && e.statusCode == 401) sessionStore.setNeedsTotpCode(false)
+            false
+        }
+    }
+
+    private fun requestOnce(method: String, path: String, body: String?): String {
         val normalizedBase = normalizeServerUrl(baseUrl)
         val url = normalizedBase.trimEnd('/') + path
         val builder = Request.Builder().url(url)
@@ -629,15 +783,18 @@ private fun BrandMark(modifier: Modifier = Modifier) {
 @Composable
 private fun LoginScreen(
     initialUrl: String,
+    initialPassword: String,
+    initialRememberPassword: Boolean,
     busy: Boolean,
     requiresTotp: Boolean,
     errorMessage: String?,
     infoMessage: String?,
-    onLogin: (String, String, String) -> Unit,
+    onLogin: (String, String, String, Boolean) -> Unit,
     onClearMessage: () -> Unit
 ) {
     var url by remember(initialUrl) { mutableStateOf(initialUrl) }
-    var password by remember { mutableStateOf("") }
+    var password by remember(initialUrl) { mutableStateOf(initialPassword) }
+    var rememberPassword by remember(initialUrl) { mutableStateOf(initialRememberPassword) }
     var code by remember { mutableStateOf("") }
     Surface(Modifier.fillMaxSize(), color = Canvas) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -652,12 +809,21 @@ private fun LoginScreen(
                     Text("Sign in", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = url, onValueChange = { url = it; onClearMessage() }, modifier = Modifier.fillMaxWidth(), label = { Text("Server URL") }, placeholder = { Text(DEFAULT_SERVER_URL) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                     OutlinedTextField(value = password, onValueChange = { password = it; onClearMessage() }, modifier = Modifier.fillMaxWidth(), label = { Text("Admin password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Checkbox(checked = rememberPassword, onCheckedChange = { rememberPassword = it; onClearMessage() })
+                        Text(
+                            "Remember password and sign in automatically",
+                            modifier = Modifier.weight(1f).clickable { rememberPassword = !rememberPassword; onClearMessage() },
+                            color = Muted,
+                            fontSize = 13.sp
+                        )
+                    }
                     if (requiresTotp) {
                         OutlinedTextField(value = code, onValueChange = { code = it.filter(Char::isDigit).take(8); onClearMessage() }, modifier = Modifier.fillMaxWidth(), label = { Text("Two-factor code") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
                     }
                     if (!errorMessage.isNullOrBlank()) MessagePanel(errorMessage, isError = true)
                     if (!infoMessage.isNullOrBlank()) MessagePanel(infoMessage, isError = false)
-                    Button(onClick = { onLogin(url, password, code) }, enabled = !busy && url.isNotBlank() && password.isNotBlank() && (!requiresTotp || code.length >= 6), modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) {
+                    Button(onClick = { onLogin(url, password, code, rememberPassword) }, enabled = !busy && url.isNotBlank() && password.isNotBlank() && (!requiresTotp || code.length >= 6), modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) {
                         if (busy) CircularProgressIndicator(Modifier.size(19.dp), strokeWidth = 2.dp, color = Color.White) else Text(if (requiresTotp) "Verify and sign in" else "Sign in", fontWeight = FontWeight.SemiBold)
                     }
                     Text("Connect over your trusted LAN, or use HTTPS for remote access. Plain HTTP does not encrypt credentials in transit.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
