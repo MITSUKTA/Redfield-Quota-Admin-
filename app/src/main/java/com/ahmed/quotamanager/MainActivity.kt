@@ -11,6 +11,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -43,6 +51,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -60,6 +70,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -92,13 +103,26 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-private val Ink = Color(0xFF16213A)
+private val appDarkModeState = mutableStateOf(true)
+private val Ink: Color get() = if (appDarkModeState.value) Color(0xFFE8EEF9) else Color(0xFF16213A)
 private val Blue = Color(0xFF315CE8)
-private val Canvas = Color(0xFFF4F7FC)
-private val Muted = Color(0xFF64748B)
-private val Mint = Color(0xFF1C9A74)
-private val Amber = Color(0xFFB7791F)
-private val Danger = Color(0xFFB93838)
+private val Canvas: Color get() = if (appDarkModeState.value) Color(0xFF0B1120) else Color(0xFFF4F7FC)
+private val AppSurface: Color get() = if (appDarkModeState.value) Color(0xFF151E30) else Color.White
+private val AppSurfaceAlt: Color get() = if (appDarkModeState.value) Color(0xFF1D2940) else Color(0xFFF8FAFE)
+private val HeroSurface: Color get() = if (appDarkModeState.value) Color(0xFF1A2740) else Color(0xFF16213A)
+private val AppButtonSurface: Color get() = if (appDarkModeState.value) Color(0xFF263651) else Color(0xFF16213A)
+private val AppDivider: Color get() = if (appDarkModeState.value) Color(0xFF2B3850) else Color(0xFFE7EBF2)
+private val AppTrack: Color get() = if (appDarkModeState.value) Color(0xFF2C3850) else Color(0xFFE7EBF2)
+private val IconSurface: Color get() = if (appDarkModeState.value) Color(0xFF253557) else Color(0xFFE9EEFF)
+private val OnlineSurface: Color get() = if (appDarkModeState.value) Color(0xFF18372F) else Color(0xFFE4F7EF)
+private val ErrorSurface: Color get() = if (appDarkModeState.value) Color(0xFF3B222C) else Color(0xFFFFECEC)
+private val SuccessSurface: Color get() = if (appDarkModeState.value) Color(0xFF18382F) else Color(0xFFE8F7EF)
+private val MessageErrorText: Color get() = if (appDarkModeState.value) Color(0xFFFFB8C0) else Color(0xFFB93838)
+private val MessageSuccessText: Color get() = if (appDarkModeState.value) Color(0xFF9CE6C7) else Color(0xFF176B4E)
+private val Muted: Color get() = if (appDarkModeState.value) Color(0xFF9AAAC2) else Color(0xFF64748B)
+private val Mint: Color get() = if (appDarkModeState.value) Color(0xFF6CDEB7) else Color(0xFF1C9A74)
+private val Amber: Color get() = if (appDarkModeState.value) Color(0xFFFFD184) else Color(0xFFB7791F)
+private val Danger: Color get() = if (appDarkModeState.value) Color(0xFFFF9399) else Color(0xFFB93838)
 private val JsonMediaType = "application/json; charset=utf-8".toMediaType()
 private const val DEFAULT_SERVER_URL = "http://192.168.1.100:8080"
 
@@ -116,6 +140,7 @@ class MainActivity : ComponentActivity() {
     private var infoMessage by mutableStateOf<String?>(null)
     private var selectedScreen by mutableStateOf(AppScreen.Overview)
     private var selectedUserId by mutableStateOf<Int?>(null)
+    private var selectedDeviceId by mutableStateOf<Int?>(null)
     private var dashboard by mutableStateOf(JSONObject())
     private var devices by mutableStateOf(emptyList<JSONObject>())
     private var users by mutableStateOf(emptyList<JSONObject>())
@@ -127,17 +152,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(244, 247, 252)
-        window.navigationBarColor = android.graphics.Color.WHITE
-        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
-            android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         prefs = getSharedPreferences("quota_manager_native", Context.MODE_PRIVATE)
+        appDarkModeState.value = prefs.getBoolean("dark_mode", true)
+        applySystemBarTheme(appDarkModeState.value)
         sessionStore = SessionStore(prefs)
         serverUrl = prefs.getString("server_url", DEFAULT_SERVER_URL) ?: DEFAULT_SERVER_URL
         api = ApiClient(sessionStore, serverUrl)
         activeApiForComposable = api
         setContent {
-            NativeTheme {
+            NativeTheme(darkMode = appDarkModeState.value) {
                 if (checkingSession) {
                     StartupScreen()
                 } else if (!authenticated) {
@@ -157,6 +180,8 @@ class MainActivity : ComponentActivity() {
                         devices = devices,
                         users = users,
                         selectedUserId = selectedUserId,
+                        selectedDeviceId = selectedDeviceId,
+                        darkMode = appDarkModeState.value,
                         dnsRules = dnsRules,
                         network = network,
                         firewall = firewall,
@@ -168,6 +193,12 @@ class MainActivity : ComponentActivity() {
                         infoMessage = infoMessage,
                         onNavigate = ::navigate,
                         onOpenUserSettings = ::openUserSettings,
+                        onOpenDeviceSettings = ::openDeviceSettings,
+                        onDarkModeChange = { enabled ->
+                            appDarkModeState.value = enabled
+                            prefs.edit().putBoolean("dark_mode", enabled).apply()
+                            applySystemBarTheme(enabled)
+                        },
                         onRefresh = ::refreshCurrent,
                         onAction = ::runAction,
                         onSaveNetwork = ::saveNetwork,
@@ -179,6 +210,14 @@ class MainActivity : ComponentActivity() {
             }
         }
         restoreSession()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun applySystemBarTheme(dark: Boolean) {
+        window.statusBarColor = if (dark) android.graphics.Color.rgb(11, 17, 32) else android.graphics.Color.rgb(244, 247, 252)
+        window.navigationBarColor = if (dark) android.graphics.Color.rgb(11, 17, 32) else android.graphics.Color.WHITE
+        window.decorView.systemUiVisibility = if (dark) 0 else
+            android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
     }
 
     private fun restoreSession() {
@@ -263,25 +302,34 @@ class MainActivity : ComponentActivity() {
         when (selectedScreen) {
             AppScreen.Firewall -> loadFirewall()
             AppScreen.Logs -> loadSystemLogs()
-            AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> refreshData()
+            AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> refreshData()
         }
     }
 
     private fun navigate(screen: AppScreen) {
         selectedScreen = screen
         if (screen != AppScreen.UserSettings) selectedUserId = null
+        if (screen != AppScreen.DeviceSettings) selectedDeviceId = null
         errorMessage = null
         infoMessage = null
         when (screen) {
             AppScreen.Firewall -> loadFirewall()
             AppScreen.Logs -> loadSystemLogs()
-            AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> Unit
+            AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> Unit
         }
     }
 
     private fun openUserSettings(userId: Int) {
         selectedUserId = userId
         selectedScreen = AppScreen.UserSettings
+        errorMessage = null
+        infoMessage = null
+    }
+
+    private fun openDeviceSettings(deviceId: Int) {
+        selectedDeviceId = deviceId
+        selectedUserId = null
+        selectedScreen = AppScreen.DeviceSettings
         errorMessage = null
         infoMessage = null
     }
@@ -395,7 +443,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class AppScreen(val label: String) {
-    Overview("Overview"), Devices("Devices"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), More("More"),
+    Overview("Overview"), Devices("Devices"), DeviceSettings("Device Settings"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), More("More"),
     Network("Network"), Firewall("Firewall"), Logs("System Logs"), Settings("Settings")
 }
 
@@ -516,15 +564,30 @@ private class ApiClient(private val sessionStore: SessionStore, base: String) {
 }
 
 @Composable
-private fun NativeTheme(content: @Composable () -> Unit) {
-    val scheme = lightColorScheme(
+private fun NativeTheme(darkMode: Boolean, content: @Composable () -> Unit) {
+    val scheme = if (darkMode) darkColorScheme(
+        primary = Color(0xFF91ABFF),
+        onPrimary = Color(0xFF101A32),
+        secondary = Color(0xFF70D8B0),
+        background = Canvas,
+        surface = AppSurface,
+        surfaceVariant = AppSurfaceAlt,
+        onBackground = Ink,
+        onSurface = Ink,
+        onSurfaceVariant = Muted,
+        outline = AppDivider,
+        error = Color(0xFFFF8D8D)
+    ) else lightColorScheme(
         primary = Blue,
         onPrimary = Color.White,
         secondary = Mint,
         background = Canvas,
-        surface = Color.White,
+        surface = AppSurface,
+        surfaceVariant = AppSurfaceAlt,
         onBackground = Ink,
         onSurface = Ink,
+        onSurfaceVariant = Muted,
+        outline = AppDivider,
         error = Danger
     )
     MaterialTheme(colorScheme = scheme, content = content)
@@ -575,7 +638,7 @@ private fun LoginScreen(
             Text("Quota Manager", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Ink)
             Text("Native network administration", color = Muted, fontSize = 14.sp)
             Spacer(Modifier.height(28.dp))
-            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(2.dp)) {
+            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = AppSurface), elevation = CardDefaults.cardElevation(2.dp)) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text("Sign in", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = url, onValueChange = { url = it; onClearMessage() }, modifier = Modifier.fillMaxWidth(), label = { Text("Server URL") }, placeholder = { Text(DEFAULT_SERVER_URL) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
@@ -605,6 +668,8 @@ private fun MainShell(
     devices: List<JSONObject>,
     users: List<JSONObject>,
     selectedUserId: Int?,
+    selectedDeviceId: Int?,
+    darkMode: Boolean,
     dnsRules: List<JSONObject>,
     network: JSONObject,
     firewall: JSONObject,
@@ -616,6 +681,8 @@ private fun MainShell(
     infoMessage: String?,
     onNavigate: (AppScreen) -> Unit,
     onOpenUserSettings: (Int) -> Unit,
+    onOpenDeviceSettings: (Int) -> Unit,
+    onDarkModeChange: (Boolean) -> Unit,
     onRefresh: () -> Unit,
     onAction: (String, Boolean, suspend () -> Unit) -> Unit,
     onSaveNetwork: (JSONObject) -> Unit,
@@ -624,8 +691,13 @@ private fun MainShell(
     onClearMessage: () -> Unit
 ) {
     val selectedUser = users.firstOrNull { it.optInt("id") == selectedUserId }
-    BackHandler(enabled = selected in setOf(AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings)) {
-        onNavigate(if (selected == AppScreen.UserSettings) AppScreen.Users else AppScreen.More)
+    val selectedDevice = devices.firstOrNull { it.optInt("id") == selectedDeviceId }
+    BackHandler(enabled = selected in setOf(AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings)) {
+        onNavigate(when (selected) {
+            AppScreen.UserSettings -> AppScreen.Users
+            AppScreen.DeviceSettings -> AppScreen.Devices
+            else -> AppScreen.More
+        })
     }
     Scaffold(
         containerColor = Canvas,
@@ -638,8 +710,12 @@ private fun MainShell(
                     }
                 },
                 navigationIcon = {
-                    if (selected in setOf(AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings)) {
-                        IconButton(onClick = { onNavigate(if (selected == AppScreen.UserSettings) AppScreen.Users else AppScreen.More) }) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") }
+                    if (selected in setOf(AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings)) {
+                        IconButton(onClick = { onNavigate(when (selected) {
+                            AppScreen.UserSettings -> AppScreen.Users
+                            AppScreen.DeviceSettings -> AppScreen.Devices
+                            else -> AppScreen.More
+                        }) }) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") }
                     }
                 },
                 actions = {
@@ -649,10 +725,10 @@ private fun MainShell(
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = Color.White) {
+            NavigationBar(containerColor = AppSurface) {
                 listOf(AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.DNS, AppScreen.More).forEach { destination ->
                     NavigationBarItem(
-                        selected = selected == destination || (selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected in setOf(AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings) && destination == AppScreen.More),
+                        selected = selected == destination || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings) && destination == AppScreen.More),
                         onClick = { onNavigate(destination) },
                         icon = { Icon(destination.icon(), contentDescription = destination.label) },
                         label = { Text(destination.label, fontSize = 10.sp) },
@@ -669,17 +745,27 @@ private fun MainShell(
             if (!infoMessage.isNullOrBlank()) {
                 MessagePanel(infoMessage, false, Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
             }
-            when (selected) {
-                AppScreen.Overview -> OverviewScreen(dashboard, devices, users, busy, onNavigate)
-                AppScreen.Devices -> DevicesScreen(devices, users, busy, onAction)
-                AppScreen.Users -> UsersScreen(users, busy, onAction, onOpenUserSettings)
-                AppScreen.UserSettings -> if (selectedUser != null) UserSettingsScreen(selectedUser, busy, onAction, onNavigate) else EmptyState("User not found", "Refresh the user list and try again.")
-                AppScreen.DNS -> DnsScreen(dnsRules, busy, onAction)
-                AppScreen.Network -> NetworkScreen(network, busy, onSaveNetwork)
-                AppScreen.More -> MoreScreen(serverUrl, onNavigate, onLogout)
-                AppScreen.Firewall -> FirewallScreen(firewall, firewallLog, busy, onAction)
-                AppScreen.Logs -> LogsScreen(systemLogs)
-                AppScreen.Settings -> SettingsScreen(serverUrl, busy, onSaveServer, onLogout)
+            AnimatedContent(
+                targetState = selected,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    (fadeIn(animationSpec = tween(180)) + slideInHorizontally(animationSpec = tween(220)) { it / 14 }) togetherWith (fadeOut(animationSpec = tween(120)) + slideOutHorizontally(animationSpec = tween(180)) { -it / 20 })
+                },
+                label = "screen-transition"
+            ) { screen ->
+                when (screen) {
+                    AppScreen.Overview -> OverviewScreen(dashboard, devices, users, busy, onNavigate)
+                    AppScreen.Devices -> DevicesScreen(devices, users, busy, onAction, onOpenDeviceSettings)
+                    AppScreen.DeviceSettings -> if (selectedDevice != null) DeviceSettingsScreen(selectedDevice, users, busy, onAction, onNavigate) else EmptyState("Device not found", "Refresh the device list and try again.")
+                    AppScreen.Users -> UsersScreen(users, busy, onAction, onOpenUserSettings)
+                    AppScreen.UserSettings -> if (selectedUser != null) UserSettingsScreen(selectedUser, busy, onAction, onNavigate, onOpenDeviceSettings) else EmptyState("User not found", "Refresh the user list and try again.")
+                    AppScreen.DNS -> DnsScreen(dnsRules, busy, onAction)
+                    AppScreen.Network -> NetworkScreen(network, busy, onSaveNetwork)
+                    AppScreen.More -> MoreScreen(serverUrl, onNavigate, onLogout)
+                    AppScreen.Firewall -> FirewallScreen(firewall, firewallLog, busy, onAction)
+                    AppScreen.Logs -> LogsScreen(systemLogs)
+                    AppScreen.Settings -> SettingsScreen(serverUrl, busy, onSaveServer, darkMode, onDarkModeChange, onLogout)
+                }
             }
         }
     }
@@ -687,7 +773,7 @@ private fun MainShell(
 
 private fun AppScreen.icon() = when (this) {
     AppScreen.Overview -> Icons.Filled.Dashboard
-    AppScreen.Devices -> Icons.Filled.Devices
+    AppScreen.Devices, AppScreen.DeviceSettings -> Icons.Filled.Devices
     AppScreen.Users, AppScreen.UserSettings -> Icons.Filled.People
     AppScreen.DNS -> Icons.Filled.Dns
     AppScreen.More -> Icons.Filled.MoreHoriz
@@ -708,7 +794,7 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
     val blocked = devices.count { it.optBoolean("blocked", false) }
     val internet = if (dashboard.isNull("internet")) null else dashboard.optBoolean("internet")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Ink)) {
+        Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = HeroSurface)) {
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -749,7 +835,7 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
 }
 
 @Composable
-private fun DevicesScreen(devices: List<JSONObject>, users: List<JSONObject>, busy: Boolean, onAction: (String, Boolean, suspend () -> Unit) -> Unit) {
+private fun DevicesScreen(devices: List<JSONObject>, users: List<JSONObject>, busy: Boolean, onAction: (String, Boolean, suspend () -> Unit) -> Unit, onOpenDeviceSettings: (Int) -> Unit) {
     var query by remember { mutableStateOf("") }
     var topUpDevice by remember { mutableStateOf<JSONObject?>(null) }
     var addDevice by remember { mutableStateOf(false) }
@@ -774,7 +860,8 @@ private fun DevicesScreen(devices: List<JSONObject>, users: List<JSONObject>, bu
                     device = device,
                     onBlock = { block -> onAction(if (block) "Device access blocked." else "Device admin block cleared.", true) { apiPatchCompat("/api/devices/${device.optInt("id")}", JSONObject().put("block", block)) } },
                     onTopUp = { topUpDevice = device },
-                    onRemove = { removeDevice = device }
+                    onRemove = { removeDevice = device },
+                    onOpenSettings = { onOpenDeviceSettings(device.optInt("id")) }
                 )
             }
             if (filtered.isEmpty()) item { EmptyState("No devices found", "Try a different search or refresh the dashboard.") }
@@ -801,17 +888,17 @@ private fun DevicesScreen(devices: List<JSONObject>, users: List<JSONObject>, bu
 }
 
 @Composable
-private fun DeviceCard(device: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: () -> Unit, onRemove: () -> Unit) {
+private fun DeviceCard(device: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: () -> Unit, onRemove: () -> Unit, onOpenSettings: () -> Unit) {
     val name = device.optString("name").ifBlank { device.optString("vendor").ifBlank { "Unnamed device" } }
     val online = device.optBoolean("connected", false)
     val adminBlocked = device.optString("block_state") == "admin_off"
     val used = device.optDouble("device_used_gb", 0.0)
     val allowance = device.optDouble("allowance_gb", 0.0)
     val percent = if (allowance > 0) (used / allowance).toFloat().coerceIn(0f, 1f) else 0f
-    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onOpenSettings).animateContentSize(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.Top) {
-                Surface(shape = RoundedCornerShape(12.dp), color = if (online) Color(0xFFE4F7EF) else Color(0xFFF0F2F6), modifier = Modifier.size(42.dp)) {
+                Surface(shape = RoundedCornerShape(12.dp), color = if (online) OnlineSurface else AppSurfaceAlt, modifier = Modifier.size(42.dp)) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Devices, null, tint = if (online) Mint else Muted) }
                 }
                 Spacer(Modifier.width(10.dp))
@@ -819,6 +906,7 @@ private fun DeviceCard(device: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: 
                     Text(name, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Ink, maxLines = 1)
                     Text(device.optString("ip").ifBlank { "No current IP" }, color = Muted, fontSize = 12.sp)
                     Text(device.optString("mac"), color = Muted, fontSize = 11.sp)
+                    Text("Tap card to edit settings", color = Blue, fontSize = 10.sp)
                 }
                 StatusPill(if (online) "ONLINE" else "OFFLINE", if (online) Mint else Muted)
             }
@@ -826,14 +914,135 @@ private fun DeviceCard(device: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: 
                 Text("${used.fmt()} GB used", fontSize = 12.sp, color = Ink, fontWeight = FontWeight.SemiBold)
                 Text(if (allowance > 0) "${allowance.fmt()} GB quota" else "No quota limit", fontSize = 12.sp, color = Muted)
             }
-            androidx.compose.material3.LinearProgressIndicator(progress = { percent }, modifier = Modifier.fillMaxWidth().height(5.dp), color = if (percent > .9f) Danger else Blue, trackColor = Color(0xFFE7EBF2))
+            androidx.compose.material3.LinearProgressIndicator(progress = { percent }, modifier = Modifier.fillMaxWidth().height(5.dp), color = if (percent > .9f) Danger else Blue, trackColor = AppTrack)
             val state = device.optString("block_state")
             if (state.isNotBlank() && state != "ok" && state != "admin_off") Text("Status: ${state.replace('_', ' ').uppercase()}", color = Amber, fontSize = 11.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onTopUp, modifier = Modifier.weight(1f)) { Text("Top up") }
-                Button(onClick = { onBlock(!adminBlocked) }, modifier = Modifier.weight(1f), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = if (adminBlocked) Mint else Ink)) { Text(if (adminBlocked) "Unblock" else "Block") }
+                Button(onClick = { onBlock(!adminBlocked) }, modifier = Modifier.weight(1f), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = if (adminBlocked) Mint else AppButtonSurface)) { Text(if (adminBlocked) "Unblock" else "Block") }
                 IconButton(onClick = onRemove) { Icon(Icons.Filled.Delete, contentDescription = "Remove device", tint = Danger) }
             }
+        }
+    }
+}
+
+@Composable
+private fun DeviceSettingsScreen(
+    device: JSONObject,
+    users: List<JSONObject>,
+    busy: Boolean,
+    onAction: (String, Boolean, suspend () -> Unit) -> Unit,
+    onNavigate: (AppScreen) -> Unit
+) {
+    val deviceId = device.optInt("id")
+    val gateway = device.optBoolean("gateway", false)
+    var name by remember(deviceId) { mutableStateOf(device.optString("name").ifBlank { device.optString("vendor") }) }
+    var ownerId by remember(deviceId) { mutableStateOf(device.optInt("user_id", 0)) }
+    var ownerMenuExpanded by remember(deviceId) { mutableStateOf(false) }
+    var bypassQuota by remember(deviceId) { mutableStateOf(device.optBoolean("bypass", false)) }
+    var vpnBypass by remember(deviceId) { mutableStateOf(device.optBoolean("vpn_bypass", false)) }
+    var adminBlocked by remember(deviceId) { mutableStateOf(device.optString("block_state") == "admin_off") }
+    var downLimit by remember(deviceId) { mutableStateOf(device.optDouble("limit_down_mbps", 0.0).toEditable()) }
+    var upLimit by remember(deviceId) { mutableStateOf(device.optDouble("limit_up_mbps", 0.0).toEditable()) }
+    var dnsServer by remember(deviceId) { mutableStateOf(device.optString("dns_server", "")) }
+    val parsedDown = downLimit.toDoubleOrNull()
+    val parsedUp = upLimit.toDoubleOrNull()
+    val currentOwner = users.firstOrNull { it.optInt("id") == ownerId }
+    val used = device.optDouble("device_used_gb", 0.0)
+    val valid = name.isNotBlank() && parsedDown != null && parsedDown >= 0 && parsedUp != null && parsedUp >= 0 && (gateway || ownerId > 0)
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = RoundedCornerShape(14.dp), color = IconSurface, modifier = Modifier.size(50.dp)) {
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Devices, null, tint = Blue, modifier = Modifier.size(25.dp)) }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(name.ifBlank { "Unnamed device" }, color = Ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Device #$deviceId · ${if (device.optBoolean("connected")) "Online" else "Offline"}", color = Muted, fontSize = 12.sp)
+                    }
+                    StatusPill(if (device.optBoolean("connected")) "ONLINE" else "OFFLINE", if (device.optBoolean("connected")) Mint else Muted)
+                }
+                HorizontalDivider(color = AppDivider)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column { Text("IP address", color = Muted, fontSize = 11.sp); Text(device.optString("ip").ifBlank { "Not available" }, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                    Column(horizontalAlignment = Alignment.End) { Text("MAC address", color = Muted, fontSize = 11.sp); Text(device.optString("mac", "—"), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                }
+                Text("${used.fmt()} GB used by this device", color = Muted, fontSize = 12.sp)
+            }
+        }
+
+        SettingsCard("Device identity", "Rename this device or assign it to a different user. Device-level settings remain separate from user settings.") {
+            OutlinedTextField(name, { name = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Device name") }, singleLine = true, enabled = !busy)
+            if (!gateway) {
+                Box {
+                    OutlinedButton(onClick = { ownerMenuExpanded = true }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
+                        Text("Assigned user: ${currentOwner?.optString("name") ?: "User #$ownerId"}", modifier = Modifier.weight(1f))
+                        Text("▾")
+                    }
+                    DropdownMenu(expanded = ownerMenuExpanded, onDismissRequest = { ownerMenuExpanded = false }) {
+                        users.forEach { user ->
+                            DropdownMenuItem(
+                                text = { Text(user.optString("name").ifBlank { "User #${user.optInt("id")}" }) },
+                                onClick = { ownerId = user.optInt("id"); ownerMenuExpanded = false }
+                            )
+                        }
+                    }
+                }
+                Text("Changing the assigned user moves this device and makes it inherit the new user's quota policy.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+            } else {
+                Text("This is the gateway device. The server does not allow it to be reassigned.", color = Amber, fontSize = 12.sp)
+            }
+        }
+
+        SettingsCard("Access controls", "These switches apply to this device only.") {
+            SwitchRow("Manual admin block", "Disconnect internet access for this device.", adminBlocked, { adminBlocked = it })
+            HorizontalDivider(color = AppDivider)
+            SwitchRow("Bypass quota block", "Prevent quota-based blocking for this device only.", bypassQuota, { bypassQuota = it })
+            HorizontalDivider(color = AppDivider)
+            SwitchRow("Bypass shared VPN", "Route this device directly instead of through the shared VPN.", vpnBypass, { vpnBypass = it })
+        }
+
+        SettingsCard("Device speed limits", "Limits are independent of the owning user's aggregate speed policy. Set 0 for unlimited.") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(downLimit, { downLimit = it }, modifier = Modifier.weight(1f), label = { Text("Download (Mbps)") }, singleLine = true, enabled = !busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                OutlinedTextField(upLimit, { upLimit = it }, modifier = Modifier.weight(1f), label = { Text("Upload (Mbps)") }, singleLine = true, enabled = !busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            }
+        }
+
+        SettingsCard("Device DNS", "Optional DNS override. Leave blank to inherit the default or the assigned user's DNS.") {
+            OutlinedTextField(dnsServer, { dnsServer = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Upstream DNS server") }, placeholder = { Text("e.g. 1.1.1.1") }, singleLine = true, enabled = !busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+        }
+
+        Button(
+            onClick = {
+                val body = JSONObject()
+                    .put("name", name.trim())
+                    .put("block", adminBlocked)
+                    .put("bypass", bypassQuota)
+                    .put("vpn_bypass", vpnBypass)
+                    .put("limit_down_mbps", parsedDown)
+                    .put("limit_up_mbps", parsedUp)
+                if (!gateway) body.put("user_id", ownerId)
+                onAction("Device settings saved.", true) {
+                    apiPatchCompat("/api/devices/$deviceId", body)
+                    apiPatchCompat("/api/devices/$deviceId/dns", JSONObject().put("dns_server", dnsServer.trim()))
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            enabled = !busy && valid,
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+            else Text("Save device settings", fontWeight = FontWeight.SemiBold)
+        }
+        OutlinedButton(onClick = { onNavigate(AppScreen.Devices) }, modifier = Modifier.fillMaxWidth().height(46.dp), enabled = !busy, shape = RoundedCornerShape(14.dp)) {
+            Text("Back to devices")
         }
     }
 }
@@ -880,10 +1089,10 @@ private fun UserCard(user: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: () -
     val used = user.optDouble("used_gb", 0.0)
     val progress = if (allowance > 0) (used / allowance).toFloat().coerceIn(0f, 1f) else 0f
     val adminBlocked = user.optString("block_state") == "admin_off"
-    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = CircleShape, color = Color(0xFFE9EEFF), modifier = Modifier.size(42.dp)) {
+                Surface(shape = CircleShape, color = IconSurface, modifier = Modifier.size(42.dp)) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.People, null, tint = Blue) }
                 }
                 Spacer(Modifier.width(10.dp))
@@ -898,11 +1107,11 @@ private fun UserCard(user: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: () -
                 Text("${used.fmt()} GB used", fontSize = 12.sp, color = Ink, fontWeight = FontWeight.SemiBold)
                 Text(if (allowance > 0) "${allowance.fmt()} GB quota" else if (user.optBoolean("exempt_quota")) "Quota exempt" else "Auto quota", fontSize = 12.sp, color = Muted)
             }
-            androidx.compose.material3.LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(5.dp), color = if (progress > .9f) Danger else Blue, trackColor = Color(0xFFE7EBF2))
+            androidx.compose.material3.LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(5.dp), color = if (progress > .9f) Danger else Blue, trackColor = AppTrack)
             if (user.optBoolean("blocked", false)) Text(if (user.optBoolean("quota_blocked", false)) "Quota limit reached" else "Access is blocked", color = Amber, fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onTopUp, modifier = Modifier.weight(1f), enabled = !user.optBoolean("protected", false)) { Text("Top up") }
-                Button(onClick = { onBlock(!adminBlocked) }, modifier = Modifier.weight(1f), enabled = !user.optBoolean("protected", false), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = if (adminBlocked) Mint else Ink)) { Text(if (adminBlocked) "Unblock" else "Block") }
+                Button(onClick = { onBlock(!adminBlocked) }, modifier = Modifier.weight(1f), enabled = !user.optBoolean("protected", false), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = if (adminBlocked) Mint else AppButtonSurface)) { Text(if (adminBlocked) "Unblock" else "Block") }
             }
         }
     }
@@ -913,7 +1122,8 @@ private fun UserSettingsScreen(
     user: JSONObject,
     busy: Boolean,
     onAction: (String, Boolean, suspend () -> Unit) -> Unit,
-    onNavigate: (AppScreen) -> Unit
+    onNavigate: (AppScreen) -> Unit,
+    onOpenDeviceSettings: (Int) -> Unit
 ) {
     val userId = user.optInt("id")
     var name by remember(userId) { mutableStateOf(user.optString("name")) }
@@ -953,10 +1163,10 @@ private fun UserSettingsScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
             Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(shape = CircleShape, color = Color(0xFFE9EEFF), modifier = Modifier.size(48.dp)) {
+                    Surface(shape = CircleShape, color = IconSurface, modifier = Modifier.size(48.dp)) {
                         Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.People, null, tint = Blue, modifier = Modifier.size(25.dp)) }
                     }
                     Spacer(Modifier.width(12.dp))
@@ -973,7 +1183,7 @@ private fun UserSettingsScreen(
                 }
                 androidx.compose.material3.LinearProgressIndicator(
                     progress = { quotaPercent }, modifier = Modifier.fillMaxWidth().height(5.dp),
-                    color = if (quotaPercent > .9f) Danger else Blue, trackColor = Color(0xFFE7EBF2)
+                    color = if (quotaPercent > .9f) Danger else Blue, trackColor = AppTrack
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Today: ${todayUsed.fmt()} GB", color = Muted, fontSize = 11.sp)
@@ -1032,7 +1242,7 @@ private fun UserSettingsScreen(
                 }
                 Switch(checked = exemptQuota, onCheckedChange = { exemptQuota = it }, enabled = !busy)
             }
-            HorizontalDivider(color = Color(0xFFE7EBF2))
+            HorizontalDivider(color = AppDivider)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Bypass shared VPN tunnel", fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 14.sp)
@@ -1047,8 +1257,8 @@ private fun UserSettingsScreen(
                 Text("No devices are assigned to this user.", color = Muted, fontSize = 12.sp)
             } else {
                 devices.forEach { device ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = RoundedCornerShape(9.dp), color = Color(0xFFE9EEFF), modifier = Modifier.size(36.dp)) {
+                    Row(Modifier.fillMaxWidth().clickable { onOpenDeviceSettings(device.optInt("id")) }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(shape = RoundedCornerShape(9.dp), color = IconSurface, modifier = Modifier.size(36.dp)) {
                             Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Devices, null, tint = Blue, modifier = Modifier.size(19.dp)) }
                         }
                         Spacer(Modifier.width(9.dp))
@@ -1111,7 +1321,7 @@ private fun DnsScreen(rules: List<JSONObject>, busy: Boolean, onAction: (String,
         Text("${filtered.size} custom rules", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
             items(filtered, key = { it.optInt("id") }) { rule ->
-                Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
                     Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -1158,7 +1368,7 @@ private fun NetworkScreen(network: JSONObject, busy: Boolean, onSave: (JSONObjec
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         SettingsCard("Traffic shaping", "Set total WAN rates and LAN pass-through.") {
             SwitchRow("Enable traffic shaping", "Apply rate limits to client traffic", shapingEnabled, { shapingEnabled = it })
-            HorizontalDivider(color = Color(0xFFE7EBF2))
+            HorizontalDivider(color = AppDivider)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(download, { download = it }, modifier = Modifier.weight(1f), label = { Text("Download Mbps") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 OutlinedTextField(upload, { upload = it }, modifier = Modifier.weight(1f), label = { Text("Upload Mbps") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
@@ -1167,7 +1377,7 @@ private fun NetworkScreen(network: JSONObject, busy: Boolean, onSave: (JSONObjec
         }
         SettingsCard("Network behavior", "These switches change gateway enforcement.") {
             SwitchRow("VPN sharing", "Route eligible client traffic through the configured tunnel", vpnShare, { vpnShare = it })
-            HorizontalDivider(color = Color(0xFFE7EBF2))
+            HorizontalDivider(color = AppDivider)
             SwitchRow("Decline randomized MACs", "Block new devices using randomized MAC addresses", declineRandom, { declineRandom = it })
         }
         Button(onClick = {
@@ -1206,7 +1416,7 @@ private fun FirewallScreen(firewall: JSONObject, firewallLog: JSONObject, busy: 
     val bans = (firewallLog.optJSONArray("bans") ?: status.optJSONArray("bans")).toObjectList()
     val available = firewall.optBoolean("available", false)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Firewall status", fontWeight = FontWeight.Bold, fontSize = 17.sp)
@@ -1230,7 +1440,7 @@ private fun FirewallScreen(firewall: JSONObject, firewallLog: JSONObject, busy: 
         if (bans.isEmpty()) EmptyState("No active bans shown", "The server may not currently have any temporary IP bans.")
         bans.forEach { ban ->
             val address = ban.optString("ip", ban.optString("address", ""))
-            if (address.isNotBlank()) Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            if (address.isNotBlank()) Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(address, fontWeight = FontWeight.SemiBold, color = Ink)
@@ -1255,7 +1465,7 @@ private fun LogsScreen(lines: List<String>) {
         if (lines.isEmpty()) EmptyState("No log entries", "The server has not returned any log lines.")
         else LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 14.dp)) {
             items(lines) { line ->
-                Surface(shape = RoundedCornerShape(10.dp), color = Color.White) {
+                Surface(shape = RoundedCornerShape(10.dp), color = AppSurface) {
                     Text(line, Modifier.fillMaxWidth().padding(10.dp), color = Ink, fontSize = 11.sp, lineHeight = 15.sp)
                 }
             }
@@ -1264,9 +1474,12 @@ private fun LogsScreen(lines: List<String>) {
 }
 
 @Composable
-private fun SettingsScreen(serverUrl: String, busy: Boolean, onSaveServer: (String) -> Unit, onLogout: () -> Unit) {
+private fun SettingsScreen(serverUrl: String, busy: Boolean, onSaveServer: (String) -> Unit, darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit, onLogout: () -> Unit) {
     var url by remember(serverUrl) { mutableStateOf(serverUrl) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        SettingsCard("Appearance", "Customize the app theme. Your choice is saved on this device.") {
+            SwitchRow("Dark mode", "Use a dark interface across the entire app.", darkMode, onDarkModeChange)
+        }
         SettingsCard("Server connection", "Change the API address used by this native app.") {
             OutlinedTextField(url, { url = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Server URL") }, placeholder = { Text(DEFAULT_SERVER_URL) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
             Button(onClick = { onSaveServer(url) }, modifier = Modifier.fillMaxWidth(), enabled = !busy && url.isNotBlank()) { Text("Save server address") }
@@ -1361,7 +1574,7 @@ private fun SectionHeader(title: String, subtitle: String) {
 
 @Composable
 private fun MetricCard(title: String, value: String, subtitle: String, accent: Color, modifier: Modifier = Modifier) {
-    Card(modifier, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(modifier, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Surface(color = accent.copy(alpha = .12f), shape = RoundedCornerShape(10.dp), modifier = Modifier.size(32.dp)) {
                 Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.CheckCircle, null, tint = accent, modifier = Modifier.size(18.dp)) }
@@ -1382,9 +1595,9 @@ private fun StatusPill(text: String, color: Color) {
 
 @Composable
 private fun QuickAction(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick).animateContentSize(), shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
         Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFE9EEFF), modifier = Modifier.size(42.dp)) { Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = Blue) } }
+            Surface(shape = RoundedCornerShape(12.dp), color = IconSurface, modifier = Modifier.size(42.dp)) { Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = Blue) } }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(title, fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 14.sp)
@@ -1397,7 +1610,7 @@ private fun QuickAction(title: String, subtitle: String, icon: androidx.compose.
 
 @Composable
 private fun SettingsCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
         Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Ink)
             Text(subtitle, color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
@@ -1419,8 +1632,8 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
 
 @Composable
 private fun MessagePanel(message: String, isError: Boolean, modifier: Modifier = Modifier) {
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = if (isError) Color(0xFFFFECEC) else Color(0xFFE8F7EF)) {
-        Text(message, Modifier.padding(11.dp), color = if (isError) Danger else Color(0xFF176B4E), fontSize = 12.sp, lineHeight = 16.sp)
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = if (isError) ErrorSurface else SuccessSurface) {
+        Text(message, Modifier.padding(11.dp), color = if (isError) MessageErrorText else MessageSuccessText, fontSize = 12.sp, lineHeight = 16.sp)
     }
 }
 
