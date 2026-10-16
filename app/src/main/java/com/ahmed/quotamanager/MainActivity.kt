@@ -715,7 +715,7 @@ private class ApiClient(private val sessionStore: SessionStore, base: String) {
             "DELETE" -> builder.delete()
             else -> throw IOException("Unsupported HTTP method: $method")
         }
-        client.newCall(builder.build()).execute().use { response ->
+        return client.newCall(builder.build()).execute().use { response ->
             val text = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 val message = try { JSONObject(text).optString("detail", "HTTP ${response.code}") } catch (_: Exception) { "HTTP ${response.code}" }
