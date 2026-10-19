@@ -2116,6 +2116,12 @@ private fun PortalAccountsScreen(
                                 color = Muted,
                                 fontSize = 12.sp
                             )
+                            Text(
+                                "Emergency data: ${account.optDouble("rescue_gb", 0.0).coerceAtLeast(0.0).fmt()} GB per period",
+                                color = if (account.optDouble("rescue_gb", 0.0) > 0.0) Color(0xFFD97706) else Muted,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                             Row(
                                 Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2160,13 +2166,14 @@ private fun PortalAccountsScreen(
             account = null,
             selectableUsers = availableUsers,
             onDismiss = { createAccount = false }
-        ) { username, password, userId, enabled ->
+        ) { username, password, userId, enabled, rescueGb ->
             createAccount = false
             onAction("Quota login account created.", true) {
                 apiPostCompat(
                     "/api/portal/accounts",
                     JSONObject().put("username", username).put("password", password)
                         .put("user_id", userId).put("enabled", enabled)
+                        .put("rescue_gb", rescueGb)
                 )
             }
         }
@@ -2185,11 +2192,12 @@ private fun PortalAccountsScreen(
             account = account,
             selectableUsers = selectableUsers,
             onDismiss = { editAccount = null }
-        ) { username, password, userId, enabled ->
+        ) { username, password, userId, enabled, rescueGb ->
             editAccount = null
             onAction("Quota account updated.", true) {
                 val body = JSONObject().put("username", username)
                     .put("user_id", userId).put("enabled", enabled)
+                    .put("rescue_gb", rescueGb)
                 if (password.isNotBlank()) body.put("password", password)
                 apiPatchCompat("/api/portal/accounts/${account.optInt("id")}", body)
             }
@@ -2242,7 +2250,7 @@ private fun PortalAccountDialog(
     account: JSONObject?,
     selectableUsers: List<JSONObject>,
     onDismiss: () -> Unit,
-    onSave: (username: String, password: String, userId: Int, enabled: Boolean) -> Unit
+    onSave: (username: String, password: String, userId: Int, enabled: Boolean, rescueGb: Double) -> Unit
 ) {
     val accountId = account?.optInt("id") ?: 0
     var username by remember(accountId) { mutableStateOf(account?.optString("username").orEmpty()) }
@@ -2254,19 +2262,27 @@ private fun PortalAccountDialog(
         )
     }
     var enabled by remember(accountId) { mutableStateOf(account?.optBoolean("enabled", true) ?: true) }
+    var rescueGbText by remember(accountId) {
+        mutableStateOf(
+            String.format(java.util.Locale.US, "%.3f", account?.optDouble("rescue_gb", 0.0)?.coerceAtLeast(0.0) ?: 0.0)
+                .trimEnd('0').trimEnd('.').ifBlank { "0" }
+        )
+    }
     var userMenuExpanded by remember { mutableStateOf(false) }
     val usernameValid = username.trim().length in 3..64 &&
         username.trim().all { it.isLetterOrDigit() || it in "._-" }
     val passwordValid = if (account == null) password.length >= 12 else password.isBlank() || password.length >= 12
+    val rescueGb = rescueGbText.trim().replace(',', '.').toDoubleOrNull()
+    val rescueGbValid = rescueGb != null && rescueGb.isFinite() && rescueGb >= 0.0 && rescueGb <= 1000.0
     val selectedUser = selectableUsers.firstOrNull { it.optInt("id") == selectedUserId }
-    val canSave = usernameValid && passwordValid && selectedUserId > 0 && selectedUser != null
+    val canSave = usernameValid && passwordValid && rescueGbValid && selectedUserId > 0 && selectedUser != null
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (account == null) "Create Quota account" else "Edit Quota account") },
         text = {
             Column(
-                Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()),
+                Modifier.fillMaxWidth().heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedTextField(
@@ -2290,6 +2306,26 @@ private fun PortalAccountDialog(
                     else "Leave the password empty to keep the current password.",
                     color = Muted,
                     fontSize = 11.sp
+                )
+                OutlinedTextField(
+                    value = rescueGbText,
+                    onValueChange = { input ->
+                        if (input.length <= 12 && input.all { it.isDigit() || it == '.' || it == ',' }) {
+                            rescueGbText = input
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Emergency data allowance (GB per period)") },
+                    singleLine = true,
+                    isError = !rescueGbValid,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    supportingText = {
+                        Text(
+                            if (!rescueGbValid) "Enter a value from 0 to 1000 GB."
+                            else if (rescueGb == 0.0) "0 GB disables emergency data for this account."
+                            else "The user may claim this amount once per quota period after the quota is exhausted."
+                        )
+                    }
                 )
                 Box(Modifier.fillMaxWidth()) {
                     OutlinedButton(
@@ -2333,7 +2369,7 @@ private fun PortalAccountDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { if (canSave) onSave(username.trim(), password, selectedUserId, enabled) },
+                onClick = { if (canSave) onSave(username.trim(), password, selectedUserId, enabled, rescueGb!!) },
                 enabled = canSave
             ) { Text(if (account == null) "Create" else "Save") }
         },
