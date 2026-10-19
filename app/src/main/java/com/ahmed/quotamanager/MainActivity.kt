@@ -477,6 +477,9 @@ class MainActivity : ComponentActivity() {
                 users = d.optJSONArray("users").toObjectList()
                 dnsRules = api.getArray("/api/dns/rules?include_presets=false").toObjectList()
                 network = api.getObject("/api/network")
+                if (selectedScreen == AppScreen.Users) {
+                    portalAccounts = api.getArray("/api/portal/accounts").toObjectList()
+                }
             } catch (e: Exception) {
                 handleAuthError(e)
                 if (!(e is ApiException && e.statusCode == 401)) {
@@ -524,7 +527,8 @@ class MainActivity : ComponentActivity() {
             AppScreen.Logs -> loadSystemLogs()
             AppScreen.DailyUsageHistory -> loadDailyUsageHistory()
             AppScreen.PortalAccounts -> loadPortalAccounts()
-            AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> Unit
+            AppScreen.Users -> loadPortalAccounts()
+            AppScreen.Overview, AppScreen.Devices, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> Unit
         }
     }
 
@@ -1122,7 +1126,7 @@ private fun MainShell(
                     AppScreen.DailyUsageHistory -> DailyUsageHistoryScreen(dailyUsageHistory, dailyHistoryLoading)
                     AppScreen.Devices -> DevicesScreen(devices, users, busy, onAction, onOpenDeviceSettings)
                     AppScreen.DeviceSettings -> if (selectedDevice != null) DeviceSettingsScreen(selectedDevice, users, busy, onAction, onNavigate) else EmptyState("Device not found", "Refresh the device list and try again.")
-                    AppScreen.Users -> UsersScreen(users, liveUserMetrics, busy, onAction, onOpenUserSettings)
+                    AppScreen.Users -> UsersScreen(users, portalAccounts, liveUserMetrics, busy, onAction, onOpenUserSettings)
                     AppScreen.UserSettings -> if (selectedUser != null) UserSettingsScreen(selectedUser, busy, onAction, onNavigate, onOpenDeviceSettings) else EmptyState("User not found", "Refresh the user list and try again.")
                     AppScreen.DNS -> DnsScreen(dnsRules, busy, onAction)
                     AppScreen.Network -> NetworkScreen(network, busy, onSaveNetwork)
@@ -1593,9 +1597,17 @@ private fun DeviceSettingsScreen(
 }
 
 @Composable
-private fun UsersScreen(users: List<JSONObject>, liveUserMetrics: Map<Int, LiveUserMetrics>, busy: Boolean, onAction: (String, Boolean, suspend () -> Unit) -> Unit, onOpenUserSettings: (Int) -> Unit) {
+private fun UsersScreen(
+    users: List<JSONObject>,
+    portalAccounts: List<JSONObject>,
+    liveUserMetrics: Map<Int, LiveUserMetrics>,
+    busy: Boolean,
+    onAction: (String, Boolean, suspend () -> Unit) -> Unit,
+    onOpenUserSettings: (Int) -> Unit
+) {
     var query by remember { mutableStateOf("") }
     var topUpUser by remember { mutableStateOf<JSONObject?>(null) }
+    var resetRescueAccount by remember { mutableStateOf<JSONObject?>(null) }
     var addUser by remember { mutableStateOf(false) }
     val filtered = remember(users, query) {
         users.filter { it.optString("name", "").contains(query, true) || it.optInt("id").toString().contains(query) }
@@ -1608,7 +1620,10 @@ private fun UsersScreen(users: List<JSONObject>, liveUserMetrics: Map<Int, LiveU
         Text("${filtered.size} users", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
             items(filtered, key = { it.optInt("id") }, contentType = { "user" }) { user ->
-                UserCard(user, liveUserMetrics[user.optInt("id")], onBlock = { block ->
+                val linkedPortalAccount = portalAccounts.firstOrNull { it.optInt("user_id") == user.optInt("id") }
+                UserCard(user, liveUserMetrics[user.optInt("id")], linkedPortalAccount, onResetRescue = {
+                    if (linkedPortalAccount != null) resetRescueAccount = linkedPortalAccount
+                }, onBlock = { block ->
                     val id = user.optInt("id")
                     onAction(if (block) "User access blocked." else "User admin block cleared.", true) { apiPatchCompat("/api/users/$id", JSONObject().put("block", block)) }
                 }, onTopUp = { topUpUser = user }, onOpenSettings = { onOpenUserSettings(user.optInt("id")) })
@@ -1627,10 +1642,42 @@ private fun UsersScreen(users: List<JSONObject>, liveUserMetrics: Map<Int, LiveU
         onAction("User created.", true) { apiPostCompat("/api/users", JSONObject().put("name", name).put("quota_mode", "auto")) }
         addUser = false
     }
+    resetRescueAccount?.let { account ->
+        AlertDialog(
+            onDismissRequest = { resetRescueAccount = null },
+            title = { Text("Reset emergency-data request?") },
+            text = {
+                Text(
+                    "Reset emergency-data eligibility for ${account.optString("username")}? This does not add or remove data. The user can request another grant only after their current allowance is exhausted."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val accountId = account.optInt("id")
+                    val username = account.optString("username")
+                    resetRescueAccount = null
+                    onAction("Emergency-data eligibility reset for $username.", true) {
+                        apiPostCompat("/api/portal/accounts/$accountId/reset-rescue", JSONObject())
+                    }
+                }) { Text("Reset rescue", color = Color(0xFFDC2626)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { resetRescueAccount = null }) { Text("Cancel") }
+            }
+        )
+    }
 }
 
 @Composable
-private fun UserCard(user: JSONObject, liveMetrics: LiveUserMetrics?, onBlock: (Boolean) -> Unit, onTopUp: () -> Unit, onOpenSettings: () -> Unit) {
+private fun UserCard(
+    user: JSONObject,
+    liveMetrics: LiveUserMetrics?,
+    portalAccount: JSONObject?,
+    onResetRescue: () -> Unit,
+    onBlock: (Boolean) -> Unit,
+    onTopUp: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
     val name = user.optString("name").ifBlank { "Unnamed user" }
     val allowance = user.optDouble("allowance_gb", 0.0)
     val used = liveMetrics?.usedGb ?: user.optDouble("used_gb", 0.0)
@@ -1700,6 +1747,17 @@ private fun UserCard(user: JSONObject, liveMetrics: LiveUserMetrics?, onBlock: (
                         disabledContentColor = Muted
                     )
                 ) { Text(if (adminBlocked) "Unblock" else "Block") }
+            }
+            if (portalAccount != null) {
+                OutlinedButton(
+                    onClick = onResetRescue,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !user.optBoolean("protected", false)
+                ) {
+                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text("Reset rescue")
+                }
             }
         }
     }
