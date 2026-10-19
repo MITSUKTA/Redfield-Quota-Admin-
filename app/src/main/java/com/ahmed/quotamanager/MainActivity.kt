@@ -2048,6 +2048,7 @@ private fun PortalAccountsScreen(
     var createAccount by remember { mutableStateOf(false) }
     var editAccount by remember { mutableStateOf<JSONObject?>(null) }
     var deleteAccount by remember { mutableStateOf<JSONObject?>(null) }
+    var resetRescueAccount by remember { mutableStateOf<JSONObject?>(null) }
     val linkedUserIds = remember(accounts) { accounts.map { it.optInt("user_id") }.toSet() }
     val availableUsers = users.filter { !it.optBoolean("protected", false) && it.optInt("id") !in linkedUserIds }
 
@@ -2120,7 +2121,7 @@ private fun PortalAccountsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                TextButton(onClick = { editAccount = account }) { Text("Edit") }
+                                TextButton(onClick = { editAccount = account }, enabled = !busy) { Text("Edit") }
                                 TextButton(onClick = {
                                     val id = account.optInt("id")
                                     onAction(if (enabled) "Quota account disabled." else "Quota account enabled.", true) {
@@ -2133,6 +2134,19 @@ private fun PortalAccountsScreen(
                                 TextButton(onClick = { deleteAccount = account }, enabled = !busy) {
                                     Text("Delete", color = Danger)
                                 }
+                            }
+                            OutlinedButton(
+                                onClick = { resetRescueAccount = account },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !busy,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                                    contentColor = Color(0xFFD97706)
+                                )
+                            ) {
+                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text("Reset emergency-data request")
                             }
                         }
                     }
@@ -2192,6 +2206,34 @@ private fun PortalAccountsScreen(
             deleteAccount = null
             onAction("Quota account deleted.", true) { apiDeleteCompat("/api/portal/accounts/$id") }
         }
+    }
+
+    resetRescueAccount?.let { account ->
+        AlertDialog(
+            onDismissRequest = { resetRescueAccount = null },
+            title = { Text("Reset emergency-data request?") },
+            text = {
+                Text(
+                    "Allow ${account.optString("username")} to request emergency data again during this quota period? This does not add data now. The account can claim it only after its quota is exhausted."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val accountId = account.optInt("id")
+                        val username = account.optString("username")
+                        resetRescueAccount = null
+                        onAction("Emergency-data request reset for $username.", true) {
+                            apiPostCompat("/api/portal/accounts/$accountId/reset-rescue", JSONObject())
+                        }
+                    },
+                    enabled = !busy
+                ) { Text("Reset rescue", color = Color(0xFFD97706)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { resetRescueAccount = null }) { Text("Cancel") }
+            }
+        )
     }
 }
 
