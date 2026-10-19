@@ -1154,7 +1154,7 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
                     }
                     Text("of ${total.fmt()} GB", color = Color(0xFFCBD5E1), fontSize = 13.sp)
                 }
-                androidx.compose.material3.LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(8.dp), color = Color(0xFF8DE0BD), trackColor = Color(0xFF33415E))
+                QuotaProgressBar(progress, modifier = Modifier.fillMaxWidth().height(8.dp), color = Color(0xFF8DE0BD), trackColor = Color(0xFF33415E))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("${remaining.fmt()} GB remaining", color = Color(0xFFB8C5E2), fontSize = 12.sp)
                     Text("${(progress * 100).toInt()}% used", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -1374,6 +1374,32 @@ private fun DevicesScreen(devices: List<JSONObject>, users: List<JSONObject>, bu
 }
 
 @Composable
+private fun QuotaProgressBar(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    color: Color = Blue,
+    trackColor: Color = AppTrack
+) {
+    val safeProgress = progress.coerceIn(0f, 1f)
+    androidx.compose.foundation.Canvas(modifier = modifier.clip(RoundedCornerShape(percent = 50))) {
+        val barRadius = androidx.compose.ui.geometry.CornerRadius(
+            x = size.height / 2f,
+            y = size.height / 2f
+        )
+        drawRoundRect(color = trackColor, cornerRadius = barRadius)
+        val fillWidth = size.width * safeProgress
+        if (fillWidth > 0f) {
+            drawRoundRect(
+                color = color,
+                topLeft = androidx.compose.ui.geometry.Offset.Zero,
+                size = androidx.compose.ui.geometry.Size(fillWidth, size.height),
+                cornerRadius = barRadius
+            )
+        }
+    }
+}
+
+@Composable
 private fun DeviceCard(device: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: () -> Unit, onRemove: () -> Unit, onOpenSettings: () -> Unit) {
     val name = device.optString("name").ifBlank { device.optString("vendor").ifBlank { "Unnamed device" } }
     val online = device.optBoolean("connected", false)
@@ -1400,12 +1426,21 @@ private fun DeviceCard(device: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: 
                 Text("${used.fmt()} GB used", fontSize = 12.sp, color = Ink, fontWeight = FontWeight.SemiBold)
                 Text(if (allowance > 0) "${allowance.fmt()} GB quota" else "No quota limit", fontSize = 12.sp, color = Muted)
             }
-            androidx.compose.material3.LinearProgressIndicator(progress = { percent }, modifier = Modifier.fillMaxWidth().height(5.dp), color = if (percent > .9f) Danger else Blue, trackColor = AppTrack)
+            QuotaProgressBar(percent, modifier = Modifier.fillMaxWidth().height(5.dp), color = if (percent > .9f) Danger else Blue, trackColor = AppTrack)
             val state = device.optString("block_state")
             if (state.isNotBlank() && state != "ok" && state != "admin_off") Text("Status: ${state.replace('_', ' ').uppercase()}", color = Amber, fontSize = 11.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onTopUp, modifier = Modifier.weight(1f)) { Text("Top up") }
-                Button(onClick = { onBlock(!adminBlocked) }, modifier = Modifier.weight(1f), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = if (adminBlocked) Mint else AppButtonSurface)) { Text(if (adminBlocked) "Unblock" else "Block") }
+                Button(
+                    onClick = { onBlock(!adminBlocked) },
+                    modifier = Modifier.weight(1f),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = if (adminBlocked) Mint else Color(0xFFDC2626),
+                        contentColor = if (adminBlocked) Color(0xFF0B1120) else Color.White,
+                        disabledContainerColor = AppButtonSurface,
+                        disabledContentColor = Muted
+                    )
+                ) { Text(if (adminBlocked) "Unblock" else "Block") }
                 IconButton(onClick = onRemove) { Icon(Icons.Filled.Delete, contentDescription = "Remove device", tint = Danger) }
             }
         }
@@ -1626,11 +1661,21 @@ private fun UserCard(user: JSONObject, liveMetrics: LiveUserMetrics?, onBlock: (
                     }
                 }
             }
-            androidx.compose.material3.LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(5.dp), color = if (progress > .9f) Danger else Blue, trackColor = AppTrack)
+            QuotaProgressBar(progress, modifier = Modifier.fillMaxWidth().height(5.dp), color = if (progress > .9f) Danger else Blue, trackColor = AppTrack)
             if (user.optBoolean("blocked", false)) Text(if (user.optBoolean("quota_blocked", false)) "Quota limit reached" else "Access is blocked", color = Amber, fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onTopUp, modifier = Modifier.weight(1f), enabled = !user.optBoolean("protected", false)) { Text("Top up") }
-                Button(onClick = { onBlock(!adminBlocked) }, modifier = Modifier.weight(1f), enabled = !user.optBoolean("protected", false), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = if (adminBlocked) Mint else AppButtonSurface)) { Text(if (adminBlocked) "Unblock" else "Block") }
+                Button(
+                    onClick = { onBlock(!adminBlocked) },
+                    modifier = Modifier.weight(1f),
+                    enabled = !user.optBoolean("protected", false),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = if (adminBlocked) Mint else Color(0xFFDC2626),
+                        contentColor = if (adminBlocked) Color(0xFF0B1120) else Color.White,
+                        disabledContainerColor = AppButtonSurface,
+                        disabledContentColor = Muted
+                    )
+                ) { Text(if (adminBlocked) "Unblock" else "Block") }
             }
         }
     }
@@ -1700,8 +1745,8 @@ private fun UserSettingsScreen(
                     Text("${used.fmt()} GB used", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     Text(if (allowance > 0) "${allowance.fmt()} GB quota" else if (exemptQuota) "Unlimited quota" else "No quota assigned", fontSize = 12.sp, color = Muted)
                 }
-                androidx.compose.material3.LinearProgressIndicator(
-                    progress = { quotaPercent }, modifier = Modifier.fillMaxWidth().height(5.dp),
+                QuotaProgressBar(
+                    quotaPercent, modifier = Modifier.fillMaxWidth().height(5.dp),
                     color = if (quotaPercent > .9f) Danger else Blue, trackColor = AppTrack
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
