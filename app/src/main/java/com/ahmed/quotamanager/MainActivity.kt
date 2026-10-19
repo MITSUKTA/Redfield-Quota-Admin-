@@ -176,6 +176,7 @@ class MainActivity : ComponentActivity() {
     private var dashboard by mutableStateOf(JSONObject())
     private var devices by mutableStateOf(emptyList<JSONObject>())
     private var users by mutableStateOf(emptyList<JSONObject>())
+    private var portalAccounts by mutableStateOf(emptyList<JSONObject>())
     private var dnsRules by mutableStateOf(emptyList<JSONObject>())
     private var network by mutableStateOf(JSONObject())
     private var firewall by mutableStateOf(JSONObject())
@@ -219,6 +220,7 @@ class MainActivity : ComponentActivity() {
                         dashboard = dashboard,
                         devices = devices,
                         users = users,
+                        portalAccounts = portalAccounts,
                         liveTraffic = liveTraffic,
                         dailyUsageHistory = dailyUsageHistory,
                         dailyHistoryLoading = dailyHistoryLoading,
@@ -486,11 +488,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun loadPortalAccounts() {
+        lifecycleScope.launch {
+            busy = true
+            errorMessage = null
+            try {
+                portalAccounts = api.getArray("/api/portal/accounts").toObjectList()
+            } catch (e: Exception) {
+                handleAuthError(e)
+                errorMessage = e.message ?: "Could not load Quota login accounts."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     private fun refreshCurrent() {
         when (selectedScreen) {
             AppScreen.Firewall -> loadFirewall()
             AppScreen.Logs -> loadSystemLogs()
             AppScreen.DailyUsageHistory -> loadDailyUsageHistory()
+            AppScreen.PortalAccounts -> loadPortalAccounts()
             AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> refreshData()
         }
     }
@@ -505,6 +523,7 @@ class MainActivity : ComponentActivity() {
             AppScreen.Firewall -> loadFirewall()
             AppScreen.Logs -> loadSystemLogs()
             AppScreen.DailyUsageHistory -> loadDailyUsageHistory()
+            AppScreen.PortalAccounts -> loadPortalAccounts()
             AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> Unit
         }
     }
@@ -602,6 +621,9 @@ class MainActivity : ComponentActivity() {
             AppScreen.Network -> {
                 network = api.getObject("/api/network")
             }
+            AppScreen.PortalAccounts -> {
+                portalAccounts = api.getArray("/api/portal/accounts").toObjectList()
+            }
             AppScreen.Overview, AppScreen.Devices, AppScreen.DeviceSettings,
             AppScreen.Users, AppScreen.UserSettings -> {
                 val d = api.getObject("/api/dashboard")
@@ -673,7 +695,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class AppScreen(val label: String) {
-    Overview("Overview"), DailyUsageHistory("Usage History"), Devices("Devices"), DeviceSettings("Device Settings"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), More("More"),
+    Overview("Overview"), DailyUsageHistory("Usage History"), Devices("Devices"), DeviceSettings("Device Settings"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), PortalAccounts("Quota Accounts"), More("More"),
     Network("Network"), Firewall("Firewall"), Logs("System Logs"), Settings("Settings")
 }
 
@@ -989,6 +1011,7 @@ private fun MainShell(
     devices: List<JSONObject>,
     users: List<JSONObject>,
     liveTraffic: LiveTrafficMetrics,
+    portalAccounts: List<JSONObject>,
     dailyUsageHistory: List<JSONObject>,
     dailyHistoryLoading: Boolean,
     liveUserMetrics: Map<Int, LiveUserMetrics>,
@@ -1017,7 +1040,7 @@ private fun MainShell(
 ) {
     val selectedUser = users.firstOrNull { it.optInt("id") == selectedUserId }
     val selectedDevice = devices.firstOrNull { it.optInt("id") == selectedDeviceId }
-    BackHandler(enabled = selected in setOf(AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings)) {
+    BackHandler(enabled = selected in setOf(AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts)) {
         onNavigate(when (selected) {
             AppScreen.DailyUsageHistory -> AppScreen.Overview
             AppScreen.UserSettings -> AppScreen.Users
@@ -1050,7 +1073,7 @@ private fun MainShell(
                     }
                 },
                 navigationIcon = {
-                    if (selected in setOf(AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings)) {
+                    if (selected in setOf(AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts)) {
                         IconButton(onClick = { onNavigate(when (selected) {
                             AppScreen.DailyUsageHistory -> AppScreen.Overview
                             AppScreen.UserSettings -> AppScreen.Users
@@ -1069,7 +1092,7 @@ private fun MainShell(
             NavigationBar(containerColor = AppSurface) {
                 listOf(AppScreen.Overview, AppScreen.Users, AppScreen.Devices, AppScreen.More).forEach { destination ->
                     NavigationBarItem(
-                        selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings) && destination == AppScreen.More),
+                        selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.PortalAccounts) && destination == AppScreen.More),
                         onClick = { onNavigate(destination) },
                         icon = { Icon(destination.icon(), contentDescription = destination.label) },
                         label = { Text(destination.label, fontSize = 10.sp) },
@@ -1104,6 +1127,7 @@ private fun MainShell(
                     AppScreen.DNS -> DnsScreen(dnsRules, busy, onAction)
                     AppScreen.Network -> NetworkScreen(network, busy, onSaveNetwork)
                     AppScreen.More -> MoreScreen(onNavigate, onLogout)
+                    AppScreen.PortalAccounts -> PortalAccountsScreen(portalAccounts, users, busy, onAction)
                     AppScreen.Firewall -> FirewallScreen(firewall, firewallLog, busy, onAction)
                     AppScreen.Logs -> LogsScreen(systemLogs)
                     AppScreen.Settings -> SettingsScreen(serverUrl, busy, onSaveServer, darkMode, onDarkModeChange, onLogout)
@@ -1117,7 +1141,7 @@ private fun AppScreen.icon() = when (this) {
     AppScreen.Overview -> Icons.Filled.Dashboard
     AppScreen.DailyUsageHistory -> Icons.Filled.History
     AppScreen.Devices, AppScreen.DeviceSettings -> Icons.Filled.Devices
-    AppScreen.Users, AppScreen.UserSettings -> Icons.Filled.People
+    AppScreen.Users, AppScreen.UserSettings, AppScreen.PortalAccounts -> Icons.Filled.People
     AppScreen.DNS -> Icons.Filled.Dns
     AppScreen.More -> Icons.Filled.MoreHoriz
     AppScreen.Network -> Icons.Filled.Speed
@@ -1955,6 +1979,268 @@ private fun NetworkScreen(network: JSONObject, busy: Boolean, onSave: (JSONObjec
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PortalAccountsScreen(
+    accounts: List<JSONObject>,
+    users: List<JSONObject>,
+    busy: Boolean,
+    onAction: (String, Boolean, suspend () -> Unit) -> Unit
+) {
+    var createAccount by remember { mutableStateOf(false) }
+    var editAccount by remember { mutableStateOf<JSONObject?>(null) }
+    var deleteAccount by remember { mutableStateOf<JSONObject?>(null) }
+    val linkedUserIds = remember(accounts) { accounts.map { it.optInt("user_id") }.toSet() }
+    val availableUsers = users.filter { !it.optBoolean("protected", false) && it.optInt("id") !in linkedUserIds }
+
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        SectionHeader(
+            "Quota login accounts",
+            "Create restricted app logins. Each account belongs to one existing internet user."
+        )
+        Button(
+            onClick = { createAccount = true },
+            enabled = availableUsers.isNotEmpty() && !busy,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Create account")
+        }
+        if (users.isEmpty() && !busy) {
+            EmptyState("No internet users found", "Create an internet user in the Users tab first.")
+        } else if (accounts.isEmpty() && busy) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        } else if (accounts.isEmpty()) {
+            EmptyState("No Quota accounts yet", "Create an account to let someone view their own quota.")
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 20.dp)
+            ) {
+                items(accounts, key = { it.optInt("id") }) { account ->
+                    val enabled = account.optBoolean("enabled", true)
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = AppSurface)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    account.optString("username"),
+                                    color = Ink,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                StatusPill(
+                                    if (enabled) "ENABLED" else "DISABLED",
+                                    if (enabled) Color(0xFF48C99A) else Muted
+                                )
+                            }
+                            Text(
+                                "Linked to: ${account.optString("user_name", "Internet user")} · User #${account.optInt("user_id")}",
+                                color = Muted,
+                                fontSize = 12.sp
+                            )
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(onClick = { editAccount = account }) { Text("Edit") }
+                                TextButton(onClick = {
+                                    val id = account.optInt("id")
+                                    onAction(if (enabled) "Quota account disabled." else "Quota account enabled.", true) {
+                                        apiPatchCompat("/api/portal/accounts/$id", JSONObject().put("enabled", !enabled))
+                                    }
+                                }, enabled = !busy) {
+                                    Text(if (enabled) "Disable" else "Enable")
+                                }
+                                Spacer(Modifier.weight(1f))
+                                TextButton(onClick = { deleteAccount = account }, enabled = !busy) {
+                                    Text("Delete", color = Danger)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (createAccount) {
+        PortalAccountDialog(
+            account = null,
+            selectableUsers = availableUsers,
+            onDismiss = { createAccount = false }
+        ) { username, password, userId, enabled ->
+            createAccount = false
+            onAction("Quota login account created.", true) {
+                apiPostCompat(
+                    "/api/portal/accounts",
+                    JSONObject().put("username", username).put("password", password)
+                        .put("user_id", userId).put("enabled", enabled)
+                )
+            }
+        }
+    }
+
+    editAccount?.let { account ->
+        val occupiedByOthers = accounts
+            .filter { it.optInt("id") != account.optInt("id") }
+            .map { it.optInt("user_id") }
+            .toSet()
+        val selectableUsers = users.filter {
+            !it.optBoolean("protected", false) &&
+                (it.optInt("id") !in occupiedByOthers || it.optInt("id") == account.optInt("user_id"))
+        }
+        PortalAccountDialog(
+            account = account,
+            selectableUsers = selectableUsers,
+            onDismiss = { editAccount = null }
+        ) { username, password, userId, enabled ->
+            editAccount = null
+            onAction("Quota account updated.", true) {
+                val body = JSONObject().put("username", username)
+                    .put("user_id", userId).put("enabled", enabled)
+                if (password.isNotBlank()) body.put("password", password)
+                apiPatchCompat("/api/portal/accounts/${account.optInt("id")}", body)
+            }
+        }
+    }
+
+    deleteAccount?.let { account ->
+        ConfirmDialog(
+            "Delete Quota account?",
+            "This removes the login account for ${account.optString("username")}. The internet user and their usage data will not be deleted.",
+            onDismiss = { deleteAccount = null }
+        ) {
+            val id = account.optInt("id")
+            deleteAccount = null
+            onAction("Quota account deleted.", true) { apiDeleteCompat("/api/portal/accounts/$id") }
+        }
+    }
+}
+
+@Composable
+private fun PortalAccountDialog(
+    account: JSONObject?,
+    selectableUsers: List<JSONObject>,
+    onDismiss: () -> Unit,
+    onSave: (username: String, password: String, userId: Int, enabled: Boolean) -> Unit
+) {
+    val accountId = account?.optInt("id") ?: 0
+    var username by remember(accountId) { mutableStateOf(account?.optString("username").orEmpty()) }
+    var password by remember(accountId) { mutableStateOf("") }
+    var selectedUserId by remember(accountId, selectableUsers) {
+        mutableStateOf(
+            account?.optInt("user_id")?.takeIf { id -> selectableUsers.any { it.optInt("id") == id } }
+                ?: selectableUsers.firstOrNull()?.optInt("id") ?: 0
+        )
+    }
+    var enabled by remember(accountId) { mutableStateOf(account?.optBoolean("enabled", true) ?: true) }
+    var userMenuExpanded by remember { mutableStateOf(false) }
+    val usernameValid = username.trim().length in 3..64 &&
+        username.trim().all { it.isLetterOrDigit() || it in "._-" }
+    val passwordValid = if (account == null) password.length >= 12 else password.isBlank() || password.length >= 12
+    val selectedUser = selectableUsers.firstOrNull { it.optInt("id") == selectedUserId }
+    val canSave = usernameValid && passwordValid && selectedUserId > 0 && selectedUser != null
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (account == null) "Create Quota account" else "Edit Quota account") },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Login username") },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(if (account == null) "Initial password (12+ characters)" else "New password (optional)") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                )
+                Text(
+                    if (account == null) "Give this username and password to the internet user. The password is never shown again."
+                    else "Leave the password empty to keep the current password.",
+                    color = Muted,
+                    fontSize = 11.sp
+                )
+                Box(Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { userMenuExpanded = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            selectedUser?.let { "${it.optString("name", "Internet user")} · User #${it.optInt("id")}" }
+                                ?: "Select an internet user",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = userMenuExpanded,
+                        onDismissRequest = { userMenuExpanded = false }
+                    ) {
+                        selectableUsers.forEach { user ->
+                            DropdownMenuItem(
+                                text = { Text("${user.optString("name", "Internet user")} · User #${user.optInt("id")}") },
+                                onClick = {
+                                    selectedUserId = user.optInt("id")
+                                    userMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+                if (account != null) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Account enabled", color = Ink, fontSize = 13.sp)
+                        Switch(checked = enabled, onCheckedChange = { enabled = it })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { if (canSave) onSave(username.trim(), password, selectedUserId, enabled) },
+                enabled = canSave
+            ) { Text(if (account == null) "Create" else "Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
 @Composable
 private fun MoreScreen(onNavigate: (AppScreen) -> Unit, onLogout: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1964,6 +2250,7 @@ private fun MoreScreen(onNavigate: (AppScreen) -> Unit, onLogout: () -> Unit) {
         QuickAction("Network configuration", "Bandwidth shaping and routing", Icons.Filled.Speed) { onNavigate(AppScreen.Network) }
         QuickAction("Firewall", "Status, recent events and temporary IP bans", Icons.Filled.Shield) { onNavigate(AppScreen.Firewall) }
         QuickAction("System logs", "Review recent server events", Icons.Filled.History) { onNavigate(AppScreen.Logs) }
+        QuickAction("Quota accounts", "Create and manage read-only customer app logins", Icons.Filled.People) { onNavigate(AppScreen.PortalAccounts) }
         QuickAction("Settings", "Server URL and sign-in session", Icons.Filled.Settings) { onNavigate(AppScreen.Settings) }
         OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
             Icon(Icons.Filled.Logout, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Sign out")
