@@ -158,6 +158,25 @@ private data class LiveUserMetrics(
     val uploadMbps: Double
 )
 
+
+private data class AppUsageAnalytics(
+    val category: String,
+    val app: String,
+    val basis: String,
+    val bytes: Long,
+    val flows: Int
+)
+
+private data class UserUsageAnalytics(
+    val userId: Int,
+    val userName: String,
+    val period: String,
+    val quotaBytes: Long,
+    val ndpiBytes: Long,
+    val quality: String,
+    val apps: List<AppUsageAnalytics>
+)
+
 class MainActivity : ComponentActivity() {
     private lateinit var prefs: SharedPreferences
     private lateinit var sessionStore: SessionStore
