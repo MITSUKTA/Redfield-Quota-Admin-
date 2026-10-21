@@ -1103,6 +1103,10 @@ private fun MainShell(
     dailyUserDetailsLoading: Boolean,
     dailyUserDetailsError: String?,
     liveUserMetrics: Map<Int, LiveUserMetrics>,
+    userTrafficAnalytics: Map<Int, List<JSONObject>>,
+    userTrafficAnalyticsLoading: Boolean,
+    userTrafficAnalyticsError: String?,
+    onLoadUserTrafficAnalytics: (Int) -> Unit,
     selectedUserId: Int?,
     selectedDeviceId: Int?,
     darkMode: Boolean,
@@ -1222,7 +1226,7 @@ private fun MainShell(
                     AppScreen.Devices -> DevicesScreen(devices, users, busy, onAction, onOpenDeviceSettings)
                     AppScreen.DeviceSettings -> if (selectedDevice != null) DeviceSettingsScreen(selectedDevice, users, busy, onAction, onNavigate) else EmptyState("Device not found", "Refresh the device list and try again.")
                     AppScreen.Users -> UsersScreen(users, portalAccounts, liveUserMetrics, busy, onAction, onOpenUserSettings)
-                    AppScreen.UserSettings -> if (selectedUser != null) UserSettingsScreen(selectedUser, busy, onAction, onNavigate, onOpenDeviceSettings) else EmptyState("User not found", "Refresh the user list and try again.")
+                    AppScreen.UserSettings -> if (selectedUser != null) UserSettingsScreen(selectedUser, busy, onAction, onNavigate, onOpenDeviceSettings, userTrafficAnalytics[selectedUser.optInt("id")].orEmpty(), userTrafficAnalyticsLoading, userTrafficAnalyticsError, onLoadUserTrafficAnalytics) else EmptyState("User not found", "Refresh the user list and try again.")
                     AppScreen.DNS -> DnsScreen(dnsRules, busy, onAction)
                     AppScreen.Network -> NetworkScreen(network, busy, onSaveNetwork)
                     AppScreen.More -> MoreScreen(onNavigate, onLogout)
