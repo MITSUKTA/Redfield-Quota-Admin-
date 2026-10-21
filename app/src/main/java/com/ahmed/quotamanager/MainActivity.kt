@@ -255,6 +255,10 @@ class MainActivity : ComponentActivity() {
                         dailyUserDetailsLoading = dailyUserDetailsLoading,
                         dailyUserDetailsError = dailyUserDetailsError,
                         liveUserMetrics = liveUserMetrics,
+                        userTrafficAnalytics = userTrafficAnalytics,
+                        userTrafficAnalyticsLoading = userTrafficAnalyticsLoading,
+                        userTrafficAnalyticsError = userTrafficAnalyticsError,
+                        onLoadUserTrafficAnalytics = ::loadUserTrafficAnalytics,
                         selectedUserId = selectedUserId,
                         selectedDeviceId = selectedDeviceId,
                         darkMode = appDarkModeState.value,
@@ -577,6 +581,24 @@ class MainActivity : ComponentActivity() {
         selectedScreen = AppScreen.DeviceSettings
         errorMessage = null
         infoMessage = null
+    }
+
+
+    private fun loadUserTrafficAnalytics(userId: Int) {
+        lifecycleScope.launch {
+            userTrafficAnalyticsLoading = true
+            userTrafficAnalyticsError = null
+            try {
+                // Read-only endpoint to be supplied by the Quota Manager backend.
+                val payload = api.getObject("/api/analytics/users/$userId?days=7")
+                userTrafficAnalytics = userTrafficAnalytics + (userId to payload.optJSONArray("items").toObjectList())
+            } catch (e: Exception) {
+                handleAuthError(e)
+                userTrafficAnalyticsError = e.message ?: "Could not load this user's traffic analytics."
+            } finally {
+                userTrafficAnalyticsLoading = false
+            }
+        }
     }
 
     private fun loadDailyUsageHistory() {
