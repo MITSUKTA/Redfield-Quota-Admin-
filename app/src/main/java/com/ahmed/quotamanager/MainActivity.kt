@@ -209,6 +209,9 @@ class MainActivity : ComponentActivity() {
     private var dailyUserDetailsLoading by mutableStateOf(false)
     private var dailyUserDetailsError by mutableStateOf<String?>(null)
     private var liveUserMetrics by mutableStateOf<Map<Int, LiveUserMetrics>>(emptyMap())
+    private var userTrafficAnalytics by mutableStateOf<Map<Int, List<JSONObject>>>(emptyMap())
+    private var userTrafficAnalyticsLoading by mutableStateOf(false)
+    private var userTrafficAnalyticsError by mutableStateOf<String?>(null)
     private var lastLiveMetricsFingerprint: String = ""
     private var livePollingJob: Job? = null
 
