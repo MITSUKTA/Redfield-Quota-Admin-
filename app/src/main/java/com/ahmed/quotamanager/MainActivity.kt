@@ -185,6 +185,10 @@ class MainActivity : ComponentActivity() {
     private var liveTraffic by mutableStateOf(LiveTrafficMetrics())
     private var dailyUsageHistory by mutableStateOf(emptyList<JSONObject>())
     private var dailyHistoryLoading by mutableStateOf(false)
+    private var selectedHistoryDate by mutableStateOf<String?>(null)
+    private var dailyUserDetails by mutableStateOf(emptyList<JSONObject>())
+    private var dailyUserDetailsLoading by mutableStateOf(false)
+    private var dailyUserDetailsError by mutableStateOf<String?>(null)
     private var liveUserMetrics by mutableStateOf<Map<Int, LiveUserMetrics>>(emptyMap())
     private var lastLiveMetricsFingerprint: String = ""
     private var livePollingJob: Job? = null
@@ -224,6 +228,10 @@ class MainActivity : ComponentActivity() {
                         liveTraffic = liveTraffic,
                         dailyUsageHistory = dailyUsageHistory,
                         dailyHistoryLoading = dailyHistoryLoading,
+                        selectedHistoryDate = selectedHistoryDate,
+                        dailyUserDetails = dailyUserDetails,
+                        dailyUserDetailsLoading = dailyUserDetailsLoading,
+                        dailyUserDetailsError = dailyUserDetailsError,
                         liveUserMetrics = liveUserMetrics,
                         selectedUserId = selectedUserId,
                         selectedDeviceId = selectedDeviceId,
@@ -240,6 +248,8 @@ class MainActivity : ComponentActivity() {
                         onNavigate = ::navigate,
                         onOpenUserSettings = ::openUserSettings,
                         onOpenDeviceSettings = ::openDeviceSettings,
+                        onSelectUsageDate = ::loadDailyUsageDetails,
+                        onDismissUsageDetails = ::dismissDailyUsageDetails,
                         onDarkModeChange = { enabled ->
                             appDarkModeState.value = enabled
                             prefs.edit().putBoolean("dark_mode", enabled).apply()
@@ -561,6 +571,32 @@ class MainActivity : ComponentActivity() {
                 dailyHistoryLoading = false
             }
         }
+    }
+
+    private fun loadDailyUsageDetails(date: String) {
+        lifecycleScope.launch {
+            selectedHistoryDate = date
+            dailyUserDetails = emptyList()
+            dailyUserDetailsError = null
+            dailyUserDetailsLoading = true
+            try {
+                val payload = api.getObject("/api/usage/daily/$date/users")
+                dailyUserDetails = payload.optJSONArray("items").toObjectList()
+                errorMessage = null
+            } catch (e: Exception) {
+                handleAuthError(e)
+                dailyUserDetailsError = e.message ?: "Could not load user details for this date."
+            } finally {
+                dailyUserDetailsLoading = false
+            }
+        }
+    }
+
+    private fun dismissDailyUsageDetails() {
+        selectedHistoryDate = null
+        dailyUserDetails = emptyList()
+        dailyUserDetailsError = null
+        dailyUserDetailsLoading = false
     }
 
     private fun loadFirewall() {
@@ -1018,6 +1054,10 @@ private fun MainShell(
     portalAccounts: List<JSONObject>,
     dailyUsageHistory: List<JSONObject>,
     dailyHistoryLoading: Boolean,
+    selectedHistoryDate: String?,
+    dailyUserDetails: List<JSONObject>,
+    dailyUserDetailsLoading: Boolean,
+    dailyUserDetailsError: String?,
     liveUserMetrics: Map<Int, LiveUserMetrics>,
     selectedUserId: Int?,
     selectedDeviceId: Int?,
@@ -1034,6 +1074,8 @@ private fun MainShell(
     onNavigate: (AppScreen) -> Unit,
     onOpenUserSettings: (Int) -> Unit,
     onOpenDeviceSettings: (Int) -> Unit,
+    onSelectUsageDate: (String) -> Unit,
+    onDismissUsageDetails: () -> Unit,
     onDarkModeChange: (Boolean) -> Unit,
     onRefresh: () -> Unit,
     onAction: (String, Boolean, suspend () -> Unit) -> Unit,
@@ -1123,7 +1165,16 @@ private fun MainShell(
             ) { screen ->
                 when (screen) {
                     AppScreen.Overview -> OverviewScreen(dashboard, devices, users, liveTraffic, busy, onNavigate)
-                    AppScreen.DailyUsageHistory -> DailyUsageHistoryScreen(dailyUsageHistory, dailyHistoryLoading)
+                    AppScreen.DailyUsageHistory -> DailyUsageHistoryScreen(
+                        dailyItems = dailyUsageHistory,
+                        loading = dailyHistoryLoading,
+                        selectedDate = selectedHistoryDate,
+                        userDetails = dailyUserDetails,
+                        detailsLoading = dailyUserDetailsLoading,
+                        detailsError = dailyUserDetailsError,
+                        onSelectDate = onSelectUsageDate,
+                        onDismissDetails = onDismissUsageDetails
+                    )
                     AppScreen.Devices -> DevicesScreen(devices, users, busy, onAction, onOpenDeviceSettings)
                     AppScreen.DeviceSettings -> if (selectedDevice != null) DeviceSettingsScreen(selectedDevice, users, busy, onAction, onNavigate) else EmptyState("Device not found", "Refresh the device list and try again.")
                     AppScreen.Users -> UsersScreen(users, portalAccounts, liveUserMetrics, busy, onAction, onOpenUserSettings)
@@ -1267,7 +1318,16 @@ private fun DailyUsageCard(todayUsageGb: Double, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DailyUsageHistoryScreen(dailyItems: List<JSONObject>, loading: Boolean) {
+private fun DailyUsageHistoryScreen(
+    dailyItems: List<JSONObject>,
+    loading: Boolean,
+    selectedDate: String?,
+    userDetails: List<JSONObject>,
+    detailsLoading: Boolean,
+    detailsError: String?,
+    onSelectDate: (String) -> Unit,
+    onDismissDetails: () -> Unit
+) {
     val total30 = dailyItems.sumOf { it.optDouble("total_gb", 0.0).coerceAtLeast(0.0) }
     val highest = dailyItems.maxOfOrNull { it.optDouble("total_gb", 0.0).coerceAtLeast(0.0) }?.coerceAtLeast(0.01) ?: 0.01
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -1290,9 +1350,17 @@ private fun DailyUsageHistoryScreen(dailyItems: List<JSONObject>, loading: Boole
                     Row(Modifier.fillMaxWidth().height(118.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
                         dailyItems.forEach { item ->
                             val value = item.optDouble("total_gb", 0.0).coerceAtLeast(0.0)
+                            val date = item.optString("date", "")
                             val barHeight = if (value <= 0.0) 2.dp else (8f + 92f * (value / highest).toFloat()).dp
-                            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
-                                Box(Modifier.fillMaxWidth(0.72f).height(barHeight).clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)).background(if (value == 0.0) AppTrack else Mint))
+                            Box(
+                                Modifier.weight(1f).fillMaxHeight().clickable { if (date.isNotBlank()) onSelectDate(date) },
+                                contentAlignment = Alignment.BottomCenter
+                            ) {
+                                Box(
+                                    Modifier.fillMaxWidth(0.72f).height(barHeight)
+                                        .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                                        .background(if (value == 0.0) AppTrack else Mint)
+                                )
                             }
                         }
                     }
@@ -1301,13 +1369,14 @@ private fun DailyUsageHistoryScreen(dailyItems: List<JSONObject>, loading: Boole
                         Text(dailyItems.getOrNull(dailyItems.size / 2)?.optString("date", "")?.let(::shortUsageDate).orEmpty(), color = Muted, fontSize = 9.sp)
                         Text(dailyItems.lastOrNull()?.optString("date", "")?.let(::shortUsageDate).orEmpty(), color = Muted, fontSize = 9.sp)
                     }
+                    Text("Tap a bar or date to see usage by user", color = Muted, fontSize = 10.sp)
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("DAY BY DAY", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text("Download + upload", color = Muted, fontSize = 10.sp)
+            Text("Download + upload · Tap a day", color = Muted, fontSize = 10.sp)
         }
         Spacer(Modifier.height(6.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(bottom = 18.dp), modifier = Modifier.weight(1f)) {
@@ -1316,7 +1385,11 @@ private fun DailyUsageHistoryScreen(dailyItems: List<JSONObject>, loading: Boole
                 val down = item.optDouble("download_gb", 0.0)
                 val up = item.optDouble("upload_gb", 0.0)
                 val total = item.optDouble("total_gb", down + up)
-                Card(shape = RoundedCornerShape(13.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
+                Card(
+                    Modifier.fillMaxWidth().clickable { if (date.isNotBlank()) onSelectDate(date) },
+                    shape = RoundedCornerShape(13.dp),
+                    colors = CardDefaults.cardColors(containerColor = AppSurface)
+                ) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(shortUsageDate(date), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -1331,11 +1404,66 @@ private fun DailyUsageHistoryScreen(dailyItems: List<JSONObject>, loading: Boole
                                 }
                             }
                         }
-                        Text("${total.fmt()} GB", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("${total.fmt()} GB", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Icon(Icons.Filled.People, contentDescription = "View user breakdown", tint = Muted, modifier = Modifier.size(14.dp))
+                        }
                     }
                 }
             }
         }
+    }
+
+    selectedDate?.let { date ->
+        AlertDialog(
+            onDismissRequest = onDismissDetails,
+            title = { Text("Usage by user · ${shortUsageDate(date)}", color = Ink, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Text("Each user's download, upload and total for this day.", color = Muted, fontSize = 12.sp)
+                    when {
+                        detailsLoading -> Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                        detailsError != null -> Text(detailsError, color = Danger, fontSize = 13.sp)
+                        userDetails.isEmpty() -> Text("No user-level usage was recorded for this day.", color = Muted, fontSize = 13.sp)
+                        else -> userDetails.sortedByDescending { it.optDouble("total_gb", 0.0) }.forEach { user ->
+                            val name = user.optString("user_name").ifBlank { user.optString("name").ifBlank { "Unknown user" } }
+                            val down = user.optDouble("download_gb", 0.0).coerceAtLeast(0.0)
+                            val up = user.optDouble("upload_gb", 0.0).coerceAtLeast(0.0)
+                            val total = user.optDouble("total_gb", down + up).coerceAtLeast(0.0)
+                            Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = AppSurfaceAlt)) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Filled.People, contentDescription = null, tint = Blue, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(7.dp))
+                                        Text(name, modifier = Modifier.weight(1f), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("${total.fmt()} GB", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Icon(Icons.Filled.ArrowDownward, contentDescription = "Download", tint = Mint, modifier = Modifier.size(14.dp))
+                                            Text("${down.fmt()} GB", color = Muted, fontSize = 12.sp)
+                                        }
+                                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Icon(Icons.Filled.ArrowUpward, contentDescription = "Upload", tint = Blue, modifier = Modifier.size(14.dp))
+                                            Text("${up.fmt()} GB", color = Muted, fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = onDismissDetails) { Text("Close") }
+            },
+            containerColor = AppSurface
+        )
     }
 }
 
