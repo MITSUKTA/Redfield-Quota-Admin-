@@ -1945,7 +1945,11 @@ private fun UserSettingsScreen(
     busy: Boolean,
     onAction: (String, Boolean, suspend () -> Unit) -> Unit,
     onNavigate: (AppScreen) -> Unit,
-    onOpenDeviceSettings: (Int) -> Unit
+    onOpenDeviceSettings: (Int) -> Unit,
+    trafficAnalytics: List<JSONObject>,
+    trafficAnalyticsLoading: Boolean,
+    trafficAnalyticsError: String?,
+    onLoadTrafficAnalytics: (Int) -> Unit
 ) {
     val userId = user.optInt("id")
     var name by remember(userId) { mutableStateOf(user.optString("name")) }
@@ -2010,6 +2014,54 @@ private fun UserSettingsScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Today: ${todayUsed.fmt()} GB", color = Muted, fontSize = 11.sp)
                     Text(if (user.optBoolean("today_throttled", false)) "Daily throttle active" else if (throttleEnabled) "Daily throttle enabled" else "Daily throttle off", color = if (user.optBoolean("today_throttled", false)) Amber else Muted, fontSize = 11.sp)
+                }
+            }
+        }
+
+
+        SettingsCard("Internet usage analytics", "Traffic attributed to this user through the devices assigned to this account. Estimates and unclassified traffic remain clearly marked.") {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text("Last 7 days", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("Application and category breakdown", color = Muted, fontSize = 11.sp)
+                }
+                OutlinedButton(
+                    onClick = { onLoadTrafficAnalytics(userId) },
+                    enabled = !trafficAnalyticsLoading
+                ) {
+                    if (trafficAnalyticsLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    else Text(if (trafficAnalytics.isEmpty()) "Load" else "Refresh")
+                }
+            }
+            if (!trafficAnalyticsError.isNullOrBlank()) {
+                Text(trafficAnalyticsError, color = Amber, fontSize = 12.sp)
+            }
+            if (trafficAnalytics.isEmpty() && !trafficAnalyticsLoading && trafficAnalyticsError.isNullOrBlank()) {
+                Text("Load usage analytics for this user. Results come from the server-side Quota Traffic Analytics collector.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            }
+            trafficAnalytics.forEach { item ->
+                val category = item.optString("category", "Other / Unknown")
+                val app = item.optString("app", "Unknown app")
+                val basis = item.optString("basis", "unknown")
+                val totalBytes = item.optLong("bytes", 0L).coerceAtLeast(0L)
+                val downloadBytes = item.optLong("download_bytes", 0L).coerceAtLeast(0L)
+                val uploadBytes = item.optLong("upload_bytes", 0L).coerceAtLeast(0L)
+                val mb = totalBytes / 1_000_000.0
+                Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = AppSurfaceAlt)) {
+                    Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(app, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text(category, color = Muted, fontSize = 11.sp)
+                            }
+                            Text(String.format(java.util.Locale.US, "%.3f MB", mb), color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("↓ %.3f MB".format(java.util.Locale.US, downloadBytes / 1_000_000.0), color = Mint, fontSize = 10.sp)
+                            Text("↑ %.3f MB".format(java.util.Locale.US, uploadBytes / 1_000_000.0), color = Blue, fontSize = 10.sp)
+                        }
+                        Text("Evidence: $basis", color = Muted, fontSize = 10.sp)
+                    }
                 }
             }
         }
