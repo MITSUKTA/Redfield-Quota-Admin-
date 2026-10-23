@@ -797,7 +797,6 @@ class MainActivity : ComponentActivity() {
         // Avoid an extra request per user; the detail view derives percentages from that same payload.
         historyError = null
     }
-
     private fun changeHistoryDays(days: Int) {
         if (days !in setOf(1, 3, 7, 14, 30) || days == historyDays) return
         historyDays = days
@@ -1409,7 +1408,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                 Spacer(Modifier.weight(1f))
                 Surface(color = AppSurfaceAlt, shape = RoundedCornerShape(8.dp)) {
                     Text(
-                        "\${(metrics.downloadMbps + metrics.uploadMbps).fmtMbps()} Mbps",
+                        "${(metrics.downloadMbps + metrics.uploadMbps).fmtMbps()} Mbps",
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                         color = Ink,
                         fontSize = 11.sp,
@@ -1428,7 +1427,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("UI refresh: 2s", color = Muted, fontSize = 10.sp)
-                Text("Peak: \${peakMbps.fmtMbps()} Mbps", color = Muted, fontSize = 10.sp)
+                Text("Peak: ${peakMbps.fmtMbps()} Mbps", color = Muted, fontSize = 10.sp)
             }
 
             // Match the web dashboard's "Top consumer right now" information hierarchy.
@@ -1470,7 +1469,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                                 Icon(Icons.Filled.ArrowDownward, contentDescription = null, tint = Mint, modifier = Modifier.size(13.dp))
                                 Text("DOWNLOAD", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                             }
-                            Text("\${metrics.topConsumerDownloadMbps.fmtMbps()} Mbps", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("${metrics.topConsumerDownloadMbps.fmtMbps()} Mbps", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                         Column(
                             Modifier.weight(1f).background(AppSurface, RoundedCornerShape(11.dp)).padding(10.dp),
@@ -1480,7 +1479,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                                 Icon(Icons.Filled.ArrowUpward, contentDescription = null, tint = Blue, modifier = Modifier.size(13.dp))
                                 Text("UPLOAD", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                             }
-                            Text("\${metrics.topConsumerUploadMbps.fmtMbps()} Mbps", color = Blue, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("${metrics.topConsumerUploadMbps.fmtMbps()} Mbps", color = Blue, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                         Column(
                             Modifier.weight(1f).background(AppSurface, RoundedCornerShape(11.dp)).padding(10.dp),
@@ -1488,7 +1487,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                         ) {
                             Text("SHARE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                             Text(
-                                "\${String.format(java.util.Locale.US, "%.1f", metrics.topConsumerSharePercent)}%",
+                                "${String.format(java.util.Locale.US, "%.1f", metrics.topConsumerSharePercent)}%",
                                 color = Ink,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
@@ -1506,7 +1505,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                         Text("DOWNLOAD", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(3.dp))
-                    Text("\${metrics.downloadMbps.fmtMbps()} Mbps", color = Mint, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("${metrics.downloadMbps.fmtMbps()} Mbps", color = Mint, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
                 Column(Modifier.weight(1f).background(AppSurfaceAlt, RoundedCornerShape(14.dp)).padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1514,7 +1513,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                         Text("UPLOAD", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(3.dp))
-                    Text("\${metrics.uploadMbps.fmtMbps()} Mbps", color = Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("${metrics.uploadMbps.fmtMbps()} Mbps", color = Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
             Text(
