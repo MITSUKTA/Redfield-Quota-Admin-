@@ -1,6 +1,9 @@
 package com.ahmed.quotamanager
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -46,8 +49,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
@@ -328,16 +338,21 @@ private fun UserBreakdown(user: JSONObject, selectedTab: HistoryTab, onTabChange
             }
         }
 
-        TabRow(selectedTabIndex = if (selectedTab == HistoryTab.Apps) 0 else 1) {
-            Tab(
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            HistoryTabPill(
+                label = "Apps",
                 selected = selectedTab == HistoryTab.Apps,
-                onClick = { onTabChange(HistoryTab.Apps) },
-                text = { Text("Apps") }
+                modifier = Modifier.weight(1f),
+                onClick = { onTabChange(HistoryTab.Apps) }
             )
-            Tab(
+            HistoryTabPill(
+                label = "Websites",
                 selected = selectedTab == HistoryTab.Websites,
-                onClick = { onTabChange(HistoryTab.Websites) },
-                text = { Text("Websites") }
+                modifier = Modifier.weight(1f),
+                onClick = { onTabChange(HistoryTab.Websites) }
             )
         }
 
@@ -345,16 +360,31 @@ private fun UserBreakdown(user: JSONObject, selectedTab: HistoryTab, onTabChange
             HistoryTab.Apps -> {
                 val appRows = (0 until apps.length()).mapNotNull { apps.optJSONObject(it) }
                 val listedAppQueries = appRows.sumOf { it.optLong("queries", 0L).coerceAtLeast(0L) }
-                val otherQueries = (total - listedAppQueries).coerceAtLeast(0L)
+                val otherQueries = user.optLong(
+                    "unclassified_queries",
+                    (total - listedAppQueries).coerceAtLeast(0L)
+                ).coerceAtLeast(0L)
                 val displayRows = appRows.map { app ->
                     HistoryShareRow(
-                        name = app.optString("name").ifBlank { "Unknown" },
+                        name = app.optString("name").ifBlank { "Unknown app" },
+                        subtitle = app.optString("category").ifBlank { "App or service" },
+                        iconId = app.optString("icon").ifBlank { app.optString("name") },
+                        brandColor = app.optString("color"),
                         queries = app.optLong("queries", 0L).coerceAtLeast(0L),
                         total = total
                     )
                 }.toMutableList()
                 if (otherQueries > 0L || displayRows.isEmpty()) {
-                    displayRows.add(HistoryShareRow(name = "Others", queries = otherQueries, total = total))
+                    displayRows.add(
+                        HistoryShareRow(
+                            name = "Others",
+                            subtitle = "Unclassified domains",
+                            iconId = "others",
+                            brandColor = "#64748B",
+                            queries = otherQueries,
+                            total = total
+                        )
+                    )
                 }
                 ShareRows(
                     rows = displayRows.sortedByDescending { it.percent },
@@ -366,6 +396,9 @@ private fun UserBreakdown(user: JSONObject, selectedTab: HistoryTab, onTabChange
                 val domainRows = (0 until websites.length()).mapNotNull { websites.optJSONObject(it) }.map { site ->
                     HistoryShareRow(
                         name = site.optString("domain").ifBlank { "Unknown website" },
+                        subtitle = "Website",
+                        iconId = "website",
+                        brandColor = "#4263EB",
                         queries = site.optLong("queries", 0L).coerceAtLeast(0L),
                         total = total
                     )
@@ -380,8 +413,45 @@ private fun UserBreakdown(user: JSONObject, selectedTab: HistoryTab, onTabChange
     }
 }
 
-private data class HistoryShareRow(val name: String, val queries: Long, val total: Long) {
+private data class HistoryShareRow(
+    val name: String,
+    val subtitle: String,
+    val iconId: String,
+    val brandColor: String,
+    val queries: Long,
+    val total: Long
+) {
     val percent: Double = if (total > 0L) (queries.toDouble() / total.toDouble() * 100.0) else 0.0
+}
+
+@Composable
+private fun HistoryTabPill(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val blue = Color(0xFF4677F3)
+    Box(
+        modifier
+            .height(43.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .background(if (selected) blue else Color(0xFF192539))
+            .border(
+                width = 1.dp,
+                color = if (selected) blue else Color(0xFF31435E),
+                shape = RoundedCornerShape(13.dp)
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            color = if (selected) Color.White else Color(0xFFCAD5E6),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium
+        )
+    }
 }
 
 @Composable
@@ -394,44 +464,183 @@ private fun ShareRows(rows: List<HistoryShareRow>, emptyText: String, modifier: 
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(rows, key = { it.name }) { row ->
-            Card(
-                shape = RoundedCornerShape(15.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            row.name,
-                            modifier = Modifier.weight(1f),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            String.format(Locale.US, "%.1f%%", row.percent),
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                    }
-                    Box(
-                        Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Box(
-                            Modifier.fillMaxWidth(min(1f, max(0f, row.percent.toFloat() / 100f)))
-                                .fillMaxHeight()
-                                .background(MaterialTheme.colorScheme.primary)
-                        )
-                    }
+        items(rows, key = { "${it.iconId}:${it.name}" }) { row ->
+            HistoryShareCard(row)
+        }
+    }
+}
+
+@Composable
+private fun HistoryShareCard(row: HistoryShareRow) {
+    val iconName = row.resolvedIconName()
+    val accent = historyBrandColor(iconName, row.brandColor)
+    val tileColor = when (iconName) {
+        "amazon" -> Color.White
+        else -> accent
+    }
+    val context = LocalContext.current
+    val iconResource = remember(iconName, context) {
+        context.resources.getIdentifier("ic_brand_$iconName", "drawable", context.packageName)
+    }
+    val tileShape = RoundedCornerShape(13.dp)
+    val tileModifier = Modifier
+        .size(43.dp)
+        .clip(tileShape)
+        .then(
+            if (iconName == "instagram") {
+                Modifier.background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFFFEDA75), Color(0xFFDD2A7B), Color(0xFF515BD4))
+                    ),
+                    tileShape
+                )
+            } else {
+                Modifier.background(tileColor, tileShape)
+            }
+        )
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, Color(0xFF27374F)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF131D2F)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
+            Box(tileModifier, contentAlignment = Alignment.Center) {
+                if (iconResource != 0) {
+                    Image(
+                        painter = painterResource(iconResource),
+                        contentDescription = null,
+                        modifier = Modifier.size(25.dp),
+                        contentScale = ContentScale.Fit,
+                        colorFilter = if (iconName == "snapchat") {
+                            ColorFilter.tint(Color(0xFF141414))
+                        } else null
+                    )
+                } else {
+                    Text(
+                        row.name.split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.toString() }
+                            .joinToString("").take(2).ifBlank { "•" },
+                        color = if (iconName == "snapchat") Color.Black else Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
+            Column(
+                Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    row.name,
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    row.subtitle,
+                    color = Color(0xFF99AAC6),
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(5.dp))
+                Box(
+                    Modifier.fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color(0xFF29394F))
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth(
+                            min(1f, max(0f, row.percent.toFloat() / 100f))
+                        )
+                            .fillMaxHeight()
+                            .background(accent)
+                    )
+                }
+            }
+            Text(
+                String.format(Locale.US, "%.1f%%", row.percent),
+                modifier = Modifier.width(59.dp),
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                textAlign = TextAlign.End
+            )
+        }
+    }
+}
+
+private fun HistoryShareRow.resolvedIconName(): String {
+    val key = iconId.trim().lowercase(Locale.US)
+    val label = name.trim().lowercase(Locale.US)
+    return when {
+        key == "website" -> "website"
+        key.contains("instagram") || label.contains("instagram") -> "instagram"
+        key.contains("facebook") || label.contains("facebook") -> "facebook"
+        key.contains("tiktok") || label.contains("tiktok") -> "tiktok"
+        key.contains("whatsapp") || label.contains("whatsapp") -> "whatsapp"
+        key.contains("snapchat") || label.contains("snapchat") -> "snapchat"
+        key.contains("spotify") || label.contains("spotify") -> "spotify"
+        key.contains("google") || label.contains("google") -> "google"
+        key.contains("cloudflare") || label.contains("cloudflare") -> "cloudflare"
+        key.contains("chatgpt") || key == "openai" || key == "ai" ||
+            label.contains("chatgpt") || label.contains("openai") || label.contains("gpt") -> "openai"
+        key.contains("amazon") || key == "aws" || label.contains("amazon") -> "amazon"
+        key.contains("netflix") || label.contains("netflix") -> "netflix"
+        key.contains("youtube") || label.contains("youtube") -> "youtube"
+        key.contains("discord") || label.contains("discord") -> "discord"
+        key.contains("telegram") || label.contains("telegram") -> "telegram"
+        key.contains("twitch") || label.contains("twitch") -> "twitch"
+        key.contains("github") || label.contains("github") -> "github"
+        key.contains("reddit") || label.contains("reddit") -> "reddit"
+        key.contains("pinterest") || label.contains("pinterest") -> "pinterest"
+        key.contains("roblox") || label.contains("roblox") -> "roblox"
+        key.contains("steam") || label.contains("steam") -> "steam"
+        key.contains("playstation") || label.contains("playstation") -> "playstation"
+        key.contains("epicgames") || label.contains("epic games") -> "epicgames"
+        key.contains("twitter") || label.contains("twitter") || label == "x" -> "twitter"
+        key.contains("zoom") || label.contains("zoom") -> "zoom"
+        key.contains("apple") || label.contains("apple") -> "apple"
+        key == "others" || key == "other" || key == "unknown" || label == "others" -> "others"
+        key.matches(Regex("[a-z0-9]+")) && key.isNotBlank() -> key
+        else -> "others"
+    }
+}
+
+private fun historyBrandColor(iconName: String, rawColor: String): Color {
+    return when (iconName) {
+        "instagram" -> Color(0xFF833AB4)
+        "facebook" -> Color(0xFF1877F2)
+        "tiktok" -> Color(0xFF101014)
+        "spotify" -> Color(0xFF1DB954)
+        "youtube", "netflix" -> Color(0xFFE50914)
+        "whatsapp" -> Color(0xFF25D366)
+        "discord" -> Color(0xFF5865F2)
+        "telegram" -> Color(0xFF229ED9)
+        "snapchat" -> Color(0xFFFFFC00)
+        "twitch" -> Color(0xFF9146FF)
+        "openai" -> Color(0xFF10A37F)
+        "amazon" -> Color(0xFFFF9900)
+        "others" -> Color(0xFF64748B)
+        "website" -> Color(0xFF4263EB)
+        "google" -> Color(0xFF4285F4)
+        "cloudflare" -> Color(0xFFF48120)
+        "apple" -> Color(0xFF202124)
+        "twitter" -> Color(0xFF1DA1F2)
+        else -> try {
+            Color(android.graphics.Color.parseColor(rawColor))
+        } catch (_: Exception) {
+            Color(0xFF4263EB)
         }
     }
 }
