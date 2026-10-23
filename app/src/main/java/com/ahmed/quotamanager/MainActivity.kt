@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -86,7 +87,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -138,11 +143,10 @@ private val Danger: Color get() = if (appDarkModeState.value) Color(0xFFFF9399) 
 private val ThrottleRed = Color(0xFFFF4D5F)
 private val JsonMediaType = "application/json; charset=utf-8".toMediaType()
 private const val DEFAULT_SERVER_URL = "http://192.168.1.100:8080"
-private const val LIVE_POLL_INTERVAL_MS = 3_000L
-// The app checks for a newer sample every 3 seconds. The backend currently emits
-// byte deltas on its ~15-second maintenance tick, so displayed rates remain honest
-// averages over that sample window rather than fabricated instantaneous rates.
-private const val SERVER_COUNTER_SAMPLE_SECONDS = 15.0
+private const val LIVE_POLL_INTERVAL_MS = 2_000L
+// The gateway sampler has been configured for approximately two-second samples.
+// Poll and compute rates over that same window so the UI matches server telemetry.
+private const val SERVER_COUNTER_SAMPLE_SECONDS = 2.0
 
 private data class LiveTrafficMetrics(
     val downloadMbps: Double = 0.0,
@@ -150,6 +154,12 @@ private data class LiveTrafficMetrics(
     // Sum of each user's server-computed usage for the current server-local date.
     // The API changes this value naturally at midnight without deleting history.
     val todayUsageGb: Double = 0.0
+)
+
+private data class LiveTrafficSample(
+    val timestampMs: Long,
+    val downloadMbps: Double,
+    val uploadMbps: Double
 )
 
 private data class LiveUserMetrics(
@@ -183,6 +193,7 @@ class MainActivity : ComponentActivity() {
     private var firewallLog by mutableStateOf(JSONObject())
     private var systemLogs by mutableStateOf(emptyList<String>())
     private var liveTraffic by mutableStateOf(LiveTrafficMetrics())
+    private var liveTrafficHistory by mutableStateOf(emptyList<LiveTrafficSample>())
     private var dailyUsageHistory by mutableStateOf(emptyList<JSONObject>())
     private var dailyHistoryLoading by mutableStateOf(false)
     private var selectedHistoryDate by mutableStateOf<String?>(null)
@@ -230,6 +241,7 @@ class MainActivity : ComponentActivity() {
                         users = users,
                         portalAccounts = portalAccounts,
                         liveTraffic = liveTraffic,
+                        liveTrafficHistory = liveTrafficHistory,
                         dailyUsageHistory = dailyUsageHistory,
                         dailyHistoryLoading = dailyHistoryLoading,
                         historyOverview = historyOverview,
@@ -318,22 +330,6 @@ class MainActivity : ComponentActivity() {
         // These API fields are byte deltas from the server's latest ~15s
         // counter sample, not cumulative byte counters. Convert them to the
         // average Mbps for that sample window.
-        val fingerprint = buildString {
-            devicesNow.sortedBy { it.optInt("id") }.forEach { device ->
-                append(device.optInt("id")).append(':')
-                append(device.optLong("live_down")).append(':')
-                append(device.optLong("live_up")).append('|')
-            }
-            append('#')
-            usersNow.sortedBy { it.optInt("id") }.forEach { user ->
-                append(user.optInt("id")).append(':')
-                append(user.optDouble("used_gb")).append(':')
-                append(user.optDouble("today_usage_gb", 0.0)).append(':')
-            }
-        }
-        if (fingerprint == lastLiveMetricsFingerprint) return
-        lastLiveMetricsFingerprint = fingerprint
-
         val downBytes = devicesNow.sumOf { it.optLong("live_down").coerceAtLeast(0L) }
         val upBytes = devicesNow.sumOf { it.optLong("live_up").coerceAtLeast(0L) }
         val todayUsageGb = usersNow.sumOf { user ->
@@ -344,6 +340,18 @@ class MainActivity : ComponentActivity() {
             uploadMbps = sampleBytesToMbps(upBytes),
             todayUsageGb = todayUsageGb
         )
+
+        // Keep a rolling 60-second window for the Overview chart, sampling once
+        // per API poll. The graph is UI-only and never writes to server history.
+        val sampledAt = System.currentTimeMillis()
+        val nextSample = LiveTrafficSample(
+            timestampMs = sampledAt,
+            downloadMbps = liveTraffic.downloadMbps,
+            uploadMbps = liveTraffic.uploadMbps
+        )
+        liveTrafficHistory = (
+            liveTrafficHistory.filter { sampledAt - it.timestampMs <= 60_000L } + nextSample
+        ).takeLast(31)
 
         liveUserMetrics = usersNow.associate { user ->
             val userDevices = user.optJSONArray("devices").toObjectList()
@@ -1093,6 +1101,7 @@ private fun MainShell(
     devices: List<JSONObject>,
     users: List<JSONObject>,
     liveTraffic: LiveTrafficMetrics,
+    liveTrafficHistory: List<LiveTrafficSample>,
     portalAccounts: List<JSONObject>,
     dailyUsageHistory: List<JSONObject>,
     dailyHistoryLoading: Boolean,
@@ -1222,7 +1231,7 @@ private fun MainShell(
                         onDaysChange = onHistoryDaysChange,
                         onRefresh = onRefreshHistory
                     )
-                    AppScreen.Overview -> OverviewScreen(dashboard, devices, users, liveTraffic, busy, onNavigate)
+                    AppScreen.Overview -> OverviewScreen(dashboard, devices, users, liveTraffic, liveTrafficHistory, busy, onNavigate)
                     AppScreen.DailyUsageHistory -> DailyUsageHistoryScreen(
                         dailyItems = dailyUsageHistory,
                         loading = dailyHistoryLoading,
@@ -1265,7 +1274,7 @@ private fun AppScreen.icon() = when (this) {
 }
 
 @Composable
-private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, users: List<JSONObject>, liveTraffic: LiveTrafficMetrics, busy: Boolean, onNavigate: (AppScreen) -> Unit) {
+private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, users: List<JSONObject>, liveTraffic: LiveTrafficMetrics, liveTrafficHistory: List<LiveTrafficSample>, busy: Boolean, onNavigate: (AppScreen) -> Unit) {
     val bundle = dashboard.optJSONObject("bundle") ?: JSONObject()
     val used = bundle.optDouble("used_gb", 0.0)
     val remaining = bundle.optDouble("remaining_gb", 0.0)
@@ -1299,7 +1308,7 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
                 }
             }
         }
-        LiveTrafficCard(liveTraffic)
+        LiveTrafficCard(liveTraffic, liveTrafficHistory, devices, users)
         DailyUsageCard(liveTraffic.todayUsageGb) { onNavigate(AppScreen.DailyUsageHistory) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricCard("Connected", connected.toString(), "of ${devices.size} devices", Mint, Modifier.weight(1f))
@@ -1317,29 +1326,199 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
 }
 
 @Composable
-private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
+private fun LiveTrafficCard(
+    metrics: LiveTrafficMetrics,
+    history: List<LiveTrafficSample>,
+    devices: List<JSONObject>,
+    users: List<JSONObject>
+) {
+    val chartSamples = history.takeLast(31)
+    val peakValue = maxOf(
+        metrics.downloadMbps,
+        metrics.uploadMbps,
+        chartSamples.maxOfOrNull { maxOf(it.downloadMbps, it.uploadMbps) } ?: 0.0,
+        0.1
+    )
+    val axisMax = peakValue * 1.15
+    val topConsumer = devices.maxByOrNull { device ->
+        device.optLong("live_down").coerceAtLeast(0L).toDouble() +
+            device.optLong("live_up").coerceAtLeast(0L).toDouble()
+    }
+    val topDeviceDown = topConsumer?.optLong("live_down", 0L)?.coerceAtLeast(0L) ?: 0L
+    val topDeviceUp = topConsumer?.optLong("live_up", 0L)?.coerceAtLeast(0L) ?: 0L
+    val topDeviceDownMbps = topDeviceDown.toDouble() * 8.0 / SERVER_COUNTER_SAMPLE_SECONDS / 1_000_000.0
+    val topDeviceUpMbps = topDeviceUp.toDouble() * 8.0 / SERVER_COUNTER_SAMPLE_SECONDS / 1_000_000.0
+    val ownerId = topConsumer?.optInt("user_id", -1) ?: -1
+    val ownerName = users.firstOrNull { it.optInt("id", -2) == ownerId }
+        ?.optString("name")?.takeIf { it.isNotBlank() }
+        ?: topConsumer?.optString("user_name")?.takeIf { it.isNotBlank() }
+        ?: "No assigned user"
+    val deviceName = topConsumer?.optString("name")?.takeIf { it.isNotBlank() }
+        ?: topConsumer?.optString("vendor")?.takeIf { it.isNotBlank() }
+        ?: "Waiting for device data"
+    val deviceIp = topConsumer?.optString("ip")?.takeIf { it.isNotBlank() } ?: "IP unavailable"
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = AppSurface)
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            Modifier.fillMaxWidth().padding(15.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Speed, contentDescription = null, tint = Mint)
+                Icon(Icons.Filled.Speed, contentDescription = null, tint = Color(0xFF38BDF8))
                 Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Live internet speed", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("Managed devices · average over the latest ~15s sample", color = Muted, fontSize = 10.sp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Real-Time Bandwidth Monitor", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("Live throughput over the last 60 seconds", color = Muted, fontSize = 10.sp)
+                }
+                Row(
+                    modifier = Modifier.background(Mint.copy(alpha = 0.12f), RoundedCornerShape(20.dp)).padding(horizontal = 9.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    ComposeCanvas(Modifier.size(6.dp)) {
+                        drawCircle(color = Mint, radius = size.minDimension / 2f)
+                    }
+                    Text("LIVE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(1f).background(AppSurfaceAlt, RoundedCornerShape(14.dp)).padding(12.dp)) {
-                    Text("DOWNLOAD", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${metrics.downloadMbps.fmtMbps()} Mbps", color = Mint, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Column(
+                    Modifier.weight(1f).background(AppSurfaceAlt, RoundedCornerShape(12.dp)).padding(11.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ComposeCanvas(Modifier.size(7.dp)) { drawCircle(color = Color(0xFF38BDF8)) }
+                        Spacer(Modifier.width(5.dp))
+                        Text("DOWNLOAD", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text("${metrics.downloadMbps.fmtMbps()} Mbps", color = Color(0xFF38BDF8), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
-                Column(Modifier.weight(1f).background(AppSurfaceAlt, RoundedCornerShape(14.dp)).padding(12.dp)) {
-                    Text("UPLOAD", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${metrics.uploadMbps.fmtMbps()} Mbps", color = Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Column(
+                    Modifier.weight(1f).background(AppSurfaceAlt, RoundedCornerShape(12.dp)).padding(11.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ComposeCanvas(Modifier.size(7.dp)) { drawCircle(color = Mint) }
+                        Spacer(Modifier.width(5.dp))
+                        Text("UPLOAD", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text("${metrics.uploadMbps.fmtMbps()} Mbps", color = Mint, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
+
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    Modifier.width(46.dp).height(124.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("${axisMax.fmtMbps()}", color = Muted, fontSize = 9.sp, maxLines = 1)
+                    Text("${(axisMax / 2.0).fmtMbps()}", color = Muted, fontSize = 9.sp, maxLines = 1)
+                    Text("0 Mbps", color = Muted, fontSize = 9.sp, maxLines = 1)
+                }
+                ComposeCanvas(Modifier.weight(1f).height(124.dp)) {
+                    val plotBottom = size.height
+                    listOf(0f, 0.5f, 1f).forEach { fraction ->
+                        val y = plotBottom * fraction
+                        drawLine(
+                            color = AppDivider,
+                            start = Offset(0f, y),
+                            end = Offset(size.width, y),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                    }
+                    if (chartSamples.isNotEmpty()) {
+                        fun xAt(index: Int): Float =
+                            if (chartSamples.size <= 1) size.width
+                            else size.width * index.toFloat() / (chartSamples.size - 1).toFloat()
+                        fun yAt(value: Double): Float =
+                            plotBottom - (value / axisMax).toFloat().coerceIn(0f, 1f) * plotBottom
+
+                        val downloadPath = Path()
+                        val uploadPath = Path()
+                        chartSamples.forEachIndexed { index, sample ->
+                            val x = xAt(index)
+                            val downY = yAt(sample.downloadMbps)
+                            val upY = yAt(sample.uploadMbps)
+                            if (index == 0) {
+                                downloadPath.moveTo(x, downY)
+                                uploadPath.moveTo(x, upY)
+                            } else {
+                                downloadPath.lineTo(x, downY)
+                                uploadPath.lineTo(x, upY)
+                            }
+                        }
+                        drawPath(
+                            path = downloadPath,
+                            color = Color(0xFF38BDF8),
+                            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                        drawPath(
+                            path = uploadPath,
+                            color = Mint,
+                            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                        val lastX = xAt(chartSamples.lastIndex)
+                        drawCircle(
+                            color = Color(0xFF38BDF8),
+                            radius = 3.2.dp.toPx(),
+                            center = Offset(lastX, yAt(chartSamples.last().downloadMbps))
+                        )
+                        drawCircle(
+                            color = Mint,
+                            radius = 3.2.dp.toPx(),
+                            center = Offset(lastX, yAt(chartSamples.last().uploadMbps))
+                        )
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("60 sec ago", color = Muted, fontSize = 9.sp)
+                Text("30 sec ago", color = Muted, fontSize = 9.sp)
+                Text("NOW", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+            }
+
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = AppSurfaceAlt)
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ComposeCanvas(Modifier.size(8.dp)) { drawCircle(color = Color(0xFFFF5577)) }
+                        Text("TOP CONSUMER RIGHT NOW", color = Color(0xFF38BDF8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Surface(shape = RoundedCornerShape(10.dp), color = IconSurface, modifier = Modifier.size(42.dp)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.Devices, contentDescription = null, tint = Blue, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(deviceName, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("$ownerName · $deviceIp", color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().background(AppSurface, RoundedCornerShape(10.dp)).padding(10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Icon(Icons.Filled.ArrowDownward, contentDescription = "Download", tint = Color(0xFF38BDF8), modifier = Modifier.size(15.dp))
+                            Text("${topDeviceDownMbps.fmtMbps()} Mbps", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Icon(Icons.Filled.ArrowUpward, contentDescription = "Upload", tint = Mint, modifier = Modifier.size(15.dp))
+                            Text("${topDeviceUpMbps.fmtMbps()} Mbps", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }
