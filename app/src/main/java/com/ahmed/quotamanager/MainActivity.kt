@@ -87,7 +87,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -144,10 +146,8 @@ private val ThrottleRed = Color(0xFFFF4D5F)
 private val JsonMediaType = "application/json; charset=utf-8".toMediaType()
 private const val DEFAULT_SERVER_URL = "http://192.168.1.100:8080"
 private const val LIVE_POLL_INTERVAL_MS = 2_000L
-// Refresh the monitor every two seconds like the web dashboard. The server's
-// actual byte-delta measurement currently updates on an approximately 15-second
-// counter tick, so the chart holds the latest measured rate between samples.
-private const val SERVER_COUNTER_SAMPLE_SECONDS = 15.0
+// Keep client-side conversion aligned with the companion server's 2s counter sampling.
+private const val SERVER_COUNTER_SAMPLE_SECONDS = 2.0
 
 private data class LiveTrafficMetrics(
     val downloadMbps: Double = 0.0,
@@ -160,7 +160,13 @@ private data class LiveTrafficMetrics(
     val topConsumerIp: String = "",
     val topConsumerDownloadMbps: Double = 0.0,
     val topConsumerUploadMbps: Double = 0.0,
-    val topConsumerSharePercent: Double = 0.0
+    val topConsumerSharePercent: Double = 0.0,
+    val activeAppName: String = "Waiting for activity",
+    val activeAppCategory: String = "Network activity",
+    val activeAppIcon: String = "activity",
+    val activeAppColorHex: String = "#64748B",
+    val activeAppDomain: String = "",
+    val activeAppRecentDomains: List<String> = emptyList()
 )
 
 private data class LiveTrafficPoint(
@@ -319,6 +325,15 @@ class MainActivity : ComponentActivity() {
                 try {
                     val snapshot = api.getObject("/api/dashboard")
                     updateLiveMetrics(snapshot)
+                    // Use the same live-flow endpoint as the web monitor for owner, app and rates.
+                    try {
+                        updateLiveTrafficAnalytics(api.getObject("/api/history/live"))
+                    } catch (liveError: Exception) {
+                        if (liveError is ApiException && liveError.statusCode == 401) {
+                            handleAuthError(liveError)
+                        }
+                        // Keep the last known activity tile if analytics is temporarily unavailable.
+                    }
                 } catch (e: Exception) {
                     // Normal transient failures should not disrupt the visible screen.
                     // ApiClient retries once after automatic re-authentication; if that
@@ -381,18 +396,14 @@ class MainActivity : ComponentActivity() {
             topConsumerUploadMbps = topUploadMbps,
             topConsumerSharePercent = if (totalMbps > 0.0) {
                 (topRateMbps / totalMbps * 100.0).coerceIn(0.0, 100.0)
-            } else 0.0
+            } else 0.0,
+            activeAppName = liveTraffic.activeAppName,
+            activeAppCategory = liveTraffic.activeAppCategory,
+            activeAppIcon = liveTraffic.activeAppIcon,
+            activeAppColorHex = liveTraffic.activeAppColorHex,
+            activeAppDomain = liveTraffic.activeAppDomain,
+            activeAppRecentDomains = liveTraffic.activeAppRecentDomains
         )
-
-        // Record a display point on each two-second poll so the chart timeline slides
-        // continuously like the web monitor. Repeated values between backend ticks are
-        // deliberate: they hold the latest measured rate instead of inventing traffic.
-        val sampleTime = System.currentTimeMillis()
-        liveTrafficHistory = (liveTrafficHistory + LiveTrafficPoint(
-            timestampMillis = sampleTime,
-            downloadMbps = downloadMbps,
-            uploadMbps = uploadMbps
-        )).filter { it.timestampMillis >= sampleTime - 60_000L }.takeLast(40)
 
         liveUserMetrics = usersNow.associate { user ->
             val userDevices = user.optJSONArray("devices").toObjectList()
@@ -404,6 +415,47 @@ class MainActivity : ComponentActivity() {
                 uploadMbps = sampleBytesToMbps(userUp)
             )
         }
+    }
+
+    private fun updateLiveTrafficAnalytics(snapshot: JSONObject) {
+        // /api/history/live returns actual rates in bps plus the current device, owner, app and domains.
+        val downloadMbps = snapshot.optLong("total_down_bps", 0L).coerceAtLeast(0L).toDouble() / 1_000_000.0
+        val uploadMbps = snapshot.optLong("total_up_bps", 0L).coerceAtLeast(0L).toDouble() / 1_000_000.0
+        val top = snapshot.optJSONObject("top_consumer") ?: JSONObject()
+        val app = top.optJSONObject("active_app") ?: JSONObject()
+        val appName = app.optString("name").ifBlank {
+            if (top.optString("name").isNotBlank()) "General Traffic" else "Waiting for activity"
+        }
+        val recentDomains = mutableListOf<String>()
+        top.optJSONArray("recent_domains")?.let { domains ->
+            for (i in 0 until domains.length()) {
+                val value = domains.optString(i).trim()
+                if (value.isNotBlank()) recentDomains.add(value)
+            }
+        }
+        liveTraffic = liveTraffic.copy(
+            downloadMbps = downloadMbps,
+            uploadMbps = uploadMbps,
+            topConsumerDeviceName = top.optString("name").ifBlank { liveTraffic.topConsumerDeviceName },
+            topConsumerUserName = top.optString("user_name").ifBlank { "Unassigned user" },
+            topConsumerIp = top.optString("ip"),
+            topConsumerDownloadMbps = top.optLong("down_bps", 0L).coerceAtLeast(0L).toDouble() / 1_000_000.0,
+            topConsumerUploadMbps = top.optLong("up_bps", 0L).coerceAtLeast(0L).toDouble() / 1_000_000.0,
+            topConsumerSharePercent = top.optDouble("share_pct", 0.0).coerceIn(0.0, 100.0),
+            activeAppName = appName,
+            activeAppCategory = app.optString("category").ifBlank { "Network activity" },
+            activeAppIcon = app.optString("icon").ifBlank { "activity" },
+            activeAppColorHex = app.optString("color").ifBlank { "#64748B" },
+            activeAppDomain = app.optString("domain"),
+            activeAppRecentDomains = recentDomains
+        )
+        // The rolling graph uses the same rates as the headline counters.
+        val sampleTime = System.currentTimeMillis()
+        liveTrafficHistory = (liveTrafficHistory + LiveTrafficPoint(
+            timestampMillis = sampleTime,
+            downloadMbps = downloadMbps,
+            uploadMbps = uploadMbps
+        )).filter { it.timestampMillis >= sampleTime - 60_000L }.takeLast(40)
     }
 
     private fun sampleBytesToMbps(bytes: Long): Double =
@@ -1460,6 +1512,14 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    LiveAppActivityTile(
+                        appName = metrics.activeAppName,
+                        category = metrics.activeAppCategory,
+                        icon = metrics.activeAppIcon,
+                        colorHex = metrics.activeAppColorHex,
+                        domain = metrics.activeAppDomain,
+                        recentDomains = metrics.activeAppRecentDomains
+                    )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(
                             Modifier.weight(1f).background(AppSurface, RoundedCornerShape(11.dp)).padding(10.dp),
@@ -1522,6 +1582,97 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                 fontSize = 10.sp,
                 lineHeight = 14.sp
             )
+        }
+    }
+}
+
+@Composable
+private fun LiveAppActivityTile(
+    appName: String, category: String, icon: String, colorHex: String,
+    domain: String, recentDomains: List<String>
+) {
+    val brandColor = runCatching { Color(android.graphics.Color.parseColor(colorHex)) }.getOrDefault(Mint)
+    val domainLine = recentDomains.take(3).joinToString(" · ")
+        .ifBlank { domain.ifBlank { "Waiting for a recent domain" } }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = AppSurface)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LiveServiceIcon(icon = icon, name = appName, brandColor = brandColor)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("CURRENT ACTIVITY", color = brandColor, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(appName, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(category, color = Muted, fontSize = 10.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
+                Text(domainLine, color = Muted, fontSize = 9.sp, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis)
+            }
+            Surface(color = brandColor.copy(alpha = 0.14f), shape = RoundedCornerShape(8.dp)) {
+                Row(Modifier.padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.size(5.dp).background(brandColor, CircleShape))
+                    Text("LIVE", color = brandColor, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveServiceIcon(icon: String, name: String, brandColor: Color) {
+    val key = icon.lowercase()
+    val instagram = key.contains("instagram") || name.contains("instagram", ignoreCase = true)
+    val youtube = key.contains("youtube") || name.contains("youtube", ignoreCase = true)
+    val facebook = key.contains("facebook") || name.contains("facebook", ignoreCase = true)
+    val tiktok = key.contains("tiktok") || name.contains("tiktok", ignoreCase = true)
+    val whatsapp = key.contains("whatsapp") || name.contains("whatsapp", ignoreCase = true)
+    val boxColor = when {
+        instagram -> Color(0xFFB92F81)
+        youtube -> Color(0xFFFF0033)
+        facebook -> Color(0xFF1877F2)
+        tiktok -> Color(0xFF101010)
+        whatsapp -> Color(0xFF128C7E)
+        else -> brandColor
+    }
+    Box(Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(boxColor),
+        contentAlignment = Alignment.Center) {
+        if (instagram) {
+            Box(Modifier.fillMaxSize().background(Brush.linearGradient(
+                listOf(Color(0xFF6555D9), Color(0xFFE1306C), Color(0xFFFFB347))
+            )))
+            ComposeCanvas(Modifier.fillMaxSize().padding(10.dp)) {
+                val w = size.width; val h = size.height
+                drawRoundRect(color = Color.White, topLeft = Offset(w * .10f, h * .10f),
+                    size = Size(w * .80f, h * .80f), cornerRadius = CornerRadius(w * .20f),
+                    style = Stroke(width = w * .075f))
+                drawCircle(color = Color.White, radius = w * .17f, center = Offset(w * .50f, h * .52f),
+                    style = Stroke(width = w * .075f))
+                drawCircle(Color.White, radius = w * .045f, center = Offset(w * .72f, h * .28f))
+            }
+        } else if (youtube) {
+            ComposeCanvas(Modifier.fillMaxSize().padding(11.dp)) {
+                val w = size.width; val h = size.height
+                val triangle = Path().apply {
+                    moveTo(w * .37f, h * .24f); lineTo(w * .74f, h * .50f)
+                    lineTo(w * .37f, h * .76f); close()
+                }
+                drawPath(triangle, Color.White)
+            }
+        } else if (facebook) {
+            Text("f", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Bold)
+        } else if (tiktok) {
+            Text("♪", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        } else if (whatsapp) {
+            Text("☎", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        } else {
+            val initials = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+                .take(2).map { it.first().uppercase() }.joinToString("").ifBlank { "•" }
+            Text(initials, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
