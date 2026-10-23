@@ -259,7 +259,7 @@ private fun UserHistoryCard(user: JSONObject, detail: JSONObject?, onClick: () -
 
 @Composable
 private fun HistoryValueTile(title: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier.background(HistoryHistoryAppSurfaceAlt, RoundedCornerShape(12.dp)).padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(modifier.background(HistoryAppSurfaceAlt, RoundedCornerShape(12.dp)).padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(title, color = HistoryMuted, fontSize = 9.sp)
         Text(value, color = HistoryInk, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
     }
