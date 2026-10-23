@@ -143,10 +143,10 @@ private val Danger: Color get() = if (appDarkModeState.value) Color(0xFFFF9399) 
 private val ThrottleRed = Color(0xFFFF4D5F)
 private val JsonMediaType = "application/json; charset=utf-8".toMediaType()
 private const val DEFAULT_SERVER_URL = "http://192.168.1.100:8080"
-private const val LIVE_POLL_INTERVAL_MS = 3_000L
-// The app checks for a newer sample every 3 seconds. The backend currently emits
-// byte deltas on its ~15-second maintenance tick, so displayed rates remain honest
-// averages over that sample window rather than fabricated instantaneous rates.
+private const val LIVE_POLL_INTERVAL_MS = 2_000L
+// Refresh the monitor every two seconds like the web dashboard. The server's
+// actual byte-delta measurement currently updates on an approximately 15-second
+// counter tick, so the chart holds the latest measured rate between samples.
 private const val SERVER_COUNTER_SAMPLE_SECONDS = 15.0
 
 private data class LiveTrafficMetrics(
@@ -154,7 +154,13 @@ private data class LiveTrafficMetrics(
     val uploadMbps: Double = 0.0,
     // Sum of each user's server-computed usage for the current server-local date.
     // The API changes this value naturally at midnight without deleting history.
-    val todayUsageGb: Double = 0.0
+    val todayUsageGb: Double = 0.0,
+    val topConsumerUserName: String = "Waiting for traffic",
+    val topConsumerDeviceName: String = "No active device yet",
+    val topConsumerIp: String = "",
+    val topConsumerDownloadMbps: Double = 0.0,
+    val topConsumerUploadMbps: Double = 0.0,
+    val topConsumerSharePercent: Double = 0.0
 )
 
 private data class LiveTrafficPoint(
@@ -206,7 +212,6 @@ class MainActivity : ComponentActivity() {
     private var historyOverview by mutableStateOf<JSONObject?>(null)
     private var historyLoading by mutableStateOf(false)
     private var historyError by mutableStateOf<String?>(null)
-    private var lastLiveMetricsFingerprint: String = ""
     private var livePollingJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -328,43 +333,65 @@ class MainActivity : ComponentActivity() {
         val devicesNow = snapshot.optJSONArray("devices").toObjectList()
         val usersNow = snapshot.optJSONArray("users").toObjectList()
 
-        // These API fields are byte deltas from the server's latest ~15s
-        // counter sample, not cumulative byte counters. Convert them to the
-        // average Mbps for that sample window.
-        val fingerprint = buildString {
-            devicesNow.sortedBy { it.optInt("id") }.forEach { device ->
-                append(device.optInt("id")).append(':')
-                append(device.optLong("live_down")).append(':')
-                append(device.optLong("live_up")).append('|')
-            }
-            append('#')
-            usersNow.sortedBy { it.optInt("id") }.forEach { user ->
-                append(user.optInt("id")).append(':')
-                append(user.optDouble("used_gb")).append(':')
-                append(user.optDouble("today_usage_gb", 0.0)).append(':')
-            }
-        }
-        if (fingerprint == lastLiveMetricsFingerprint) return
-        lastLiveMetricsFingerprint = fingerprint
-
         val downBytes = devicesNow.sumOf { it.optLong("live_down").coerceAtLeast(0L) }
         val upBytes = devicesNow.sumOf { it.optLong("live_up").coerceAtLeast(0L) }
+        val downloadMbps = sampleBytesToMbps(downBytes)
+        val uploadMbps = sampleBytesToMbps(upBytes)
+        val totalMbps = downloadMbps + uploadMbps
         val todayUsageGb = usersNow.sumOf { user ->
             user.optDouble("today_usage_gb", 0.0).coerceAtLeast(0.0)
         }
-        val updatedTraffic = LiveTrafficMetrics(
-            downloadMbps = sampleBytesToMbps(downBytes),
-            uploadMbps = sampleBytesToMbps(upBytes),
-            todayUsageGb = todayUsageGb
-        )
-        liveTraffic = updatedTraffic
 
-        // Keep a rolling one-minute trace from distinct server counter samples.
+        // Identify the highest-throughput managed device and its owning user.
+        // The relationship comes from the authenticated dashboard payload.
+        var topDeviceName = "No active device yet"
+        var topUserName = "Waiting for traffic"
+        var topIp = ""
+        var topDownloadMbps = 0.0
+        var topUploadMbps = 0.0
+        var topRateMbps = 0.0
+
+        usersNow.forEach { user ->
+            val userName = user.optString("name")
+                .ifBlank { user.optString("user_name").ifBlank { "Unassigned user" } }
+            user.optJSONArray("devices").toObjectList().forEach { device ->
+                val deviceDown = sampleBytesToMbps(device.optLong("live_down").coerceAtLeast(0L))
+                val deviceUp = sampleBytesToMbps(device.optLong("live_up").coerceAtLeast(0L))
+                val deviceRate = deviceDown + deviceUp
+                if (deviceRate > topRateMbps) {
+                    topRateMbps = deviceRate
+                    topDeviceName = device.optString("name")
+                        .ifBlank { device.optString("vendor").ifBlank { "Unnamed device" } }
+                    topUserName = userName
+                    topIp = device.optString("ip").ifBlank { device.optString("current_ip") }
+                    topDownloadMbps = deviceDown
+                    topUploadMbps = deviceUp
+                }
+            }
+        }
+
+        liveTraffic = LiveTrafficMetrics(
+            downloadMbps = downloadMbps,
+            uploadMbps = uploadMbps,
+            todayUsageGb = todayUsageGb,
+            topConsumerUserName = topUserName,
+            topConsumerDeviceName = topDeviceName,
+            topConsumerIp = topIp,
+            topConsumerDownloadMbps = topDownloadMbps,
+            topConsumerUploadMbps = topUploadMbps,
+            topConsumerSharePercent = if (totalMbps > 0.0) {
+                (topRateMbps / totalMbps * 100.0).coerceIn(0.0, 100.0)
+            } else 0.0
+        )
+
+        // Record a display point on each two-second poll so the chart timeline slides
+        // continuously like the web monitor. Repeated values between backend ticks are
+        // deliberate: they hold the latest measured rate instead of inventing traffic.
         val sampleTime = System.currentTimeMillis()
         liveTrafficHistory = (liveTrafficHistory + LiveTrafficPoint(
             timestampMillis = sampleTime,
-            downloadMbps = updatedTraffic.downloadMbps,
-            uploadMbps = updatedTraffic.uploadMbps
+            downloadMbps = downloadMbps,
+            uploadMbps = uploadMbps
         )).filter { it.timestampMillis >= sampleTime - 60_000L }.takeLast(40)
 
         liveUserMetrics = usersNow.associate { user ->
@@ -797,7 +824,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-
 private enum class AppScreen(val label: String) {
     Overview("Overview"), UserHistory("History"), DailyUsageHistory("Usage History"), Devices("Devices"), DeviceSettings("Device Settings"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), PortalAccounts("Quota Accounts"), More("More"),
     Network("Network"), Firewall("Firewall"), Logs("System Logs"), Settings("Settings")
@@ -1341,18 +1367,35 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
 
 @Composable
 private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTrafficPoint>) {
+    val currentWindow = history.filter { it.timestampMillis >= System.currentTimeMillis() - 60_000L }
+    val peakMbps = currentWindow.maxOfOrNull { it.downloadMbps + it.uploadMbps } ?: 0.0
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = AppSurface)
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Speed, contentDescription = null, tint = Mint)
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
+                Surface(shape = RoundedCornerShape(11.dp), color = IconSurface, modifier = Modifier.size(40.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Speed, contentDescription = null, tint = Mint, modifier = Modifier.size(22.dp))
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Real-Time Bandwidth Monitor", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("Managed devices · rolling 60-second view · samples ~15s", color = Muted, fontSize = 10.sp)
+                    Text("All managed devices · rolling 60-second view", color = Muted, fontSize = 10.sp)
+                }
+                Surface(color = OnlineSurface, shape = RoundedCornerShape(8.dp)) {
+                    Row(
+                        Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(Modifier.size(6.dp).background(Mint, CircleShape))
+                        Text("LIVE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
 
@@ -1366,7 +1409,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                 Spacer(Modifier.weight(1f))
                 Surface(color = AppSurfaceAlt, shape = RoundedCornerShape(8.dp)) {
                     Text(
-                        "${(metrics.downloadMbps + metrics.uploadMbps).fmtMbps()} Mbps",
+                        "\${(metrics.downloadMbps + metrics.uploadMbps).fmtMbps()} Mbps",
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                         color = Ink,
                         fontSize = 11.sp,
@@ -1383,17 +1426,103 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                 Text("30s ago", color = Muted, fontSize = 10.sp)
                 Text("Now", color = Muted, fontSize = 10.sp)
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("UI refresh: 2s", color = Muted, fontSize = 10.sp)
+                Text("Peak: \${peakMbps.fmtMbps()} Mbps", color = Muted, fontSize = 10.sp)
+            }
+
+            // Match the web dashboard's "Top consumer right now" information hierarchy.
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(15.dp),
+                colors = CardDefaults.cardColors(containerColor = AppSurfaceAlt)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).background(Mint, CircleShape))
+                        Spacer(Modifier.width(7.dp))
+                        Text("TOP CONSUMER RIGHT NOW", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        metrics.topConsumerDeviceName,
+                        color = Ink,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        buildString {
+                            append(metrics.topConsumerUserName)
+                            if (metrics.topConsumerIp.isNotBlank()) append(" · ").append(metrics.topConsumerIp)
+                        },
+                        color = Muted,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(
+                            Modifier.weight(1f).background(AppSurface, RoundedCornerShape(11.dp)).padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(Icons.Filled.ArrowDownward, contentDescription = null, tint = Mint, modifier = Modifier.size(13.dp))
+                                Text("DOWNLOAD", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Text("\${metrics.topConsumerDownloadMbps.fmtMbps()} Mbps", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                        Column(
+                            Modifier.weight(1f).background(AppSurface, RoundedCornerShape(11.dp)).padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(Icons.Filled.ArrowUpward, contentDescription = null, tint = Blue, modifier = Modifier.size(13.dp))
+                                Text("UPLOAD", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Text("\${metrics.topConsumerUploadMbps.fmtMbps()} Mbps", color = Blue, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                        Column(
+                            Modifier.weight(1f).background(AppSurface, RoundedCornerShape(11.dp)).padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text("SHARE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "\${String.format(java.util.Locale.US, "%.1f", metrics.topConsumerSharePercent)}%",
+                                color = Ink,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f).background(AppSurfaceAlt, RoundedCornerShape(14.dp)).padding(12.dp)) {
-                    Text("DOWNLOAD", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${metrics.downloadMbps.fmtMbps()} Mbps", color = Mint, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Filled.ArrowDownward, contentDescription = null, tint = Mint, modifier = Modifier.size(14.dp))
+                        Text("DOWNLOAD", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(Modifier.height(3.dp))
+                    Text("\${metrics.downloadMbps.fmtMbps()} Mbps", color = Mint, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
                 Column(Modifier.weight(1f).background(AppSurfaceAlt, RoundedCornerShape(14.dp)).padding(12.dp)) {
-                    Text("UPLOAD", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${metrics.uploadMbps.fmtMbps()} Mbps", color = Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Filled.ArrowUpward, contentDescription = null, tint = Blue, modifier = Modifier.size(14.dp))
+                        Text("UPLOAD", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(Modifier.height(3.dp))
+                    Text("\${metrics.uploadMbps.fmtMbps()} Mbps", color = Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
+            Text(
+                "The graph refreshes every 2 seconds. Speed values use the server's latest measured counter sample.",
+                color = Muted,
+                fontSize = 10.sp,
+                lineHeight = 14.sp
+            )
         }
     }
 }
