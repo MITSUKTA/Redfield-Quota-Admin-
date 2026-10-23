@@ -190,6 +190,10 @@ class MainActivity : ComponentActivity() {
     private var dailyUserDetailsLoading by mutableStateOf(false)
     private var dailyUserDetailsError by mutableStateOf<String?>(null)
     private var liveUserMetrics by mutableStateOf<Map<Int, LiveUserMetrics>>(emptyMap())
+    private var historyDays by mutableStateOf(30)
+    private var historyOverview by mutableStateOf<JSONObject?>(null)
+    private var historyLoading by mutableStateOf(false)
+    private var historyError by mutableStateOf<String?>(null)
     private var lastLiveMetricsFingerprint: String = ""
     private var livePollingJob: Job? = null
 
@@ -228,6 +232,12 @@ class MainActivity : ComponentActivity() {
                         liveTraffic = liveTraffic,
                         dailyUsageHistory = dailyUsageHistory,
                         dailyHistoryLoading = dailyHistoryLoading,
+                        historyOverview = historyOverview,
+                        historyLoading = historyLoading,
+                        historyError = historyError,
+                        historyDays = historyDays,
+                        onHistoryDaysChange = ::changeHistoryDays,
+                        onRefreshHistory = ::loadUserHistory,
                         selectedHistoryDate = selectedHistoryDate,
                         dailyUserDetails = dailyUserDetails,
                         dailyUserDetailsLoading = dailyUserDetailsLoading,
@@ -521,6 +531,7 @@ class MainActivity : ComponentActivity() {
             AppScreen.Firewall -> loadFirewall()
             AppScreen.Logs -> loadSystemLogs()
             AppScreen.DailyUsageHistory -> loadDailyUsageHistory()
+            AppScreen.UserHistory -> loadUserHistory()
             AppScreen.PortalAccounts -> loadPortalAccounts()
             AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> refreshData()
         }
@@ -538,6 +549,7 @@ class MainActivity : ComponentActivity() {
             AppScreen.DailyUsageHistory -> loadDailyUsageHistory()
             AppScreen.PortalAccounts -> loadPortalAccounts()
             AppScreen.Users -> loadPortalAccounts()
+            AppScreen.UserHistory -> loadUserHistory()
             AppScreen.Overview, AppScreen.Devices, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> Unit
         }
     }
@@ -644,6 +656,7 @@ class MainActivity : ComponentActivity() {
 
     private suspend fun refreshDataForCurrentScreen() {
         when (selectedScreen) {
+            AppScreen.UserHistory -> loadUserHistorySuspending()
             AppScreen.DailyUsageHistory -> {
                 val payload = api.getObject("/api/usage/daily?days=30")
                 dailyUsageHistory = payload.optJSONArray("items").toObjectList()
@@ -713,6 +726,35 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun loadUserHistory() {
+        lifecycleScope.launch {
+            historyLoading = true
+            historyError = null
+            try {
+                loadUserHistorySuspending()
+            } catch (e: Exception) {
+                handleAuthError(e)
+                historyError = e.message ?: "Could not load browsing history."
+            } finally {
+                historyLoading = false
+            }
+        }
+    }
+
+    private suspend fun loadUserHistorySuspending() {
+        val list = api.getObject("/api/history/users?days=$historyDays&limit=100")
+        historyOverview = list
+        // The list endpoint already returns each user's top_apps and top_websites.
+        // Avoid an extra request per user; the detail view derives percentages from that same payload.
+        historyError = null
+    }
+
+    private fun changeHistoryDays(days: Int) {
+        if (days !in setOf(1, 3, 7, 14, 30) || days == historyDays) return
+        historyDays = days
+        loadUserHistory()
+    }
+
     private fun passwordResetNotice() {
         infoMessage = "You have been signed out."
         errorMessage = null
@@ -735,7 +777,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class AppScreen(val label: String) {
-    Overview("Overview"), DailyUsageHistory("Usage History"), Devices("Devices"), DeviceSettings("Device Settings"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), PortalAccounts("Quota Accounts"), More("More"),
+    Overview("Overview"), UserHistory("History"), DailyUsageHistory("Usage History"), Devices("Devices"), DeviceSettings("Device Settings"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), PortalAccounts("Quota Accounts"), More("More"),
     Network("Network"), Firewall("Firewall"), Logs("System Logs"), Settings("Settings")
 }
 
@@ -1054,6 +1096,12 @@ private fun MainShell(
     portalAccounts: List<JSONObject>,
     dailyUsageHistory: List<JSONObject>,
     dailyHistoryLoading: Boolean,
+    historyOverview: JSONObject?,
+    historyLoading: Boolean,
+    historyError: String?,
+    historyDays: Int,
+    onHistoryDaysChange: (Int) -> Unit,
+    onRefreshHistory: () -> Unit,
     selectedHistoryDate: String?,
     dailyUserDetails: List<JSONObject>,
     dailyUserDetailsLoading: Boolean,
@@ -1086,8 +1134,9 @@ private fun MainShell(
 ) {
     val selectedUser = users.firstOrNull { it.optInt("id") == selectedUserId }
     val selectedDevice = devices.firstOrNull { it.optInt("id") == selectedDeviceId }
-    BackHandler(enabled = selected in setOf(AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts)) {
+    BackHandler(enabled = selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts)) {
         onNavigate(when (selected) {
+            AppScreen.UserHistory -> AppScreen.Overview
             AppScreen.DailyUsageHistory -> AppScreen.Overview
             AppScreen.UserSettings -> AppScreen.Users
             AppScreen.DeviceSettings -> AppScreen.Devices
@@ -1119,8 +1168,9 @@ private fun MainShell(
                     }
                 },
                 navigationIcon = {
-                    if (selected in setOf(AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts)) {
+                    if (selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts)) {
                         IconButton(onClick = { onNavigate(when (selected) {
+                            AppScreen.UserHistory -> AppScreen.Overview
                             AppScreen.DailyUsageHistory -> AppScreen.Overview
                             AppScreen.UserSettings -> AppScreen.Users
                             AppScreen.DeviceSettings -> AppScreen.Devices
@@ -1136,7 +1186,7 @@ private fun MainShell(
         },
         bottomBar = {
             NavigationBar(containerColor = AppSurface) {
-                listOf(AppScreen.Overview, AppScreen.Users, AppScreen.Devices, AppScreen.More).forEach { destination ->
+                listOf(AppScreen.Overview, AppScreen.Users, AppScreen.Devices, AppScreen.UserHistory, AppScreen.More).forEach { destination ->
                     NavigationBarItem(
                         selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.PortalAccounts) && destination == AppScreen.More),
                         onClick = { onNavigate(destination) },
@@ -1164,6 +1214,14 @@ private fun MainShell(
                 label = "screen-transition"
             ) { screen ->
                 when (screen) {
+                    AppScreen.UserHistory -> UserHistoryScreen(
+                        usersPayload = historyOverview,
+                        loading = historyLoading,
+                        error = historyError,
+                        selectedDays = historyDays,
+                        onDaysChange = onHistoryDaysChange,
+                        onRefresh = onRefreshHistory
+                    )
                     AppScreen.Overview -> OverviewScreen(dashboard, devices, users, liveTraffic, busy, onNavigate)
                     AppScreen.DailyUsageHistory -> DailyUsageHistoryScreen(
                         dailyItems = dailyUsageHistory,
@@ -1194,6 +1252,7 @@ private fun MainShell(
 
 private fun AppScreen.icon() = when (this) {
     AppScreen.Overview -> Icons.Filled.Dashboard
+    AppScreen.UserHistory -> Icons.Filled.History
     AppScreen.DailyUsageHistory -> Icons.Filled.History
     AppScreen.Devices, AppScreen.DeviceSettings -> Icons.Filled.Devices
     AppScreen.Users, AppScreen.UserSettings, AppScreen.PortalAccounts -> Icons.Filled.People
