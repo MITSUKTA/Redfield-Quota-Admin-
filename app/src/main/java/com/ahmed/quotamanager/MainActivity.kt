@@ -1236,10 +1236,7 @@ private fun MainShell(
                         selectedDays = historyDays,
                         onDaysChange = onHistoryDaysChange,
                         onRefresh = onRefreshHistory,
-                        onOpenUser = { id ->
-                            selectedUserId = id
-                            infoMessage = "Selected user #$id history."
-                        }
+                        onOpenUser = { id -> onOpenUserSettings(id) }
                     )
                     AppScreen.Overview -> OverviewScreen(dashboard, devices, users, liveTraffic, busy, onNavigate)
                     AppScreen.DailyUsageHistory -> DailyUsageHistoryScreen(
