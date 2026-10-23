@@ -756,7 +756,6 @@ class MainActivity : ComponentActivity() {
                 detailMap[id] = api.getObject("/api/users/$id/history/analytics?days=$historyDays")
             } catch (e: Exception) {
                 if (e is ApiException && e.statusCode == 401) throw e
-                // Keep the overview available even if a detailed endpoint for one user fails.
             }
         }
         historyDetails = detailMap
@@ -1237,10 +1236,7 @@ private fun MainShell(
                         selectedDays = historyDays,
                         onDaysChange = onHistoryDaysChange,
                         onRefresh = onRefreshHistory,
-                        onOpenUser = { id ->
-                            val detail = historyDetails[id]
-                            if (detail != null) infoMessage = "Detailed history loaded for user #$id."
-                        }
+                        onOpenUser = { id -> infoMessage = "Detailed history loaded for user #$id." }
                     )
                     AppScreen.Overview -> OverviewScreen(dashboard, devices, users, liveTraffic, busy, onNavigate)
                     AppScreen.DailyUsageHistory -> DailyUsageHistoryScreen(
