@@ -39,8 +39,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import org.json.JSONArray
 import org.json.JSONObject
+
+private fun Double.historyFmt(): String = if (isFinite()) String.format(java.util.Locale.US, "%.1f", this) else "0.0"
+
+@Composable
+private fun HistoryEmptyState(title: String, subtitle: String) {
+    Column(Modifier.fillMaxWidth().padding(26.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Icon(Icons.Filled.History, contentDescription = null, tint = HistoryMuted, modifier = Modifier.size(32.dp))
+        Text(title, fontWeight = FontWeight.SemiBold, color = HistoryInk)
+        Text(subtitle, color = HistoryMuted, fontSize = 12.sp)
+    }
+}
+
+private val HistoryInk = Color(0xFFE8EEF9)
+private val HistoryMuted = Color(0xFF9AAAC2)
+private val HistoryBlue = Color(0xFF315CE8)
+private val HistoryAppSurface = Color(0xFF151E30)
+private val HistoryAppSurfaceAlt = Color(0xFF1D2940)
+private val HistoryAppTrack = Color(0xFF2C3850)
+private val HistoryMint = Color(0xFF6CDEB7)
+private val HistoryErrorSurface = Color(0xFF3B222C)
+private val HistoryMessageErrorText = Color(0xFFFFB8C0)
 
 private data class HistoryWindow(val days: Int, val label: String)
 
@@ -71,7 +93,7 @@ internal fun UserHistoryScreen(
             val name = it.optString("user_name", it.optString("name", it.optString("username", "")))
             name.contains(search, ignoreCase = true)
         }
-    val totalQueries = usersPayload?.optLong("total_queries", usersPayload?.optLong("summed_queries", 0L)) ?: 0L
+    val totalQueries = usersPayload?.optLong("total_queries", usersPayload?.optLong("summed_queries", 0L) ?: 0L) ?: 0L
     val totalUsers = usersPayload?.optInt("total_users", userRows.size) ?: userRows.size
     val totalDomains = usersPayload?.optInt("unique_domains", -1) ?: -1
 
@@ -81,11 +103,11 @@ internal fun UserHistoryScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Browsing insights", style = MaterialTheme.typography.titleLarge, color = Ink, fontWeight = FontWeight.Bold)
-                Text("DNS activity across each user's assigned devices", color = Muted, fontSize = 12.sp)
+                Text("Browsing insights", style = MaterialTheme.typography.titleLarge, color = HistoryInk, fontWeight = FontWeight.Bold)
+                Text("DNS activity across each user's assigned devices", color = HistoryMuted, fontSize = 12.sp)
             }
             IconButton(onClick = onRefresh, enabled = !loading) {
-                Icon(Icons.Filled.Refresh, contentDescription = "Refresh history", tint = Blue)
+                Icon(Icons.Filled.Refresh, contentDescription = "Refresh history", tint = HistoryBlue)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -113,19 +135,19 @@ internal fun UserHistoryScreen(
         )
         Text(
             "Ranked by DNS query count. Query counts are not data usage in MB or GB.",
-            color = Muted, fontSize = 11.sp
+            color = HistoryMuted, fontSize = 11.sp
         )
         if (!error.isNullOrBlank()) {
-            Card(colors = CardDefaults.cardColors(containerColor = ErrorSurface), shape = RoundedCornerShape(14.dp)) {
-                Text(error, modifier = Modifier.padding(13.dp), color = MessageErrorText, fontSize = 12.sp)
+            Card(colors = CardDefaults.cardColors(containerColor = HistoryErrorSurface), shape = RoundedCornerShape(14.dp)) {
+                Text(error, modifier = Modifier.padding(13.dp), color = HistoryMessageErrorText, fontSize = 12.sp)
             }
         }
         if (loading && userRows.isEmpty()) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Blue)
+                CircularProgressIndicator(color = HistoryBlue)
             }
         } else if (userRows.isEmpty()) {
-            EmptyState(
+            HistoryEmptyState(
                 if (search.isBlank()) "No browsing history yet" else "No users match this search",
                 if (search.isBlank()) "Check that AdGuard Query Log integration is active and the selected period contains DNS events."
                 else "Try a different user name."
@@ -152,11 +174,11 @@ private fun HistoryMetricCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     modifier: Modifier = Modifier
 ) {
-    Card(modifier, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
+    Card(modifier, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = HistoryAppSurface)) {
         Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Icon(icon, contentDescription = null, tint = Blue, modifier = Modifier.size(17.dp))
-            Text(value, color = Ink, fontWeight = FontWeight.Bold, fontSize = 19.sp)
-            Text(title, color = Muted, fontSize = 10.sp)
+            Icon(icon, contentDescription = null, tint = HistoryBlue, modifier = Modifier.size(17.dp))
+            Text(value, color = HistoryInk, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+            Text(title, color = HistoryMuted, fontSize = 10.sp)
         }
     }
 }
@@ -181,34 +203,34 @@ private fun UserHistoryCard(user: JSONObject, detail: JSONObject?, onClick: () -
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = AppSurface)
+        colors = CardDefaults.cardColors(containerColor = HistoryAppSurface)
     ) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(name, color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(name, color = HistoryInk, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text(
                         buildString {
                             append("User ID ").append(user.optInt("user_id", user.optInt("id")))
                             if (devices.length() > 0) append(" · ").append(devices.length()).append(" devices")
                         },
-                        color = Muted, fontSize = 11.sp
+                        color = HistoryMuted, fontSize = 11.sp
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(queries.toString(), color = Blue, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text("DNS queries", color = Muted, fontSize = 10.sp)
+                    Text(queries.toString(), color = HistoryBlue, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("DNS queries", color = HistoryMuted, fontSize = 10.sp)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 HistoryValueTile("Unique domains", if (domains >= 0) domains.toString() else "—", Modifier.weight(1f))
-                HistoryValueTile("Known app share", if (knownShare >= 0) knownShare.fmt() + "%" else "—", Modifier.weight(1f))
+                HistoryValueTile("Known app share", if (knownShare >= 0) knownShare.historyFmt() + "%" else "—", Modifier.weight(1f))
                 HistoryValueTile("Unclassified", unclassifiedQueries.toString(), Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Top apps & services", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                    if (apps.length() == 0) Text("No app breakdown returned", color = Muted, fontSize = 10.sp)
+                    Text("Top apps & services", color = HistoryInk, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    if (apps.length() == 0) Text("No app breakdown returned", color = HistoryMuted, fontSize = 10.sp)
                     else (0 until minOf(apps.length(), 5)).forEach { index ->
                         val item = apps.optJSONObject(index) ?: return@forEach
                         HistoryRankRow(item.optString("name", item.optString("app", item.optString("service", "Unknown"))),
@@ -217,8 +239,8 @@ private fun UserHistoryCard(user: JSONObject, detail: JSONObject?, onClick: () -
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Top websites", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                    if (websites.length() == 0) Text("No website breakdown returned", color = Muted, fontSize = 10.sp)
+                    Text("Top websites", color = HistoryInk, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    if (websites.length() == 0) Text("No website breakdown returned", color = HistoryMuted, fontSize = 10.sp)
                     else (0 until minOf(websites.length(), 5)).forEach { index ->
                         val item = websites.optJSONObject(index) ?: return@forEach
                         HistoryRankRow(item.optString("domain", item.optString("website", item.optString("name", "Unknown"))),
@@ -228,7 +250,7 @@ private fun UserHistoryCard(user: JSONObject, detail: JSONObject?, onClick: () -
                 }
             }
             if (detail == null) {
-                Text("Select the user to load detailed analytics.", color = Muted, fontSize = 10.sp)
+                Text("Select the user to load detailed analytics.", color = HistoryMuted, fontSize = 10.sp)
             }
         }
     }
@@ -236,27 +258,27 @@ private fun UserHistoryCard(user: JSONObject, detail: JSONObject?, onClick: () -
 
 @Composable
 private fun HistoryValueTile(title: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier.background(AppSurfaceAlt, RoundedCornerShape(12.dp)).padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(title, color = Muted, fontSize = 9.sp)
-        Text(value, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+    Column(modifier.background(HistoryHistoryAppSurfaceAlt, RoundedCornerShape(12.dp)).padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(title, color = HistoryMuted, fontSize = 9.sp)
+        Text(value, color = HistoryInk, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
     }
 }
 
 @Composable
 private fun HistoryRankRow(label: String, queries: Long, percent: Double) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(label.ifBlank { "Unknown" }, color = Ink, fontSize = 10.sp, maxLines = 1)
+        Text(label.ifBlank { "Unknown" }, color = HistoryInk, fontSize = 10.sp, maxLines = 1)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.weight(1f).height(4.dp).background(AppTrack, RoundedCornerShape(4.dp))
+                Modifier.weight(1f).height(4.dp).background(HistoryAppTrack, RoundedCornerShape(4.dp))
             ) {
                 Box(
                     Modifier.fillMaxWidth((percent / 100.0).toFloat().coerceIn(0f, 1f))
-                        .height(4.dp).background(Mint, RoundedCornerShape(4.dp))
+                        .height(4.dp).background(HistoryMint, RoundedCornerShape(4.dp))
                 )
             }
             Spacer(Modifier.width(5.dp))
-            Text(queries.toString(), color = Muted, fontSize = 9.sp)
+            Text(queries.toString(), color = HistoryMuted, fontSize = 9.sp)
         }
     }
 }
