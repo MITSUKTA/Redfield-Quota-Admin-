@@ -247,6 +247,8 @@ private fun UserPickerRow(user: JSONObject, onClick: () -> Unit) {
     val deviceCount = user.optInt("device_count", user.optJSONArray("devices")?.length() ?: 0)
     val activeCount = user.optInt("active_device_count", deviceCount)
     val totalQueries = user.historyQueries()
+    val deviceLabel = deviceCount.toString() + if (deviceCount == 1) " device" else " devices"
+    val activityLabel = if (activeCount < deviceCount) deviceLabel + " · " + activeCount + " active" else deviceLabel
 
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
@@ -271,8 +273,7 @@ private fun UserPickerRow(user: JSONObject, onClick: () -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 Text(
-                    deviceCount.toString() + if (deviceCount == 1) " device" else " devices" +
-                        if (activeCount < deviceCount) " · " + activeCount + " active" else "",
+                    activityLabel,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp
                 )
@@ -357,7 +358,8 @@ private fun UserBreakdown(user: JSONObject, selectedTab: HistoryTab, onTabChange
                 }
                 ShareRows(
                     rows = displayRows.sortedByDescending { it.percent },
-                    emptyText = "No app activity in this period."
+                    emptyText = "No app activity in this period.",
+                    modifier = Modifier.weight(1f)
                 )
             }
             HistoryTab.Websites -> {
@@ -370,7 +372,8 @@ private fun UserBreakdown(user: JSONObject, selectedTab: HistoryTab, onTabChange
                 }
                 ShareRows(
                     rows = domainRows.sortedByDescending { it.percent },
-                    emptyText = "No websites found in this period."
+                    emptyText = "No websites found in this period.",
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -382,13 +385,13 @@ private data class HistoryShareRow(val name: String, val queries: Long, val tota
 }
 
 @Composable
-private fun ShareRows(rows: List<HistoryShareRow>, emptyText: String) {
+private fun ShareRows(rows: List<HistoryShareRow>, emptyText: String, modifier: Modifier = Modifier) {
     if (rows.isEmpty()) {
-        HistoryEmptyState("Nothing to show", emptyText)
+        HistoryEmptyState("Nothing to show", emptyText, modifier)
         return
     }
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(rows, key = { it.name }) { row ->
@@ -434,9 +437,9 @@ private fun ShareRows(rows: List<HistoryShareRow>, emptyText: String) {
 }
 
 @Composable
-private fun HistoryEmptyState(title: String, subtitle: String) {
+private fun HistoryEmptyState(title: String, subtitle: String, modifier: Modifier = Modifier) {
     Column(
-        Modifier.fillMaxWidth().padding(26.dp),
+        modifier.fillMaxWidth().padding(26.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
