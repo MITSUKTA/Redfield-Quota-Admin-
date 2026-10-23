@@ -192,7 +192,6 @@ class MainActivity : ComponentActivity() {
     private var liveUserMetrics by mutableStateOf<Map<Int, LiveUserMetrics>>(emptyMap())
     private var historyDays by mutableStateOf(30)
     private var historyOverview by mutableStateOf<JSONObject?>(null)
-    private var historyDetails by mutableStateOf<Map<Int, JSONObject>>(emptyMap())
     private var historyLoading by mutableStateOf(false)
     private var historyError by mutableStateOf<String?>(null)
     private var lastLiveMetricsFingerprint: String = ""
@@ -234,7 +233,6 @@ class MainActivity : ComponentActivity() {
                         dailyUsageHistory = dailyUsageHistory,
                         dailyHistoryLoading = dailyHistoryLoading,
                         historyOverview = historyOverview,
-                        historyDetails = historyDetails,
                         historyLoading = historyLoading,
                         historyError = historyError,
                         historyDays = historyDays,
@@ -746,19 +744,8 @@ class MainActivity : ComponentActivity() {
     private suspend fun loadUserHistorySuspending() {
         val list = api.getObject("/api/history/users?days=$historyDays&limit=100")
         historyOverview = list
-        val rows = list.optJSONArray("users") ?: list.optJSONArray("items") ?: JSONArray()
-        val detailMap = linkedMapOf<Int, JSONObject>()
-        for (i in 0 until rows.length()) {
-            val row = rows.optJSONObject(i) ?: continue
-            val id = row.optInt("user_id", row.optInt("id"))
-            if (id <= 0) continue
-            try {
-                detailMap[id] = api.getObject("/api/users/$id/history/analytics?days=$historyDays")
-            } catch (e: Exception) {
-                if (e is ApiException && e.statusCode == 401) throw e
-            }
-        }
-        historyDetails = detailMap
+        // The list endpoint already returns each user's top_apps and top_websites.
+        // Avoid an extra request per user; the detail view derives percentages from that same payload.
         historyError = null
     }
 
@@ -1110,7 +1097,6 @@ private fun MainShell(
     dailyUsageHistory: List<JSONObject>,
     dailyHistoryLoading: Boolean,
     historyOverview: JSONObject?,
-    historyDetails: Map<Int, JSONObject>,
     historyLoading: Boolean,
     historyError: String?,
     historyDays: Int,
@@ -1230,13 +1216,11 @@ private fun MainShell(
                 when (screen) {
                     AppScreen.UserHistory -> UserHistoryScreen(
                         usersPayload = historyOverview,
-                        userPayloads = historyDetails,
                         loading = historyLoading,
                         error = historyError,
                         selectedDays = historyDays,
                         onDaysChange = onHistoryDaysChange,
-                        onRefresh = onRefreshHistory,
-                        onOpenUser = { id -> onOpenUserSettings(id) }
+                        onRefresh = onRefreshHistory
                     )
                     AppScreen.Overview -> OverviewScreen(dashboard, devices, users, liveTraffic, busy, onNavigate)
                     AppScreen.DailyUsageHistory -> DailyUsageHistoryScreen(
