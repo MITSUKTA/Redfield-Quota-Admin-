@@ -205,7 +205,6 @@ class MainActivity : ComponentActivity() {
     private var historyOverview by mutableStateOf<JSONObject?>(null)
     private var historyLoading by mutableStateOf(false)
     private var historyError by mutableStateOf<String?>(null)
-    private var lastLiveMetricsFingerprint: String = ""
     private var livePollingJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -327,9 +326,9 @@ class MainActivity : ComponentActivity() {
         val devicesNow = snapshot.optJSONArray("devices").toObjectList()
         val usersNow = snapshot.optJSONArray("users").toObjectList()
 
-        // These API fields are byte deltas from the server's latest ~15s
-        // counter sample, not cumulative byte counters. Convert them to the
-        // average Mbps for that sample window.
+        // These API fields are byte deltas from the gateway's latest ~2s
+        // counter sample, not cumulative byte counters. Convert them to Mbps
+        // using the configured sampler interval.
         val downBytes = devicesNow.sumOf { it.optLong("live_down").coerceAtLeast(0L) }
         val upBytes = devicesNow.sumOf { it.optLong("live_up").coerceAtLeast(0L) }
         val todayUsageGb = usersNow.sumOf { user ->
