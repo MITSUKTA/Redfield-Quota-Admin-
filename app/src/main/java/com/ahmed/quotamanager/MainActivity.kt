@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.Security
@@ -124,23 +126,93 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 private val appDarkModeState = mutableStateOf(true)
+private val appPaletteIdState = mutableStateOf("cobalt")
+
+private data class AppPalette(
+    val id: String,
+    val name: String,
+    val description: String,
+    val canvasDark: Color,
+    val surfaceDark: Color,
+    val surfaceAltDark: Color,
+    val heroDark: Color,
+    val iconDark: Color,
+    val buttonDark: Color,
+    val dividerDark: Color,
+    val trackDark: Color,
+    val primaryDark: Color,
+    val secondaryDark: Color,
+    val surfaceAltLight: Color,
+    val iconLight: Color,
+    val primaryLight: Color,
+    val secondaryLight: Color
+)
+
+private val appPalettes = listOf(
+    AppPalette(
+        "cobalt", "Cobalt Obsidian", "Default midnight and sky blue",
+        Color(0xFF0B1120), Color(0xFF151E30), Color(0xFF1D2940), Color(0xFF1A2740),
+        Color(0xFF253557), Color(0xFF263651), Color(0xFF2B3850), Color(0xFF2C3850),
+        Color(0xFF315CE8), Color(0xFF6CDEB7), Color(0xFFF8FAFE), Color(0xFFE9EEFF),
+        Color(0xFF315CE8), Color(0xFF1C9A74)
+    ),
+    AppPalette(
+        "emerald", "Cyber Emerald", "Matrix green with deep mint glow",
+        Color(0xFF071510), Color(0xFF10251F), Color(0xFF16352C), Color(0xFF14372D),
+        Color(0xFF1D4035), Color(0xFF20483A), Color(0xFF265244), Color(0xFF214638),
+        Color(0xFF00B887), Color(0xFF62E6BE), Color(0xFFF1FBF6), Color(0xFFDDF8ED),
+        Color(0xFF009B70), Color(0xFF16865F)
+    ),
+    AppPalette(
+        "violet", "Tokyo Violet", "Neon purple and synthwave violet",
+        Color(0xFF100A1F), Color(0xFF1D1530), Color(0xFF291D40), Color(0xFF241638),
+        Color(0xFF34204B), Color(0xFF3B2856), Color(0xFF433154), Color(0xFF38284D),
+        Color(0xFF9B5CFA), Color(0xFFD78CFF), Color(0xFFF8F2FF), Color(0xFFEFE3FF),
+        Color(0xFF7E3FD8), Color(0xFF9B55C9)
+    ),
+    AppPalette(
+        "crimson", "Sunset Crimson", "Vibrant rose and scarlet",
+        Color(0xFF190B13), Color(0xFF2A1420), Color(0xFF391A2A), Color(0xFF351827),
+        Color(0xFF482033), Color(0xFF53263A), Color(0xFF5D2B40), Color(0xFF4A2639),
+        Color(0xFFFF4568), Color(0xFFFF91A4), Color(0xFFFFF3F6), Color(0xFFFFE1E8),
+        Color(0xFFD92C50), Color(0xFFC83E63)
+    ),
+    AppPalette(
+        "amber", "Solar Amber", "Warm honey and gold",
+        Color(0xFF191106), Color(0xFF281D0E), Color(0xFF382713), Color(0xFF352510),
+        Color(0xFF493217), Color(0xFF544020), Color(0xFF5D4624), Color(0xFF4A381C),
+        Color(0xFFF5A623), Color(0xFFFFD166), Color(0xFFFFFAEF), Color(0xFFFFEEC7),
+        Color(0xFFB7791F), Color(0xFF9C6A12)
+    ),
+    AppPalette(
+        "nord", "Nord Cyan", "Arctic teal and cool cyan",
+        Color(0xFF07141A), Color(0xFF13242C), Color(0xFF1A303A), Color(0xFF17303B),
+        Color(0xFF21404A), Color(0xFF284853), Color(0xFF2E4D58), Color(0xFF24404A),
+        Color(0xFF28C6D7), Color(0xFF7BE1D1), Color(0xFFF0FCFD), Color(0xFFDFF7F8),
+        Color(0xFF078FA6), Color(0xFF168F83)
+    )
+)
+
+private fun currentAppPalette(): AppPalette =
+    appPalettes.firstOrNull { it.id == appPaletteIdState.value } ?: appPalettes.first()
+
 private val Ink: Color get() = if (appDarkModeState.value) Color(0xFFE8EEF9) else Color(0xFF16213A)
-private val Blue = Color(0xFF315CE8)
-private val Canvas: Color get() = if (appDarkModeState.value) Color(0xFF0B1120) else Color(0xFFF4F7FC)
-private val AppSurface: Color get() = if (appDarkModeState.value) Color(0xFF151E30) else Color.White
-private val AppSurfaceAlt: Color get() = if (appDarkModeState.value) Color(0xFF1D2940) else Color(0xFFF8FAFE)
-private val HeroSurface: Color get() = if (appDarkModeState.value) Color(0xFF1A2740) else Color(0xFF16213A)
-private val AppButtonSurface: Color get() = if (appDarkModeState.value) Color(0xFF263651) else Color(0xFF16213A)
-private val AppDivider: Color get() = if (appDarkModeState.value) Color(0xFF2B3850) else Color(0xFFE7EBF2)
-private val AppTrack: Color get() = if (appDarkModeState.value) Color(0xFF2C3850) else Color(0xFFE7EBF2)
-private val IconSurface: Color get() = if (appDarkModeState.value) Color(0xFF253557) else Color(0xFFE9EEFF)
+private val Blue: Color get() = if (appDarkModeState.value) currentAppPalette().primaryDark else currentAppPalette().primaryLight
+private val Canvas: Color get() = if (appDarkModeState.value) currentAppPalette().canvasDark else Color(0xFFF4F7FC)
+private val AppSurface: Color get() = if (appDarkModeState.value) currentAppPalette().surfaceDark else Color.White
+private val AppSurfaceAlt: Color get() = if (appDarkModeState.value) currentAppPalette().surfaceAltDark else currentAppPalette().surfaceAltLight
+private val HeroSurface: Color get() = if (appDarkModeState.value) currentAppPalette().heroDark else Color(0xFF16213A)
+private val AppButtonSurface: Color get() = if (appDarkModeState.value) currentAppPalette().buttonDark else Color(0xFF16213A)
+private val AppDivider: Color get() = if (appDarkModeState.value) currentAppPalette().dividerDark else Color(0xFFE7EBF2)
+private val AppTrack: Color get() = if (appDarkModeState.value) currentAppPalette().trackDark else Color(0xFFE7EBF2)
+private val IconSurface: Color get() = if (appDarkModeState.value) currentAppPalette().iconDark else currentAppPalette().iconLight
 private val OnlineSurface: Color get() = if (appDarkModeState.value) Color(0xFF18372F) else Color(0xFFE4F7EF)
 private val ErrorSurface: Color get() = if (appDarkModeState.value) Color(0xFF3B222C) else Color(0xFFFFECEC)
 private val SuccessSurface: Color get() = if (appDarkModeState.value) Color(0xFF18382F) else Color(0xFFE8F7EF)
 private val MessageErrorText: Color get() = if (appDarkModeState.value) Color(0xFFFFB8C0) else Color(0xFFB93838)
 private val MessageSuccessText: Color get() = if (appDarkModeState.value) Color(0xFF9CE6C7) else Color(0xFF176B4E)
 private val Muted: Color get() = if (appDarkModeState.value) Color(0xFF9AAAC2) else Color(0xFF64748B)
-private val Mint: Color get() = if (appDarkModeState.value) Color(0xFF6CDEB7) else Color(0xFF1C9A74)
+private val Mint: Color get() = if (appDarkModeState.value) currentAppPalette().secondaryDark else currentAppPalette().secondaryLight
 private val Amber: Color get() = if (appDarkModeState.value) Color(0xFFFFD184) else Color(0xFFB7791F)
 private val Danger: Color get() = if (appDarkModeState.value) Color(0xFFFF9399) else Color(0xFFB93838)
 private val ThrottleRed = Color(0xFFFF4D5F)
@@ -225,6 +297,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("quota_manager_native", Context.MODE_PRIVATE)
         appDarkModeState.value = prefs.getBoolean("dark_mode", true)
+        appPaletteIdState.value = prefs.getString("theme_palette", "cobalt")
+            ?.takeIf { id -> appPalettes.any { it.id == id } } ?: "cobalt"
         applySystemBarTheme(appDarkModeState.value)
         sessionStore = SessionStore(prefs)
         serverUrl = prefs.getString("server_url", DEFAULT_SERVER_URL) ?: DEFAULT_SERVER_URL
@@ -271,6 +345,13 @@ class MainActivity : ComponentActivity() {
                         selectedUserId = selectedUserId,
                         selectedDeviceId = selectedDeviceId,
                         darkMode = appDarkModeState.value,
+                        themeId = appPaletteIdState.value,
+                        onThemeChange = { id ->
+                            if (appPalettes.any { it.id == id }) {
+                                appPaletteIdState.value = id
+                                prefs.edit().putString("theme_palette", id).apply()
+                            }
+                        },
                         dnsRules = dnsRules,
                         network = network,
                         firewall = firewall,
@@ -636,6 +717,7 @@ class MainActivity : ComponentActivity() {
             AppScreen.UserHistory -> loadUserHistory()
             AppScreen.PortalAccounts -> loadPortalAccounts()
             AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> refreshData()
+            AppScreen.Themes -> Unit
         }
     }
 
@@ -652,7 +734,7 @@ class MainActivity : ComponentActivity() {
             AppScreen.PortalAccounts -> loadPortalAccounts()
             AppScreen.Users -> loadPortalAccounts()
             AppScreen.UserHistory -> loadUserHistory()
-            AppScreen.Overview, AppScreen.Devices, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> Unit
+            AppScreen.Overview, AppScreen.Devices, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings, AppScreen.Themes -> Unit
         }
     }
 
@@ -787,7 +869,7 @@ class MainActivity : ComponentActivity() {
                 devices = d.optJSONArray("devices").toObjectList()
                 users = d.optJSONArray("users").toObjectList()
             }
-            AppScreen.More, AppScreen.Settings -> Unit
+            AppScreen.More, AppScreen.Settings, AppScreen.Themes -> Unit
         }
     }
 
@@ -877,7 +959,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 private enum class AppScreen(val label: String) {
-    Overview("Overview"), UserHistory("History"), DailyUsageHistory("Usage History"), Devices("Devices"), DeviceSettings("Device Settings"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), PortalAccounts("Quota Accounts"), More("More"),
+    Overview("Overview"), UserHistory("History"), DailyUsageHistory("Usage History"), Devices("Devices"), DeviceSettings("Device Settings"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), PortalAccounts("Quota Accounts"), More("More"), Themes("Themes & Appearance"),
     Network("Network"), Firewall("Firewall"), Logs("System Logs"), Settings("Settings")
 }
 
@@ -1079,9 +1161,9 @@ private class ApiClient(private val sessionStore: SessionStore, base: String) {
 @Composable
 private fun NativeTheme(darkMode: Boolean, content: @Composable () -> Unit) {
     val scheme = if (darkMode) darkColorScheme(
-        primary = Color(0xFF91ABFF),
+        primary = Blue,
         onPrimary = Color(0xFF101A32),
-        secondary = Color(0xFF70D8B0),
+        secondary = Mint,
         background = Canvas,
         surface = AppSurface,
         surfaceVariant = AppSurfaceAlt,
@@ -1211,6 +1293,8 @@ private fun MainShell(
     selectedUserId: Int?,
     selectedDeviceId: Int?,
     darkMode: Boolean,
+    themeId: String,
+    onThemeChange: (String) -> Unit,
     dnsRules: List<JSONObject>,
     network: JSONObject,
     firewall: JSONObject,
@@ -1235,7 +1319,7 @@ private fun MainShell(
 ) {
     val selectedUser = users.firstOrNull { it.optInt("id") == selectedUserId }
     val selectedDevice = devices.firstOrNull { it.optInt("id") == selectedDeviceId }
-    BackHandler(enabled = selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts)) {
+    BackHandler(enabled = selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
         onNavigate(when (selected) {
             AppScreen.UserHistory -> AppScreen.Overview
             AppScreen.DailyUsageHistory -> AppScreen.Overview
@@ -1269,7 +1353,7 @@ private fun MainShell(
                     }
                 },
                 navigationIcon = {
-                    if (selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts)) {
+                    if (selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
                         IconButton(onClick = { onNavigate(when (selected) {
                             AppScreen.UserHistory -> AppScreen.Overview
                             AppScreen.DailyUsageHistory -> AppScreen.Overview
@@ -1289,7 +1373,7 @@ private fun MainShell(
             NavigationBar(containerColor = AppSurface) {
                 listOf(AppScreen.Overview, AppScreen.Users, AppScreen.Devices, AppScreen.UserHistory, AppScreen.More).forEach { destination ->
                     NavigationBarItem(
-                        selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.PortalAccounts) && destination == AppScreen.More),
+                        selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.PortalAccounts, AppScreen.Themes) && destination == AppScreen.More),
                         onClick = { onNavigate(destination) },
                         icon = { Icon(destination.icon(), contentDescription = destination.label) },
                         label = { Text(destination.label, fontSize = 10.sp) },
@@ -1341,6 +1425,7 @@ private fun MainShell(
                     AppScreen.DNS -> DnsScreen(dnsRules, busy, onAction)
                     AppScreen.Network -> NetworkScreen(network, busy, onSaveNetwork)
                     AppScreen.More -> MoreScreen(onNavigate, onLogout)
+                    AppScreen.Themes -> ThemesScreen(themeId, onThemeChange)
                     AppScreen.PortalAccounts -> PortalAccountsScreen(portalAccounts, users, busy, onAction)
                     AppScreen.Firewall -> FirewallScreen(firewall, firewallLog, busy, onAction)
                     AppScreen.Logs -> LogsScreen(systemLogs)
@@ -1359,6 +1444,7 @@ private fun AppScreen.icon() = when (this) {
     AppScreen.Users, AppScreen.UserSettings, AppScreen.PortalAccounts -> Icons.Filled.People
     AppScreen.DNS -> Icons.Filled.Dns
     AppScreen.More -> Icons.Filled.MoreHoriz
+    AppScreen.Themes -> Icons.Filled.Palette
     AppScreen.Network -> Icons.Filled.Speed
     AppScreen.Firewall -> Icons.Filled.Shield
     AppScreen.Logs -> Icons.Filled.History
@@ -3021,6 +3107,81 @@ private fun PortalAccountDialog(
 }
 
 @Composable
+private fun ThemesScreen(themeId: String, onThemeChange: (String) -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 15.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = HeroSurface)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(shape = RoundedCornerShape(12.dp), color = currentAppPalette().primaryDark.copy(alpha = 0.18f)) {
+                        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Palette, contentDescription = null, tint = currentAppPalette().primaryDark, modifier = Modifier.size(24.dp))
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Themes & Appearance", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Customize Redfield's colours", color = Color(0xFFB8C5E2), fontSize = 12.sp)
+                    }
+                }
+                Text(
+                    "Choose a palette below. The change applies immediately to the app and is saved on this device.",
+                    color = Color(0xFFB8C5E2),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
+            }
+        }
+
+        SectionHeader("Color palette", "Six palettes inspired by the web dashboard.")
+        appPalettes.forEach { palette ->
+            val selected = themeId == palette.id
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { onThemeChange(palette.id) },
+                shape = RoundedCornerShape(17.dp),
+                border = BorderStroke(
+                    if (selected) 2.dp else 1.dp,
+                    if (selected) palette.primaryDark else AppDivider
+                ),
+                colors = CardDefaults.cardColors(containerColor = AppSurface),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 2.dp else 0.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(
+                        Modifier.width(49.dp).height(45.dp).clip(RoundedCornerShape(12.dp)).background(palette.canvasDark).padding(6.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Box(Modifier.size(13.dp).clip(CircleShape).background(palette.primaryDark))
+                            Box(Modifier.size(13.dp).clip(CircleShape).background(palette.secondaryDark))
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Box(Modifier.fillMaxWidth(0.78f).height(4.dp).clip(CircleShape).background(palette.primaryDark.copy(alpha = 0.85f)))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(palette.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(palette.description, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                    }
+                    if (selected) {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = "Selected theme", tint = Blue, modifier = Modifier.size(23.dp))
+                    }
+                }
+            }
+        }
+        Text("Dark mode can still be changed separately in More → Settings.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+    }
+}
+
+@Composable
 private fun MoreScreen(onNavigate: (AppScreen) -> Unit, onLogout: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Administration", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Ink)
@@ -3030,6 +3191,7 @@ private fun MoreScreen(onNavigate: (AppScreen) -> Unit, onLogout: () -> Unit) {
         QuickAction("Firewall", "Status, recent events and temporary IP bans", Icons.Filled.Shield) { onNavigate(AppScreen.Firewall) }
         QuickAction("System logs", "Review recent server events", Icons.Filled.History) { onNavigate(AppScreen.Logs) }
         QuickAction("Quota accounts", "Create and manage read-only customer app logins", Icons.Filled.People) { onNavigate(AppScreen.PortalAccounts) }
+        QuickAction("Themes & Appearance", "Choose the colours used across the whole app", Icons.Filled.Palette) { onNavigate(AppScreen.Themes) }
         QuickAction("Settings", "Server URL and sign-in session", Icons.Filled.Settings) { onNavigate(AppScreen.Settings) }
         OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
             Icon(Icons.Filled.Logout, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Sign out")
