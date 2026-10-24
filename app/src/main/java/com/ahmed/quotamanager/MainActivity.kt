@@ -1919,7 +1919,17 @@ private fun LiveTrafficChart(history: List<LiveTrafficPoint>, chartStyle: String
                     )
                 )
             }
-            drawPath(downloadPath, color = Mint, style = Stroke(width = if (chartStyle == "digital") 2.2.dp.toPx() else 2.5.dp.toPx()))
+            if (chartStyle == "horizon") {
+                drawPath(downloadPath, color = Mint.copy(alpha = 0.20f), style = Stroke(width = 7.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            }
+            drawPath(
+                downloadPath,
+                color = Mint,
+                style = Stroke(
+                    width = if (chartStyle == "digital") 3.dp.toPx() else 2.5.dp.toPx(),
+                    cap = if (chartStyle == "digital") androidx.compose.ui.graphics.StrokeCap.Butt else androidx.compose.ui.graphics.StrokeCap.Round
+                )
+            )
 
             val uploadPath = seriesPath { it.uploadMbps }
             val uploadArea = Path().apply {
@@ -1938,11 +1948,34 @@ private fun LiveTrafficChart(history: List<LiveTrafficPoint>, chartStyle: String
                     )
                 )
             }
-            drawPath(uploadPath, color = Blue, style = Stroke(width = if (chartStyle == "digital") 2.2.dp.toPx() else 2.5.dp.toPx()))
-            if (chartStyle == "needle") {
-                val last = visible.last()
-                drawCircle(Mint, radius = 3.6.dp.toPx(), center = Offset(pointX(last), pointY(last.downloadMbps)))
-                drawCircle(Blue, radius = 3.6.dp.toPx(), center = Offset(pointX(last), pointY(last.uploadMbps)))
+            if (chartStyle == "horizon") {
+                drawPath(uploadPath, color = Blue.copy(alpha = 0.20f), style = Stroke(width = 7.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            }
+            drawPath(
+                uploadPath,
+                color = Blue,
+                style = Stroke(
+                    width = if (chartStyle == "digital") 3.dp.toPx() else 2.5.dp.toPx(),
+                    cap = if (chartStyle == "digital") androidx.compose.ui.graphics.StrokeCap.Butt else androidx.compose.ui.graphics.StrokeCap.Round
+                )
+            )
+            when (chartStyle) {
+                "needle" -> {
+                    val stride = (visible.size / 5).coerceAtLeast(1)
+                    visible.forEachIndexed { index, point ->
+                        if (index % stride == 0 || index == visible.lastIndex) {
+                            drawCircle(Mint, radius = 3.dp.toPx(), center = Offset(pointX(point), pointY(point.downloadMbps)))
+                            drawCircle(Blue, radius = 3.dp.toPx(), center = Offset(pointX(point), pointY(point.uploadMbps)))
+                        }
+                    }
+                }
+                "digital" -> {
+                    visible.forEach { point ->
+                        val x = pointX(point)
+                        drawLine(Mint.copy(alpha = 0.42f), Offset(x, pointY(point.downloadMbps) - 2.dp.toPx()), Offset(x, pointY(point.downloadMbps) + 2.dp.toPx()), 1.dp.toPx())
+                        drawLine(Blue.copy(alpha = 0.42f), Offset(x, pointY(point.uploadMbps) - 2.dp.toPx()), Offset(x, pointY(point.uploadMbps) + 2.dp.toPx()), 1.dp.toPx())
+                    }
+                }
             }
         }
     }
@@ -3304,6 +3337,13 @@ private fun ThemesScreen(
                             Spacer(Modifier.weight(1f))
                             if (selected) Icon(Icons.Filled.CheckCircle, contentDescription = "Selected chart style", tint = Blue, modifier = Modifier.size(16.dp))
                         }
+                        Box(
+                            Modifier.fillMaxWidth().height(52.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(currentAppPalette().canvasDark)
+                        ) {
+                            BandwidthChartPreview(option.first)
+                        }
                         Text(option.second, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Text(option.third, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -3353,6 +3393,72 @@ private fun ThemesScreen(
             }
         }
         Text("Your palette, background effect, bandwidth graph and GB gauge style are saved on this device.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+    }
+}
+
+@Composable
+private fun BandwidthChartPreview(style: String) {
+    ComposeCanvas(Modifier.fillMaxWidth().height(52.dp)) {
+        if (size.width <= 0f || size.height <= 0f) return@ComposeCanvas
+        val down = listOf(0.14f, 0.18f, 0.16f, 0.43f, 0.29f, 0.31f, 0.77f, 0.48f, 0.62f, 0.34f, 0.42f)
+        val up = listOf(0.08f, 0.10f, 0.09f, 0.19f, 0.14f, 0.20f, 0.34f, 0.21f, 0.29f, 0.15f, 0.18f)
+        val padX = 5.dp.toPx()
+        val padY = 5.dp.toPx()
+        val plotW = (size.width - padX * 2).coerceAtLeast(1f)
+        val plotH = (size.height - padY * 2).coerceAtLeast(1f)
+        val bottom = size.height - padY
+        val x: (Int) -> Float = { index -> padX + plotW * index / (down.size - 1).toFloat() }
+        val y: (Float) -> Float = { value -> bottom - plotH * value.coerceIn(0f, 1f) }
+
+        for (i in 1..2) {
+            val yy = padY + plotH * i / 3f
+            drawLine(AppDivider.copy(alpha = 0.3f), Offset(padX, yy), Offset(size.width - padX, yy), 0.7.dp.toPx())
+        }
+        fun makePath(values: List<Float>): Path {
+            val path = Path()
+            path.moveTo(x(0), y(values[0]))
+            for (i in 1 until values.size) {
+                if (style == "digital") path.lineTo(x(i), y(values[i - 1]))
+                path.lineTo(x(i), y(values[i]))
+            }
+            return path
+        }
+        fun makeArea(line: Path): Path = Path().apply {
+            addPath(line)
+            lineTo(x(down.lastIndex), bottom)
+            lineTo(x(0), bottom)
+            close()
+        }
+        val downloadPath = makePath(down)
+        val uploadPath = makePath(up)
+        when (style) {
+            "horizon" -> {
+                drawPath(makeArea(downloadPath), Brush.verticalGradient(listOf(Mint.copy(alpha = 0.42f), Mint.copy(alpha = 0.01f)), startY = padY, endY = bottom))
+                drawPath(makeArea(uploadPath), Brush.verticalGradient(listOf(Blue.copy(alpha = 0.30f), Blue.copy(alpha = 0.01f)), startY = padY, endY = bottom))
+                drawPath(downloadPath, Mint.copy(alpha = 0.18f), style = Stroke(width = 6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                drawPath(uploadPath, Blue.copy(alpha = 0.18f), style = Stroke(width = 6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                drawPath(downloadPath, Mint, style = Stroke(width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                drawPath(uploadPath, Blue, style = Stroke(width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                drawCircle(Mint, 2.5.dp.toPx(), Offset(x(down.lastIndex), y(down.last())))
+                drawCircle(Blue, 2.5.dp.toPx(), Offset(x(up.lastIndex), y(up.last())))
+            }
+            "digital" -> {
+                drawPath(downloadPath, Mint, style = Stroke(width = 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Butt))
+                drawPath(uploadPath, Blue, style = Stroke(width = 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Butt))
+                for (i in 1 until down.lastIndex) {
+                    drawLine(Mint.copy(alpha = 0.45f), Offset(x(i), y(down[i - 1])), Offset(x(i), y(down[i])), 1.dp.toPx())
+                    drawLine(Blue.copy(alpha = 0.45f), Offset(x(i), y(up[i - 1])), Offset(x(i), y(up[i])), 1.dp.toPx())
+                }
+            }
+            else -> {
+                drawPath(downloadPath, Mint, style = Stroke(width = 2.3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                drawPath(uploadPath, Blue, style = Stroke(width = 2.3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                listOf(1, 4, 6, 9).forEach { i ->
+                    drawCircle(Mint, 2.6.dp.toPx(), Offset(x(i), y(down[i])))
+                    drawCircle(Blue, 2.6.dp.toPx(), Offset(x(i), y(up[i])))
+                }
+            }
+        }
     }
 }
 
