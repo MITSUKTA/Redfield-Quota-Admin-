@@ -580,49 +580,14 @@ private fun HistoryShareCard(row: HistoryShareRow) {
     }
 }
 
-private fun HistoryShareRow.resolvedIconName(): String {
-    val key = iconId.trim().lowercase(Locale.US)
-    val label = name.trim().lowercase(Locale.US)
-    return when {
-        key == "website" -> "website"
-        key.contains("capcut") || label.contains("capcut") || label.contains("cap cut") -> "capcut"
-        key.contains("chatgpt") || key == "openai" || key == "ai" ||
-            label.contains("chatgpt") || label.contains("openai") || label.contains("gpt") -> "openai"
-        key.contains("google") || label.contains("google") || key.contains("gmail") || label.contains("gmail") ||
-            key.contains("googleapis") || label.contains("googleapis") || key.contains("gstatic") || label.contains("gstatic") -> "google"
-        key.contains("instagram") || label.contains("instagram") -> "instagram"
-        key.contains("facebook") || label.contains("facebook") -> "facebook"
-        key.contains("tiktok") || label.contains("tiktok") -> "tiktok"
-        key.contains("whatsapp") || label.contains("whatsapp") -> "whatsapp"
-        key.contains("snapchat") || label.contains("snapchat") -> "snapchat"
-        key.contains("spotify") || label.contains("spotify") -> "spotify"
-        key.contains("cloudflare") || label.contains("cloudflare") -> "cloudflare"
-        key.contains("amazon") || key == "aws" || label.contains("amazon") -> "amazon"
-        key.contains("netflix") || label.contains("netflix") -> "netflix"
-        key.contains("youtube") || label.contains("youtube") -> "youtube"
-        key.contains("discord") || label.contains("discord") -> "discord"
-        key.contains("telegram") || label.contains("telegram") -> "telegram"
-        key.contains("twitch") || label.contains("twitch") -> "twitch"
-        key.contains("github") || label.contains("github") -> "github"
-        key.contains("reddit") || label.contains("reddit") -> "reddit"
-        key.contains("pinterest") || label.contains("pinterest") -> "pinterest"
-        key.contains("roblox") || label.contains("roblox") -> "roblox"
-        key.contains("steam") || label.contains("steam") -> "steam"
-        key.contains("playstation") || label.contains("playstation") -> "playstation"
-        key.contains("epicgames") || label.contains("epic games") -> "epicgames"
-        key.contains("twitter") || label.contains("twitter") || label == "x" -> "twitter"
-        key.contains("zoom") || label.contains("zoom") -> "zoom"
-        key.contains("apple") || label.contains("apple") -> "apple"
-        key == "others" || key == "other" || key == "unknown" || label == "others" -> "others"
-        key.matches(Regex("[a-z0-9]+")) && key.isNotBlank() -> key
-        else -> "others"
-    }
-}
+private fun HistoryShareRow.resolvedIconName(): String =
+    resolveServiceIconName(iconId, name)
 
 private fun historyBrandColor(iconName: String, rawColor: String): Color {
     return when (iconName) {
         "capcut" -> Color(0xFF121212)
-        "google" -> Color(0xFFFFFFFF)
+        "google", "chrome", "microsoft" -> Color(0xFFFFFFFF)
+        "linkedin" -> Color(0xFF0A66C2)
         "instagram" -> Color(0xFF833AB4)
         "facebook" -> Color(0xFF1877F2)
         "tiktok" -> Color(0xFF101014)
