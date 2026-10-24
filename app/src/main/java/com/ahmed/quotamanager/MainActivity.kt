@@ -1991,7 +1991,7 @@ private fun DailyUsageHistoryScreen(
 ) {
     val total30 = dailyItems.sumOf { it.optDouble("total_gb", 0.0).coerceAtLeast(0.0) }
     val highest = dailyItems.maxOfOrNull { it.optDouble("total_gb", 0.0).coerceAtLeast(0.0) }?.coerceAtLeast(0.01) ?: 0.01
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp)) {
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = HeroSurface)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Last 30 days", color = Color(0xFFB8C5E2), fontSize = 13.sp)
@@ -2040,8 +2040,8 @@ private fun DailyUsageHistoryScreen(
             Text("Download + upload · Tap a day", color = Muted, fontSize = 10.sp)
         }
         Spacer(Modifier.height(6.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(bottom = 18.dp), modifier = Modifier.weight(1f)) {
-            items(dailyItems.asReversed(), key = { it.optString("date") }, contentType = { "daily-usage" }) { item ->
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+            dailyItems.asReversed().forEach { item ->
                 val date = item.optString("date", "")
                 val down = item.optDouble("download_gb", 0.0)
                 val up = item.optDouble("upload_gb", 0.0)
@@ -3310,7 +3310,161 @@ private fun ThemesScreen(
                 }
             }
         }
-        Text("Your palette, background effect and chart style are saved on this device.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+        SectionHeader("Monthly quota gauge", "These styles change the actual GB meter on Overview.")
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                Triple("needle", "Sports Needle", "Semicircle with scale and a moving needle"),
+                Triple("digital", "Digital Segment", "Segmented semicircle like the web dashboard"),
+                Triple("horizon", "Electric Horizon", "Smooth neon arc with a gradient")
+            ).forEach { option ->
+                val selected = quotaGaugeStyle == option.first
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { onQuotaGaugeStyleChange(option.first) },
+                    shape = RoundedCornerShape(15.dp),
+                    border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) Blue else AppDivider),
+                    colors = CardDefaults.cardColors(containerColor = AppSurface)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(11.dp)
+                    ) {
+                        Box(
+                            Modifier.size(width = 70.dp, height = 45.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(currentAppPalette().canvasDark)
+                        ) {
+                            QuotaUsageGauge(
+                                progress = 0.46f,
+                                style = option.first,
+                                modifier = Modifier.fillMaxSize().padding(4.dp),
+                                primary = currentAppPalette().primaryDark,
+                                secondary = currentAppPalette().secondaryDark,
+                                track = Color(0xFF33415E)
+                            )
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(option.second, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(option.third, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                        }
+                        if (selected) Icon(Icons.Filled.CheckCircle, contentDescription = "Selected gauge style", tint = Blue, modifier = Modifier.size(21.dp))
+                    }
+                }
+            }
+        }
+        Text("Your palette, background effect, bandwidth graph and GB gauge style are saved on this device.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+    }
+}
+
+@Composable
+private fun QuotaUsageGauge(
+    progress: Float,
+    style: String,
+    modifier: Modifier = Modifier,
+    primary: Color,
+    secondary: Color,
+    track: Color
+) {
+    val safeProgress = progress.coerceIn(0f, 1f)
+    ComposeCanvas(modifier) {
+        if (size.width > 0f && size.height > 0f) {
+            val stroke = 10.dp.toPx().coerceAtMost(size.height * 0.14f)
+            val radius = minOf(size.width / 2f - stroke, size.height * 0.78f).coerceAtLeast(stroke * 2f)
+            val cx = size.width / 2f
+            val cy = size.height * 0.82f
+            val topLeft = Offset(cx - radius, cy - radius)
+            val arcSize = Size(radius * 2f, radius * 2f)
+            drawArc(
+                color = track,
+                startAngle = 180f,
+                sweepAngle = 180f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            )
+
+            when (style) {
+                "needle" -> {
+                    for (i in 0..24) {
+                        val angle = Math.PI + Math.PI * i / 24.0
+                        val inner = radius - stroke * 0.9f
+                        val outer = radius + stroke * 0.15f
+                        val a = Offset(cx + kotlin.math.cos(angle).toFloat() * inner, cy + kotlin.math.sin(angle).toFloat() * inner)
+                        val b = Offset(cx + kotlin.math.cos(angle).toFloat() * outer, cy + kotlin.math.sin(angle).toFloat() * outer)
+                        drawLine(
+                            color = if (i % 3 == 0) secondary.copy(alpha = 0.8f) else primary.copy(alpha = 0.65f),
+                            start = a, end = b, strokeWidth = 1.2.dp.toPx()
+                        )
+                    }
+                    if (safeProgress > 0f) {
+                        drawArc(
+                            color = primary,
+                            startAngle = 180f,
+                            sweepAngle = 180f * safeProgress,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = stroke * 0.48f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        )
+                    }
+                    val angle = Math.PI + Math.PI * safeProgress
+                    val needleEnd = Offset(
+                        cx + kotlin.math.cos(angle).toFloat() * radius * 0.73f,
+                        cy + kotlin.math.sin(angle).toFloat() * radius * 0.73f
+                    )
+                    drawLine(primary, Offset(cx, cy), needleEnd, strokeWidth = 2.6.dp.toPx())
+                    drawCircle(secondary, radius = 4.dp.toPx(), center = Offset(cx, cy))
+                    drawCircle(primary, radius = 1.7.dp.toPx(), center = Offset(cx, cy))
+                }
+                "digital" -> {
+                    val segments = 32
+                    val gapDegrees = 2.5f
+                    val segmentSweep = (180f - gapDegrees * (segments - 1)) / segments
+                    val activeSegments = kotlin.math.ceil(safeProgress * segments).toInt()
+                    for (i in 0 until segments) {
+                        val segmentColor = if (i < activeSegments) {
+                            androidx.compose.ui.graphics.lerp(secondary, primary, i.toFloat() / (segments - 1))
+                        } else track.copy(alpha = 0.9f)
+                        drawArc(
+                            color = segmentColor,
+                            startAngle = 180f + i * (segmentSweep + gapDegrees),
+                            sweepAngle = segmentSweep,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Butt)
+                        )
+                    }
+                }
+                else -> {
+                    drawArc(
+                        brush = Brush.sweepGradient(listOf(primary, secondary, primary)),
+                        startAngle = 180f,
+                        sweepAngle = 180f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    )
+                    if (safeProgress > 0f) {
+                        drawArc(
+                            brush = Brush.sweepGradient(listOf(primary, secondary, primary)),
+                            startAngle = 180f,
+                            sweepAngle = 180f * safeProgress,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        )
+                    }
+                    val angle = Math.PI + Math.PI * safeProgress
+                    val dot = Offset(cx + kotlin.math.cos(angle).toFloat() * radius, cy + kotlin.math.sin(angle).toFloat() * radius)
+                    drawCircle(secondary.copy(alpha = 0.20f), radius = stroke * 1.4f, center = dot)
+                    drawCircle(secondary, radius = stroke * 0.50f, center = dot)
+                }
+            }
+        }
     }
 }
 
