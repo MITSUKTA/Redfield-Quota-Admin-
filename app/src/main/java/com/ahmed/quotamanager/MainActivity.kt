@@ -129,8 +129,10 @@ private val appDarkModeState = mutableStateOf(true)
 private val appPaletteIdState = mutableStateOf("cobalt")
 private val appBackgroundEffectIdState = mutableStateOf("mesh")
 private val appTrafficChartStyleState = mutableStateOf("horizon")
+private val appQuotaGaugeStyleState = mutableStateOf("digital")
 private val backgroundEffectIds = setOf("mesh", "dust", "rain", "orbs", "off")
 private val trafficChartStyleIds = setOf("needle", "digital", "horizon")
+private val quotaGaugeStyleIds = setOf("needle", "digital", "horizon")
 
 private data class AppPalette(
     val id: String,
@@ -307,6 +309,8 @@ class MainActivity : ComponentActivity() {
             ?.takeIf { it in backgroundEffectIds } ?: "mesh"
         appTrafficChartStyleState.value = prefs.getString("traffic_chart_style", "horizon")
             ?.takeIf { it in trafficChartStyleIds } ?: "horizon"
+        appQuotaGaugeStyleState.value = prefs.getString("quota_gauge_style", "digital")
+            ?.takeIf { it in quotaGaugeStyleIds } ?: "digital"
         applySystemBarTheme(appDarkModeState.value)
         sessionStore = SessionStore(prefs)
         serverUrl = prefs.getString("server_url", DEFAULT_SERVER_URL) ?: DEFAULT_SERVER_URL
@@ -372,6 +376,13 @@ class MainActivity : ComponentActivity() {
                             if (id in trafficChartStyleIds) {
                                 appTrafficChartStyleState.value = id
                                 prefs.edit().putString("traffic_chart_style", id).apply()
+                            }
+                        },
+                        quotaGaugeStyle = appQuotaGaugeStyleState.value,
+                        onQuotaGaugeStyleChange = { id ->
+                            if (id in quotaGaugeStyleIds) {
+                                appQuotaGaugeStyleState.value = id
+                                prefs.edit().putString("quota_gauge_style", id).apply()
                             }
                         },
                         dnsRules = dnsRules,
@@ -1321,6 +1332,8 @@ private fun MainShell(
     trafficChartStyle: String,
     onBackgroundEffectChange: (String) -> Unit,
     onTrafficChartStyleChange: (String) -> Unit,
+    quotaGaugeStyle: String,
+    onQuotaGaugeStyleChange: (String) -> Unit,
     dnsRules: List<JSONObject>,
     network: JSONObject,
     firewall: JSONObject,
@@ -1435,7 +1448,7 @@ private fun MainShell(
                         onDaysChange = onHistoryDaysChange,
                         onRefresh = onRefreshHistory
                     )
-                    AppScreen.Overview -> OverviewScreen(dashboard, devices, users, liveTraffic, liveTrafficHistory, trafficChartStyle, busy, onNavigate)
+                    AppScreen.Overview -> OverviewScreen(dashboard, devices, users, liveTraffic, liveTrafficHistory, trafficChartStyle, quotaGaugeStyle, busy, onNavigate)
                     AppScreen.DailyUsageHistory -> DailyUsageHistoryScreen(
                         dailyItems = dailyUsageHistory,
                         loading = dailyHistoryLoading,
@@ -1453,7 +1466,7 @@ private fun MainShell(
                     AppScreen.DNS -> DnsScreen(dnsRules, busy, onAction)
                     AppScreen.Network -> NetworkScreen(network, busy, onSaveNetwork)
                     AppScreen.More -> MoreScreen(onNavigate, onLogout)
-                    AppScreen.Themes -> ThemesScreen(themeId, onThemeChange, backgroundEffectId, onBackgroundEffectChange, trafficChartStyle, onTrafficChartStyleChange)
+                    AppScreen.Themes -> ThemesScreen(themeId, onThemeChange, backgroundEffectId, onBackgroundEffectChange, trafficChartStyle, onTrafficChartStyleChange, quotaGaugeStyle, onQuotaGaugeStyleChange)
                     AppScreen.PortalAccounts -> PortalAccountsScreen(portalAccounts, users, busy, onAction)
                     AppScreen.Firewall -> FirewallScreen(firewall, firewallLog, busy, onAction)
                     AppScreen.Logs -> LogsScreen(systemLogs)
@@ -1481,7 +1494,7 @@ private fun AppScreen.icon() = when (this) {
 }
 
 @Composable
-private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, users: List<JSONObject>, liveTraffic: LiveTrafficMetrics, liveTrafficHistory: List<LiveTrafficPoint>, trafficChartStyle: String, busy: Boolean, onNavigate: (AppScreen) -> Unit) {
+private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, users: List<JSONObject>, liveTraffic: LiveTrafficMetrics, liveTrafficHistory: List<LiveTrafficPoint>, trafficChartStyle: String, quotaGaugeStyle: String, busy: Boolean, onNavigate: (AppScreen) -> Unit) {
     val bundle = dashboard.optJSONObject("bundle") ?: JSONObject()
     val used = bundle.optDouble("used_gb", 0.0)
     val remaining = bundle.optDouble("remaining_gb", 0.0)
@@ -1501,14 +1514,28 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
                     StatusPill(if (internet == true) "ONLINE" else if (internet == false) "OFFLINE" else "UNKNOWN", if (internet == true) Mint else Amber)
                 }
                 HorizontalDivider(color = Color(0xFF33415E))
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Monthly data used", color = Color(0xFFB8C5E2), fontSize = 12.sp)
-                        Text("${used.fmt()} GB", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Text("of ${total.fmt()} GB", color = Color(0xFFCBD5E1), fontSize = 13.sp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Monthly data used", color = Color(0xFFB8C5E2), fontSize = 12.sp)
+                    Text(quotaGaugeStyle.uppercase(), color = Color(0xFFB8C5E2), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
-                QuotaProgressBar(progress, modifier = Modifier.fillMaxWidth().height(8.dp), color = Color(0xFF8DE0BD), trackColor = Color(0xFF33415E))
+                Box(Modifier.fillMaxWidth().height(132.dp)) {
+                    QuotaUsageGauge(
+                        progress = progress,
+                        style = quotaGaugeStyle,
+                        modifier = Modifier.fillMaxSize(),
+                        primary = currentAppPalette().primaryDark,
+                        secondary = currentAppPalette().secondaryDark,
+                        track = Color(0xFF33415E)
+                    )
+                    Column(
+                        Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        Text("${used.fmt()} GB", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("of ${total.fmt()} GB", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("${remaining.fmt()} GB remaining", color = Color(0xFFB8C5E2), fontSize = 12.sp)
                     Text("${(progress * 100).toInt()}% used", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -3146,7 +3173,9 @@ private fun ThemesScreen(
     backgroundEffectId: String,
     onBackgroundEffectChange: (String) -> Unit,
     trafficChartStyle: String,
-    onTrafficChartStyleChange: (String) -> Unit
+    onTrafficChartStyleChange: (String) -> Unit,
+    quotaGaugeStyle: String,
+    onQuotaGaugeStyleChange: (String) -> Unit
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 15.dp, vertical = 12.dp),
