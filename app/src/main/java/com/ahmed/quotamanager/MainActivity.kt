@@ -95,6 +95,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
@@ -1624,51 +1625,78 @@ private fun LiveAppActivityTile(
 }
 
 @Composable
+private fun resolveBrandIcon(icon: String, name: String): String {
+    val key = icon.trim().lowercase(java.util.Locale.US)
+    val label = name.trim().lowercase(java.util.Locale.US)
+    val combined = "$key $label"
+    return when {
+        "chatgpt" in combined || "openai" in combined || "gpt" in combined || key == "ai" -> "openai"
+        "google" in combined || "googleapis" in combined || "gstatic" in combined || "youtube" in combined ||
+            "gmail" in combined || "googleusercontent" in combined -> "google"
+        "capcut" in combined || "cap cut" in combined -> "capcut"
+        "instagram" in combined -> "instagram"
+        "facebook" in combined || "fbcdn" in combined -> "facebook"
+        "tiktok" in combined || "bytedance" in combined -> "tiktok"
+        "whatsapp" in combined -> "whatsapp"
+        "snapchat" in combined -> "snapchat"
+        "spotify" in combined -> "spotify"
+        "cloudflare" in combined -> "cloudflare"
+        "amazon" in combined || "aws" in combined -> "amazon"
+        "netflix" in combined -> "netflix"
+        "discord" in combined -> "discord"
+        "telegram" in combined -> "telegram"
+        "twitch" in combined -> "twitch"
+        "github" in combined -> "github"
+        "reddit" in combined -> "reddit"
+        "pinterest" in combined -> "pinterest"
+        "roblox" in combined -> "roblox"
+        "steam" in combined -> "steam"
+        "playstation" in combined -> "playstation"
+        "epicgames" in combined || "epic games" in combined -> "epicgames"
+        "twitter" in combined || label == "x" -> "twitter"
+        "zoom" in combined -> "zoom"
+        "apple" in combined -> "apple"
+        else -> "others"
+    }
+}
+
+@Composable
 private fun LiveServiceIcon(icon: String, name: String, brandColor: Color) {
-    val key = icon.lowercase()
-    val instagram = key.contains("instagram") || name.contains("instagram", ignoreCase = true)
-    val youtube = key.contains("youtube") || name.contains("youtube", ignoreCase = true)
-    val facebook = key.contains("facebook") || name.contains("facebook", ignoreCase = true)
-    val tiktok = key.contains("tiktok") || name.contains("tiktok", ignoreCase = true)
-    val whatsapp = key.contains("whatsapp") || name.contains("whatsapp", ignoreCase = true)
-    val boxColor = when {
-        instagram -> Color(0xFFB92F81)
-        youtube -> Color(0xFFFF0033)
-        facebook -> Color(0xFF1877F2)
-        tiktok -> Color(0xFF101010)
-        whatsapp -> Color(0xFF128C7E)
+    val context = LocalContext.current
+    val brand = resolveBrandIcon(icon, name)
+    val color = when (brand) {
+        "openai" -> Color(0xFF10A37F)
+        "google" -> Color(0xFFFFFFFF)
+        "capcut" -> Color(0xFF121212)
+        "instagram" -> Color(0xFF833AB4)
+        "facebook" -> Color(0xFF1877F2)
+        "tiktok" -> Color(0xFF111111)
+        "whatsapp" -> Color(0xFF128C7E)
+        "snapchat" -> Color(0xFFFFFC00)
+        "spotify" -> Color(0xFF1DB954)
+        "youtube", "netflix" -> Color(0xFFE50914)
+        "discord" -> Color(0xFF5865F2)
+        "telegram" -> Color(0xFF229ED9)
+        "twitch" -> Color(0xFF9146FF)
+        "amazon" -> Color(0xFFFF9900)
+        "cloudflare" -> Color(0xFFF48120)
+        "others" -> Color(0xFF64748B)
         else -> brandColor
     }
-    Box(Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(boxColor),
+    val iconRes = remember(brand, context) {
+        context.resources.getIdentifier("ic_brand_$brand", "drawable", context.packageName)
+    }
+
+    Box(Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(color),
         contentAlignment = Alignment.Center) {
-        if (instagram) {
-            Box(Modifier.fillMaxSize().background(Brush.linearGradient(
-                listOf(Color(0xFF6555D9), Color(0xFFE1306C), Color(0xFFFFB347))
-            )))
-            ComposeCanvas(Modifier.fillMaxSize().padding(10.dp)) {
-                val w = size.width; val h = size.height
-                drawRoundRect(color = Color.White, topLeft = Offset(w * .10f, h * .10f),
-                    size = Size(w * .80f, h * .80f), cornerRadius = CornerRadius(w * .20f),
-                    style = Stroke(width = w * .075f))
-                drawCircle(color = Color.White, radius = w * .17f, center = Offset(w * .50f, h * .52f),
-                    style = Stroke(width = w * .075f))
-                drawCircle(Color.White, radius = w * .045f, center = Offset(w * .72f, h * .28f))
-            }
-        } else if (youtube) {
-            ComposeCanvas(Modifier.fillMaxSize().padding(11.dp)) {
-                val w = size.width; val h = size.height
-                val triangle = Path().apply {
-                    moveTo(w * .37f, h * .24f); lineTo(w * .74f, h * .50f)
-                    lineTo(w * .37f, h * .76f); close()
-                }
-                drawPath(triangle, Color.White)
-            }
-        } else if (facebook) {
-            Text("f", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Bold)
-        } else if (tiktok) {
-            Text("♪", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        } else if (whatsapp) {
-            Text("☎", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        if (iconRes != 0) {
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = "$name logo",
+                modifier = Modifier.size(29.dp).padding(1.dp),
+                contentScale = ContentScale.Fit,
+                colorFilter = if (brand == "snapchat") androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFF141414)) else null
+            )
         } else {
             val initials = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
                 .take(2).map { it.first().uppercase() }.joinToString("").ifBlank { "•" }
