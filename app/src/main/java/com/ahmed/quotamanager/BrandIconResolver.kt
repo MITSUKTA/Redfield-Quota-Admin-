@@ -44,18 +44,19 @@ internal fun resolveServiceIconName(
             value.contains("twitter") || value.contains("twimg") || value == "x" || value.contains("x.com") -> "twitter"
             value.contains("zoom") -> "zoom"
             value.contains("apple") || value.contains("icloud") -> "apple"
-            value.contains("google") || value.contains("gmail") || value.contains("gstatic") ||
-                value.contains("googleapis") || value.contains("googleusercontent") -> "google"
+            value.contains("chrome") -> "chrome"
             value.contains("microsoft") || value.contains("outlook") || value.contains("office365") ||
                 value.contains("office.com") || value.contains("onedrive") || value.contains("teams.microsoft") ||
                 value.contains("bing.com") -> "microsoft"
             value.contains("linkedin") || value.contains("licdn") -> "linkedin"
-            value.contains("chrome") -> "chrome"
+            value.contains("google") || value.contains("gmail") || value.contains("gstatic") ||
+                value.contains("googleapis") || value.contains("googleusercontent") -> "google"
             value == "website" || value.contains("website") -> "website"
             else -> null
         }
     }
 
+    if (key == "ai" || key == "openai" || key == "chatgpt") return "openai"
     fromText("$key $name")?.let { return it }
 
     for (domain in domains) {
