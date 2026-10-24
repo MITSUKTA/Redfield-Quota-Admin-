@@ -1689,7 +1689,7 @@ private fun LiveAppActivityTile(
     ) {
         Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            LiveServiceIcon(icon = icon, name = appName, brandColor = brandColor)
+            LiveServiceIcon(icon = icon, name = appName, brandColor = brandColor, domain = domain, recentDomains = recentDomains)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("CURRENT ACTIVITY", color = brandColor, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Text(appName, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold,
@@ -1711,48 +1711,18 @@ private fun LiveAppActivityTile(
 }
 
 @Composable
-private fun resolveBrandIcon(icon: String, name: String): String {
-    val key = icon.trim().lowercase(java.util.Locale.US)
-    val label = name.trim().lowercase(java.util.Locale.US)
-    val combined = "$key $label"
-    return when {
-        "chatgpt" in combined || "openai" in combined || "gpt" in combined || key == "ai" -> "openai"
-        "google" in combined || "googleapis" in combined || "gstatic" in combined || "youtube" in combined ||
-            "gmail" in combined || "googleusercontent" in combined -> "google"
-        "capcut" in combined || "cap cut" in combined -> "capcut"
-        "instagram" in combined -> "instagram"
-        "facebook" in combined || "fbcdn" in combined -> "facebook"
-        "tiktok" in combined || "bytedance" in combined -> "tiktok"
-        "whatsapp" in combined -> "whatsapp"
-        "snapchat" in combined -> "snapchat"
-        "spotify" in combined -> "spotify"
-        "cloudflare" in combined -> "cloudflare"
-        "amazon" in combined || "aws" in combined -> "amazon"
-        "netflix" in combined -> "netflix"
-        "discord" in combined -> "discord"
-        "telegram" in combined -> "telegram"
-        "twitch" in combined -> "twitch"
-        "github" in combined -> "github"
-        "reddit" in combined -> "reddit"
-        "pinterest" in combined -> "pinterest"
-        "roblox" in combined -> "roblox"
-        "steam" in combined -> "steam"
-        "playstation" in combined -> "playstation"
-        "epicgames" in combined || "epic games" in combined -> "epicgames"
-        "twitter" in combined || label == "x" -> "twitter"
-        "zoom" in combined -> "zoom"
-        "apple" in combined -> "apple"
-        else -> "others"
-    }
-}
-
-@Composable
-private fun LiveServiceIcon(icon: String, name: String, brandColor: Color) {
+private fun LiveServiceIcon(
+    icon: String,
+    name: String,
+    brandColor: Color,
+    domain: String,
+    recentDomains: List<String>
+) {
     val context = LocalContext.current
-    val brand = resolveBrandIcon(icon, name)
+    val brand = resolveServiceIconName(icon, name, listOf(domain) + recentDomains)
     val color = when (brand) {
         "openai" -> Color(0xFF10A37F)
-        "google" -> Color(0xFFFFFFFF)
+        "google", "microsoft", "chrome" -> Color.White
         "capcut" -> Color(0xFF121212)
         "instagram" -> Color(0xFF833AB4)
         "facebook" -> Color(0xFF1877F2)
@@ -1760,21 +1730,41 @@ private fun LiveServiceIcon(icon: String, name: String, brandColor: Color) {
         "whatsapp" -> Color(0xFF128C7E)
         "snapchat" -> Color(0xFFFFFC00)
         "spotify" -> Color(0xFF1DB954)
-        "youtube", "netflix" -> Color(0xFFE50914)
+        "youtube" -> Color(0xFFFF0033)
+        "netflix", "github", "apple", "steam", "epicgames" -> Color(0xFF171717)
         "discord" -> Color(0xFF5865F2)
         "telegram" -> Color(0xFF229ED9)
         "twitch" -> Color(0xFF9146FF)
-        "amazon" -> Color(0xFFFF9900)
+        "amazon" -> Color(0xFF232F3E)
         "cloudflare" -> Color(0xFFF48120)
+        "reddit" -> Color(0xFFFF4500)
+        "pinterest" -> Color(0xFFBD081C)
+        "roblox" -> Color(0xFF171717)
+        "playstation" -> Color(0xFF003791)
+        "twitter" -> Color(0xFF1DA1F2)
+        "zoom" -> Color(0xFF2D8CFF)
+        "linkedin" -> Color(0xFF0A66C2)
         "others" -> Color(0xFF64748B)
         else -> brandColor
     }
     val iconRes = remember(brand, context) {
         context.resources.getIdentifier("ic_brand_$brand", "drawable", context.packageName)
     }
+    val tileShape = RoundedCornerShape(13.dp)
+    val tileModifier = Modifier.size(48.dp).clip(tileShape).then(
+        if (brand == "instagram") {
+            Modifier.background(
+                Brush.linearGradient(
+                    listOf(Color(0xFFFEDA75), Color(0xFFFA7E1E), Color(0xFFD62976), Color(0xFF962FBF), Color(0xFF4F5BD5))
+                ),
+                tileShape
+            )
+        } else {
+            Modifier.background(color, tileShape)
+        }
+    )
 
-    Box(Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(color),
-        contentAlignment = Alignment.Center) {
+    Box(tileModifier, contentAlignment = Alignment.Center) {
         if (iconRes != 0) {
             Image(
                 painter = painterResource(iconRes),
