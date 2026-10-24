@@ -585,16 +585,18 @@ private fun HistoryShareRow.resolvedIconName(): String {
     val label = name.trim().lowercase(Locale.US)
     return when {
         key == "website" -> "website"
+        key.contains("capcut") || label.contains("capcut") || label.contains("cap cut") -> "capcut"
+        key.contains("chatgpt") || key == "openai" || key == "ai" ||
+            label.contains("chatgpt") || label.contains("openai") || label.contains("gpt") -> "openai"
+        key.contains("google") || label.contains("google") || key.contains("gmail") || label.contains("gmail") ||
+            key.contains("googleapis") || label.contains("googleapis") || key.contains("gstatic") || label.contains("gstatic") -> "google"
         key.contains("instagram") || label.contains("instagram") -> "instagram"
         key.contains("facebook") || label.contains("facebook") -> "facebook"
         key.contains("tiktok") || label.contains("tiktok") -> "tiktok"
         key.contains("whatsapp") || label.contains("whatsapp") -> "whatsapp"
         key.contains("snapchat") || label.contains("snapchat") -> "snapchat"
         key.contains("spotify") || label.contains("spotify") -> "spotify"
-        key.contains("google") || label.contains("google") -> "google"
         key.contains("cloudflare") || label.contains("cloudflare") -> "cloudflare"
-        key.contains("chatgpt") || key == "openai" || key == "ai" ||
-            label.contains("chatgpt") || label.contains("openai") || label.contains("gpt") -> "openai"
         key.contains("amazon") || key == "aws" || label.contains("amazon") -> "amazon"
         key.contains("netflix") || label.contains("netflix") -> "netflix"
         key.contains("youtube") || label.contains("youtube") -> "youtube"
@@ -619,6 +621,8 @@ private fun HistoryShareRow.resolvedIconName(): String {
 
 private fun historyBrandColor(iconName: String, rawColor: String): Color {
     return when (iconName) {
+        "capcut" -> Color(0xFF121212)
+        "google" -> Color(0xFFFFFFFF)
         "instagram" -> Color(0xFF833AB4)
         "facebook" -> Color(0xFF1877F2)
         "tiktok" -> Color(0xFF101014)
