@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.Security
@@ -92,9 +94,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
@@ -123,23 +125,97 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 private val appDarkModeState = mutableStateOf(true)
+private val appPaletteIdState = mutableStateOf("cobalt")
+private val appBackgroundEffectIdState = mutableStateOf("mesh")
+private val appQuotaGaugeStyleState = mutableStateOf("digital")
+private val backgroundEffectIds = setOf("mesh", "dust", "rain", "orbs", "off")
+private val quotaGaugeStyleIds = setOf("needle", "digital", "horizon")
+
+private data class AppPalette(
+    val id: String,
+    val name: String,
+    val description: String,
+    val canvasDark: Color,
+    val surfaceDark: Color,
+    val surfaceAltDark: Color,
+    val heroDark: Color,
+    val iconDark: Color,
+    val buttonDark: Color,
+    val dividerDark: Color,
+    val trackDark: Color,
+    val primaryDark: Color,
+    val secondaryDark: Color,
+    val surfaceAltLight: Color,
+    val iconLight: Color,
+    val primaryLight: Color,
+    val secondaryLight: Color
+)
+
+private val appPalettes = listOf(
+    AppPalette(
+        "cobalt", "Cobalt Obsidian", "Default midnight and sky blue",
+        Color(0xFF0B1120), Color(0xFF151E30), Color(0xFF1D2940), Color(0xFF1A2740),
+        Color(0xFF253557), Color(0xFF263651), Color(0xFF2B3850), Color(0xFF2C3850),
+        Color(0xFF315CE8), Color(0xFF6CDEB7), Color(0xFFF8FAFE), Color(0xFFE9EEFF),
+        Color(0xFF315CE8), Color(0xFF1C9A74)
+    ),
+    AppPalette(
+        "emerald", "Cyber Emerald", "Matrix green with deep mint glow",
+        Color(0xFF071510), Color(0xFF10251F), Color(0xFF16352C), Color(0xFF14372D),
+        Color(0xFF1D4035), Color(0xFF20483A), Color(0xFF265244), Color(0xFF214638),
+        Color(0xFF00B887), Color(0xFF62E6BE), Color(0xFFF1FBF6), Color(0xFFDDF8ED),
+        Color(0xFF009B70), Color(0xFF16865F)
+    ),
+    AppPalette(
+        "violet", "Tokyo Violet", "Neon purple and synthwave violet",
+        Color(0xFF100A1F), Color(0xFF1D1530), Color(0xFF291D40), Color(0xFF241638),
+        Color(0xFF34204B), Color(0xFF3B2856), Color(0xFF433154), Color(0xFF38284D),
+        Color(0xFF9B5CFA), Color(0xFFD78CFF), Color(0xFFF8F2FF), Color(0xFFEFE3FF),
+        Color(0xFF7E3FD8), Color(0xFF9B55C9)
+    ),
+    AppPalette(
+        "crimson", "Sunset Crimson", "Vibrant rose and scarlet",
+        Color(0xFF190B13), Color(0xFF2A1420), Color(0xFF391A2A), Color(0xFF351827),
+        Color(0xFF482033), Color(0xFF53263A), Color(0xFF5D2B40), Color(0xFF4A2639),
+        Color(0xFFFF4568), Color(0xFFFF91A4), Color(0xFFFFF3F6), Color(0xFFFFE1E8),
+        Color(0xFFD92C50), Color(0xFFC83E63)
+    ),
+    AppPalette(
+        "amber", "Solar Amber", "Warm honey and gold",
+        Color(0xFF191106), Color(0xFF281D0E), Color(0xFF382713), Color(0xFF352510),
+        Color(0xFF493217), Color(0xFF544020), Color(0xFF5D4624), Color(0xFF4A381C),
+        Color(0xFFF5A623), Color(0xFFFFD166), Color(0xFFFFFAEF), Color(0xFFFFEEC7),
+        Color(0xFFB7791F), Color(0xFF9C6A12)
+    ),
+    AppPalette(
+        "nord", "Nord Cyan", "Arctic teal and cool cyan",
+        Color(0xFF07141A), Color(0xFF13242C), Color(0xFF1A303A), Color(0xFF17303B),
+        Color(0xFF21404A), Color(0xFF284853), Color(0xFF2E4D58), Color(0xFF24404A),
+        Color(0xFF28C6D7), Color(0xFF7BE1D1), Color(0xFFF0FCFD), Color(0xFFDFF7F8),
+        Color(0xFF078FA6), Color(0xFF168F83)
+    )
+)
+
+private fun currentAppPalette(): AppPalette =
+    appPalettes.firstOrNull { it.id == appPaletteIdState.value } ?: appPalettes.first()
+
 private val Ink: Color get() = if (appDarkModeState.value) Color(0xFFE8EEF9) else Color(0xFF16213A)
-private val Blue = Color(0xFF315CE8)
-private val Canvas: Color get() = if (appDarkModeState.value) Color(0xFF0B1120) else Color(0xFFF4F7FC)
-private val AppSurface: Color get() = if (appDarkModeState.value) Color(0xFF151E30) else Color.White
-private val AppSurfaceAlt: Color get() = if (appDarkModeState.value) Color(0xFF1D2940) else Color(0xFFF8FAFE)
-private val HeroSurface: Color get() = if (appDarkModeState.value) Color(0xFF1A2740) else Color(0xFF16213A)
-private val AppButtonSurface: Color get() = if (appDarkModeState.value) Color(0xFF263651) else Color(0xFF16213A)
-private val AppDivider: Color get() = if (appDarkModeState.value) Color(0xFF2B3850) else Color(0xFFE7EBF2)
-private val AppTrack: Color get() = if (appDarkModeState.value) Color(0xFF2C3850) else Color(0xFFE7EBF2)
-private val IconSurface: Color get() = if (appDarkModeState.value) Color(0xFF253557) else Color(0xFFE9EEFF)
+private val Blue: Color get() = if (appDarkModeState.value) currentAppPalette().primaryDark else currentAppPalette().primaryLight
+private val Canvas: Color get() = if (appDarkModeState.value) currentAppPalette().canvasDark else Color(0xFFF4F7FC)
+private val AppSurface: Color get() = if (appDarkModeState.value) currentAppPalette().surfaceDark else Color.White
+private val AppSurfaceAlt: Color get() = if (appDarkModeState.value) currentAppPalette().surfaceAltDark else currentAppPalette().surfaceAltLight
+private val HeroSurface: Color get() = if (appDarkModeState.value) currentAppPalette().heroDark else Color(0xFF16213A)
+private val AppButtonSurface: Color get() = if (appDarkModeState.value) currentAppPalette().buttonDark else Color(0xFF16213A)
+private val AppDivider: Color get() = if (appDarkModeState.value) currentAppPalette().dividerDark else Color(0xFFE7EBF2)
+private val AppTrack: Color get() = if (appDarkModeState.value) currentAppPalette().trackDark else Color(0xFFE7EBF2)
+private val IconSurface: Color get() = if (appDarkModeState.value) currentAppPalette().iconDark else currentAppPalette().iconLight
 private val OnlineSurface: Color get() = if (appDarkModeState.value) Color(0xFF18372F) else Color(0xFFE4F7EF)
 private val ErrorSurface: Color get() = if (appDarkModeState.value) Color(0xFF3B222C) else Color(0xFFFFECEC)
 private val SuccessSurface: Color get() = if (appDarkModeState.value) Color(0xFF18382F) else Color(0xFFE8F7EF)
 private val MessageErrorText: Color get() = if (appDarkModeState.value) Color(0xFFFFB8C0) else Color(0xFFB93838)
 private val MessageSuccessText: Color get() = if (appDarkModeState.value) Color(0xFF9CE6C7) else Color(0xFF176B4E)
 private val Muted: Color get() = if (appDarkModeState.value) Color(0xFF9AAAC2) else Color(0xFF64748B)
-private val Mint: Color get() = if (appDarkModeState.value) Color(0xFF6CDEB7) else Color(0xFF1C9A74)
+private val Mint: Color get() = if (appDarkModeState.value) currentAppPalette().secondaryDark else currentAppPalette().secondaryLight
 private val Amber: Color get() = if (appDarkModeState.value) Color(0xFFFFD184) else Color(0xFFB7791F)
 private val Danger: Color get() = if (appDarkModeState.value) Color(0xFFFF9399) else Color(0xFFB93838)
 private val ThrottleRed = Color(0xFFFF4D5F)
@@ -167,12 +243,6 @@ private data class LiveTrafficMetrics(
     val activeAppColorHex: String = "#64748B",
     val activeAppDomain: String = "",
     val activeAppRecentDomains: List<String> = emptyList()
-)
-
-private data class LiveTrafficPoint(
-    val timestampMillis: Long,
-    val downloadMbps: Double,
-    val uploadMbps: Double
 )
 
 private data class LiveUserMetrics(
@@ -206,7 +276,6 @@ class MainActivity : ComponentActivity() {
     private var firewallLog by mutableStateOf(JSONObject())
     private var systemLogs by mutableStateOf(emptyList<String>())
     private var liveTraffic by mutableStateOf(LiveTrafficMetrics())
-    private var liveTrafficHistory by mutableStateOf(emptyList<LiveTrafficPoint>())
     private var dailyUsageHistory by mutableStateOf(emptyList<JSONObject>())
     private var dailyHistoryLoading by mutableStateOf(false)
     private var selectedHistoryDate by mutableStateOf<String?>(null)
@@ -224,6 +293,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("quota_manager_native", Context.MODE_PRIVATE)
         appDarkModeState.value = prefs.getBoolean("dark_mode", true)
+        appPaletteIdState.value = prefs.getString("theme_palette", "cobalt")
+            ?.takeIf { id -> appPalettes.any { it.id == id } } ?: "cobalt"
+        appBackgroundEffectIdState.value = prefs.getString("background_effect", "mesh")
+            ?.takeIf { it in backgroundEffectIds } ?: "mesh"
+        appQuotaGaugeStyleState.value = prefs.getString("quota_gauge_style", "digital")
+            ?.takeIf { it in quotaGaugeStyleIds } ?: "digital"
+        prefs.edit().remove("traffic_chart_style").apply()
         applySystemBarTheme(appDarkModeState.value)
         sessionStore = SessionStore(prefs)
         serverUrl = prefs.getString("server_url", DEFAULT_SERVER_URL) ?: DEFAULT_SERVER_URL
@@ -253,7 +329,6 @@ class MainActivity : ComponentActivity() {
                         users = users,
                         portalAccounts = portalAccounts,
                         liveTraffic = liveTraffic,
-                        liveTrafficHistory = liveTrafficHistory,
                         dailyUsageHistory = dailyUsageHistory,
                         dailyHistoryLoading = dailyHistoryLoading,
                         historyOverview = historyOverview,
@@ -270,6 +345,27 @@ class MainActivity : ComponentActivity() {
                         selectedUserId = selectedUserId,
                         selectedDeviceId = selectedDeviceId,
                         darkMode = appDarkModeState.value,
+                        themeId = appPaletteIdState.value,
+                        onThemeChange = { id ->
+                            if (appPalettes.any { it.id == id }) {
+                                appPaletteIdState.value = id
+                                prefs.edit().putString("theme_palette", id).apply()
+                            }
+                        },
+                        backgroundEffectId = appBackgroundEffectIdState.value,
+                        onBackgroundEffectChange = { id ->
+                            if (id in backgroundEffectIds) {
+                                appBackgroundEffectIdState.value = id
+                                prefs.edit().putString("background_effect", id).apply()
+                            }
+                        },
+                        quotaGaugeStyle = appQuotaGaugeStyleState.value,
+                        onQuotaGaugeStyleChange = { id ->
+                            if (id in quotaGaugeStyleIds) {
+                                appQuotaGaugeStyleState.value = id
+                                prefs.edit().putString("quota_gauge_style", id).apply()
+                            }
+                        },
                         dnsRules = dnsRules,
                         network = network,
                         firewall = firewall,
@@ -449,13 +545,6 @@ class MainActivity : ComponentActivity() {
             activeAppDomain = app.optString("domain"),
             activeAppRecentDomains = recentDomains
         )
-        // The rolling graph uses the same rates as the headline counters.
-        val sampleTime = System.currentTimeMillis()
-        liveTrafficHistory = (liveTrafficHistory + LiveTrafficPoint(
-            timestampMillis = sampleTime,
-            downloadMbps = downloadMbps,
-            uploadMbps = uploadMbps
-        )).filter { it.timestampMillis >= sampleTime - 60_000L }.takeLast(40)
     }
 
     private fun sampleBytesToMbps(bytes: Long): Double =
@@ -635,6 +724,7 @@ class MainActivity : ComponentActivity() {
             AppScreen.UserHistory -> loadUserHistory()
             AppScreen.PortalAccounts -> loadPortalAccounts()
             AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> refreshData()
+            AppScreen.Themes -> Unit
         }
     }
 
@@ -651,7 +741,7 @@ class MainActivity : ComponentActivity() {
             AppScreen.PortalAccounts -> loadPortalAccounts()
             AppScreen.Users -> loadPortalAccounts()
             AppScreen.UserHistory -> loadUserHistory()
-            AppScreen.Overview, AppScreen.Devices, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> Unit
+            AppScreen.Overview, AppScreen.Devices, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings, AppScreen.Themes -> Unit
         }
     }
 
@@ -786,7 +876,7 @@ class MainActivity : ComponentActivity() {
                 devices = d.optJSONArray("devices").toObjectList()
                 users = d.optJSONArray("users").toObjectList()
             }
-            AppScreen.More, AppScreen.Settings -> Unit
+            AppScreen.More, AppScreen.Settings, AppScreen.Themes -> Unit
         }
     }
 
@@ -876,7 +966,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 private enum class AppScreen(val label: String) {
-    Overview("Overview"), UserHistory("History"), DailyUsageHistory("Usage History"), Devices("Devices"), DeviceSettings("Device Settings"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), PortalAccounts("Quota Accounts"), More("More"),
+    Overview("Overview"), UserHistory("History"), DailyUsageHistory("Usage History"), Devices("Devices"), DeviceSettings("Device Settings"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), PortalAccounts("Quota Accounts"), More("More"), Themes("Themes & Appearance"),
     Network("Network"), Firewall("Firewall"), Logs("System Logs"), Settings("Settings")
 }
 
@@ -1078,9 +1168,9 @@ private class ApiClient(private val sessionStore: SessionStore, base: String) {
 @Composable
 private fun NativeTheme(darkMode: Boolean, content: @Composable () -> Unit) {
     val scheme = if (darkMode) darkColorScheme(
-        primary = Color(0xFF91ABFF),
+        primary = Blue,
         onPrimary = Color(0xFF101A32),
-        secondary = Color(0xFF70D8B0),
+        secondary = Mint,
         background = Canvas,
         surface = AppSurface,
         surfaceVariant = AppSurfaceAlt,
@@ -1192,7 +1282,6 @@ private fun MainShell(
     devices: List<JSONObject>,
     users: List<JSONObject>,
     liveTraffic: LiveTrafficMetrics,
-    liveTrafficHistory: List<LiveTrafficPoint>,
     portalAccounts: List<JSONObject>,
     dailyUsageHistory: List<JSONObject>,
     dailyHistoryLoading: Boolean,
@@ -1210,6 +1299,12 @@ private fun MainShell(
     selectedUserId: Int?,
     selectedDeviceId: Int?,
     darkMode: Boolean,
+    themeId: String,
+    onThemeChange: (String) -> Unit,
+    backgroundEffectId: String,
+    onBackgroundEffectChange: (String) -> Unit,
+    quotaGaugeStyle: String,
+    onQuotaGaugeStyleChange: (String) -> Unit,
     dnsRules: List<JSONObject>,
     network: JSONObject,
     firewall: JSONObject,
@@ -1234,7 +1329,7 @@ private fun MainShell(
 ) {
     val selectedUser = users.firstOrNull { it.optInt("id") == selectedUserId }
     val selectedDevice = devices.firstOrNull { it.optInt("id") == selectedDeviceId }
-    BackHandler(enabled = selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts)) {
+    BackHandler(enabled = selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
         onNavigate(when (selected) {
             AppScreen.UserHistory -> AppScreen.Overview
             AppScreen.DailyUsageHistory -> AppScreen.Overview
@@ -1268,7 +1363,7 @@ private fun MainShell(
                     }
                 },
                 navigationIcon = {
-                    if (selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts)) {
+                    if (selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
                         IconButton(onClick = { onNavigate(when (selected) {
                             AppScreen.UserHistory -> AppScreen.Overview
                             AppScreen.DailyUsageHistory -> AppScreen.Overview
@@ -1288,7 +1383,7 @@ private fun MainShell(
             NavigationBar(containerColor = AppSurface) {
                 listOf(AppScreen.Overview, AppScreen.Users, AppScreen.Devices, AppScreen.UserHistory, AppScreen.More).forEach { destination ->
                     NavigationBarItem(
-                        selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.PortalAccounts) && destination == AppScreen.More),
+                        selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.PortalAccounts, AppScreen.Themes) && destination == AppScreen.More),
                         onClick = { onNavigate(destination) },
                         icon = { Icon(destination.icon(), contentDescription = destination.label) },
                         label = { Text(destination.label, fontSize = 10.sp) },
@@ -1298,7 +1393,9 @@ private fun MainShell(
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Box(Modifier.fillMaxSize().background(Canvas)) {
+            AppBackgroundEffects(backgroundEffectId, Modifier.matchParentSize())
+            Column(Modifier.fillMaxSize().padding(padding)) {
             if (!errorMessage.isNullOrBlank()) {
                 MessagePanel(errorMessage, true, Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
             }
@@ -1322,7 +1419,7 @@ private fun MainShell(
                         onDaysChange = onHistoryDaysChange,
                         onRefresh = onRefreshHistory
                     )
-                    AppScreen.Overview -> OverviewScreen(dashboard, devices, users, liveTraffic, liveTrafficHistory, busy, onNavigate)
+                    AppScreen.Overview -> OverviewScreen(dashboard, devices, users, liveTraffic, quotaGaugeStyle, busy, onNavigate)
                     AppScreen.DailyUsageHistory -> DailyUsageHistoryScreen(
                         dailyItems = dailyUsageHistory,
                         loading = dailyHistoryLoading,
@@ -1340,11 +1437,13 @@ private fun MainShell(
                     AppScreen.DNS -> DnsScreen(dnsRules, busy, onAction)
                     AppScreen.Network -> NetworkScreen(network, busy, onSaveNetwork)
                     AppScreen.More -> MoreScreen(onNavigate, onLogout)
+                    AppScreen.Themes -> ThemesScreen(themeId, onThemeChange, backgroundEffectId, onBackgroundEffectChange, quotaGaugeStyle, onQuotaGaugeStyleChange)
                     AppScreen.PortalAccounts -> PortalAccountsScreen(portalAccounts, users, busy, onAction)
                     AppScreen.Firewall -> FirewallScreen(firewall, firewallLog, busy, onAction)
                     AppScreen.Logs -> LogsScreen(systemLogs)
                     AppScreen.Settings -> SettingsScreen(serverUrl, busy, onSaveServer, darkMode, onDarkModeChange, onLogout)
                 }
+            }
             }
         }
     }
@@ -1358,6 +1457,7 @@ private fun AppScreen.icon() = when (this) {
     AppScreen.Users, AppScreen.UserSettings, AppScreen.PortalAccounts -> Icons.Filled.People
     AppScreen.DNS -> Icons.Filled.Dns
     AppScreen.More -> Icons.Filled.MoreHoriz
+    AppScreen.Themes -> Icons.Filled.Palette
     AppScreen.Network -> Icons.Filled.Speed
     AppScreen.Firewall -> Icons.Filled.Shield
     AppScreen.Logs -> Icons.Filled.History
@@ -1365,7 +1465,7 @@ private fun AppScreen.icon() = when (this) {
 }
 
 @Composable
-private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, users: List<JSONObject>, liveTraffic: LiveTrafficMetrics, liveTrafficHistory: List<LiveTrafficPoint>, busy: Boolean, onNavigate: (AppScreen) -> Unit) {
+private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, users: List<JSONObject>, liveTraffic: LiveTrafficMetrics, quotaGaugeStyle: String, busy: Boolean, onNavigate: (AppScreen) -> Unit) {
     val bundle = dashboard.optJSONObject("bundle") ?: JSONObject()
     val used = bundle.optDouble("used_gb", 0.0)
     val remaining = bundle.optDouble("remaining_gb", 0.0)
@@ -1385,21 +1485,35 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
                     StatusPill(if (internet == true) "ONLINE" else if (internet == false) "OFFLINE" else "UNKNOWN", if (internet == true) Mint else Amber)
                 }
                 HorizontalDivider(color = Color(0xFF33415E))
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Monthly data used", color = Color(0xFFB8C5E2), fontSize = 12.sp)
-                        Text("${used.fmt()} GB", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Text("of ${total.fmt()} GB", color = Color(0xFFCBD5E1), fontSize = 13.sp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Monthly data used", color = Color(0xFFB8C5E2), fontSize = 12.sp)
+                    Text(quotaGaugeStyle.uppercase(), color = Color(0xFFB8C5E2), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
-                QuotaProgressBar(progress, modifier = Modifier.fillMaxWidth().height(8.dp), color = Color(0xFF8DE0BD), trackColor = Color(0xFF33415E))
+                Box(Modifier.fillMaxWidth().height(132.dp)) {
+                    QuotaUsageGauge(
+                        progress = progress,
+                        style = quotaGaugeStyle,
+                        modifier = Modifier.fillMaxSize(),
+                        primary = currentAppPalette().primaryDark,
+                        secondary = currentAppPalette().secondaryDark,
+                        track = Color(0xFF33415E)
+                    )
+                    Column(
+                        Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        Text("${used.fmt()} GB", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("of ${total.fmt()} GB", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("${remaining.fmt()} GB remaining", color = Color(0xFFB8C5E2), fontSize = 12.sp)
                     Text("${(progress * 100).toInt()}% used", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
-        LiveTrafficCard(liveTraffic, liveTrafficHistory)
+        LiveTrafficCard(liveTraffic)
         DailyUsageCard(liveTraffic.todayUsageGb) { onNavigate(AppScreen.DailyUsageHistory) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricCard("Connected", connected.toString(), "of ${devices.size} devices", Mint, Modifier.weight(1f))
@@ -1417,9 +1531,7 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
 }
 
 @Composable
-private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTrafficPoint>) {
-    val currentWindow = history.filter { it.timestampMillis >= System.currentTimeMillis() - 60_000L }
-    val peakMbps = currentWindow.maxOfOrNull { it.downloadMbps + it.uploadMbps } ?: 0.0
+private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1436,7 +1548,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Real-Time Bandwidth Monitor", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("All managed devices · rolling 60-second view", color = Muted, fontSize = 10.sp)
+                    Text("All managed devices", color = Muted, fontSize = 10.sp)
                 }
                 Surface(color = OnlineSurface, shape = RoundedCornerShape(8.dp)) {
                     Row(
@@ -1448,38 +1560,6 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                         Text("LIVE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                TrafficLegendItem("Download", Mint)
-                TrafficLegendItem("Upload", Blue)
-                Spacer(Modifier.weight(1f))
-                Surface(color = AppSurfaceAlt, shape = RoundedCornerShape(8.dp)) {
-                    Text(
-                        "${(metrics.downloadMbps + metrics.uploadMbps).fmtMbps()} Mbps",
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                        color = Ink,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
-                }
-            }
-
-            LiveTrafficChart(history)
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("60s ago", color = Muted, fontSize = 10.sp)
-                Text("30s ago", color = Muted, fontSize = 10.sp)
-                Text("Now", color = Muted, fontSize = 10.sp)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("UI refresh: 2s", color = Muted, fontSize = 10.sp)
-                Text("Peak: ${peakMbps.fmtMbps()} Mbps", color = Muted, fontSize = 10.sp)
             }
 
             // Match the web dashboard's "Top consumer right now" information hierarchy.
@@ -1577,7 +1657,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                 }
             }
             Text(
-                "The graph refreshes every 2 seconds. Speed values use the server's latest measured counter sample.",
+                "Speed values use the server's latest measured counter sample.",
                 color = Muted,
                 fontSize = 10.sp,
                 lineHeight = 14.sp
@@ -1602,7 +1682,7 @@ private fun LiveAppActivityTile(
     ) {
         Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            LiveServiceIcon(icon = icon, name = appName, brandColor = brandColor)
+            LiveServiceIcon(icon = icon, name = appName, brandColor = brandColor, domain = domain, recentDomains = recentDomains)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("CURRENT ACTIVITY", color = brandColor, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Text(appName, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold,
@@ -1624,152 +1704,72 @@ private fun LiveAppActivityTile(
 }
 
 @Composable
-private fun LiveServiceIcon(icon: String, name: String, brandColor: Color) {
-    val key = icon.lowercase()
-    val instagram = key.contains("instagram") || name.contains("instagram", ignoreCase = true)
-    val youtube = key.contains("youtube") || name.contains("youtube", ignoreCase = true)
-    val facebook = key.contains("facebook") || name.contains("facebook", ignoreCase = true)
-    val tiktok = key.contains("tiktok") || name.contains("tiktok", ignoreCase = true)
-    val whatsapp = key.contains("whatsapp") || name.contains("whatsapp", ignoreCase = true)
-    val boxColor = when {
-        instagram -> Color(0xFFB92F81)
-        youtube -> Color(0xFFFF0033)
-        facebook -> Color(0xFF1877F2)
-        tiktok -> Color(0xFF101010)
-        whatsapp -> Color(0xFF128C7E)
+private fun LiveServiceIcon(
+    icon: String,
+    name: String,
+    brandColor: Color,
+    domain: String,
+    recentDomains: List<String>
+) {
+    val context = LocalContext.current
+    val brand = resolveServiceIconName(icon, name, listOf(domain) + recentDomains)
+    val color = when (brand) {
+        "openai" -> Color(0xFF10A37F)
+        "google", "microsoft", "chrome" -> Color.White
+        "capcut" -> Color(0xFF121212)
+        "instagram" -> Color(0xFF833AB4)
+        "facebook" -> Color(0xFF1877F2)
+        "tiktok" -> Color(0xFF111111)
+        "whatsapp" -> Color(0xFF128C7E)
+        "snapchat" -> Color(0xFFFFFC00)
+        "spotify" -> Color(0xFF1DB954)
+        "youtube" -> Color(0xFFFF0033)
+        "netflix", "github", "apple", "steam", "epicgames" -> Color(0xFF171717)
+        "discord" -> Color(0xFF5865F2)
+        "telegram" -> Color(0xFF229ED9)
+        "twitch" -> Color(0xFF9146FF)
+        "amazon" -> Color(0xFF232F3E)
+        "cloudflare" -> Color(0xFFF48120)
+        "reddit" -> Color(0xFFFF4500)
+        "pinterest" -> Color(0xFFBD081C)
+        "roblox" -> Color(0xFF171717)
+        "playstation" -> Color(0xFF003791)
+        "twitter" -> Color(0xFF1DA1F2)
+        "zoom" -> Color(0xFF2D8CFF)
+        "linkedin" -> Color(0xFF0A66C2)
+        "others" -> Color(0xFF64748B)
         else -> brandColor
     }
-    Box(Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(boxColor),
-        contentAlignment = Alignment.Center) {
-        if (instagram) {
-            Box(Modifier.fillMaxSize().background(Brush.linearGradient(
-                listOf(Color(0xFF6555D9), Color(0xFFE1306C), Color(0xFFFFB347))
-            )))
-            ComposeCanvas(Modifier.fillMaxSize().padding(10.dp)) {
-                val w = size.width; val h = size.height
-                drawRoundRect(color = Color.White, topLeft = Offset(w * .10f, h * .10f),
-                    size = Size(w * .80f, h * .80f), cornerRadius = CornerRadius(w * .20f),
-                    style = Stroke(width = w * .075f))
-                drawCircle(color = Color.White, radius = w * .17f, center = Offset(w * .50f, h * .52f),
-                    style = Stroke(width = w * .075f))
-                drawCircle(Color.White, radius = w * .045f, center = Offset(w * .72f, h * .28f))
-            }
-        } else if (youtube) {
-            ComposeCanvas(Modifier.fillMaxSize().padding(11.dp)) {
-                val w = size.width; val h = size.height
-                val triangle = Path().apply {
-                    moveTo(w * .37f, h * .24f); lineTo(w * .74f, h * .50f)
-                    lineTo(w * .37f, h * .76f); close()
-                }
-                drawPath(triangle, Color.White)
-            }
-        } else if (facebook) {
-            Text("f", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Bold)
-        } else if (tiktok) {
-            Text("♪", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        } else if (whatsapp) {
-            Text("☎", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    val iconRes = remember(brand, context) {
+        context.resources.getIdentifier("ic_brand_$brand", "drawable", context.packageName)
+    }
+    val tileShape = RoundedCornerShape(13.dp)
+    val tileModifier = Modifier.size(48.dp).clip(tileShape).then(
+        if (brand == "instagram") {
+            Modifier.background(
+                Brush.linearGradient(
+                    listOf(Color(0xFFFEDA75), Color(0xFFFA7E1E), Color(0xFFD62976), Color(0xFF962FBF), Color(0xFF4F5BD5))
+                ),
+                tileShape
+            )
+        } else {
+            Modifier.background(color, tileShape)
+        }
+    )
+
+    Box(tileModifier, contentAlignment = Alignment.Center) {
+        if (iconRes != 0) {
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = "$name logo",
+                modifier = Modifier.size(29.dp).padding(1.dp),
+                contentScale = ContentScale.Fit,
+                colorFilter = if (brand == "snapchat") androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFF141414)) else null
+            )
         } else {
             val initials = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
                 .take(2).map { it.first().uppercase() }.joinToString("").ifBlank { "•" }
             Text(initials, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        }
-    }
-}
-
-@Composable
-private fun TrafficLegendItem(label: String, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box(Modifier.size(7.dp).background(color, CircleShape))
-        Text(label, color = Muted, fontSize = 10.sp, maxLines = 1)
-    }
-}
-
-@Composable
-private fun LiveTrafficChart(history: List<LiveTrafficPoint>) {
-    val now = System.currentTimeMillis()
-    val visible = history.filter { it.timestampMillis >= now - 60_000L }.sortedBy { it.timestampMillis }
-
-    ComposeCanvas(Modifier.fillMaxWidth().height(148.dp)) {
-        val left = 2.dp.toPx()
-        val right = size.width - 2.dp.toPx()
-        val top = 8.dp.toPx()
-        val bottom = size.height - 8.dp.toPx()
-        val plotHeight = (bottom - top).coerceAtLeast(1f)
-        val plotWidth = (right - left).coerceAtLeast(1f)
-        val peak = (visible.maxOfOrNull { maxOf(it.downloadMbps, it.uploadMbps) } ?: 0.0)
-            .coerceAtLeast(1.0) * 1.18
-        val windowStart = now - 60_000L
-
-        for (line in 0..3) {
-            val y = top + plotHeight * line / 3f
-            drawLine(
-                color = AppDivider.copy(alpha = 0.8f),
-                start = Offset(left, y),
-                end = Offset(right, y),
-                strokeWidth = 1.dp.toPx()
-            )
-        }
-
-        if (visible.isEmpty()) return@ComposeCanvas
-
-        fun pointX(point: LiveTrafficPoint): Float {
-            val fraction = ((point.timestampMillis - windowStart).toFloat() / 60_000f).coerceIn(0f, 1f)
-            return left + fraction * plotWidth
-        }
-
-        fun pointY(value: Double): Float {
-            return bottom - (value / peak).toFloat().coerceIn(0f, 1f) * plotHeight
-        }
-
-        fun seriesPath(valueFor: (LiveTrafficPoint) -> Double): Path {
-            val path = Path()
-            val first = visible.first()
-            path.moveTo(pointX(first), pointY(valueFor(first)))
-            visible.drop(1).forEach { point ->
-                path.lineTo(pointX(point), pointY(valueFor(point)))
-            }
-            return path
-        }
-
-        if (visible.size == 1) {
-            val point = visible.first()
-            drawCircle(Mint, radius = 4.dp.toPx(), center = Offset(pointX(point), pointY(point.downloadMbps)))
-            drawCircle(Blue, radius = 4.dp.toPx(), center = Offset(pointX(point), pointY(point.uploadMbps)))
-        } else {
-            val downloadPath = seriesPath { it.downloadMbps }
-            val downloadArea = Path().apply {
-                addPath(downloadPath)
-                lineTo(pointX(visible.last()), bottom)
-                lineTo(pointX(visible.first()), bottom)
-                close()
-            }
-            drawPath(
-                downloadArea,
-                brush = Brush.verticalGradient(
-                    colors = listOf(Mint.copy(alpha = 0.24f), Mint.copy(alpha = 0.01f)),
-                    startY = top,
-                    endY = bottom
-                )
-            )
-            drawPath(downloadPath, color = Mint, style = Stroke(width = 2.5.dp.toPx()))
-
-            val uploadPath = seriesPath { it.uploadMbps }
-            val uploadArea = Path().apply {
-                addPath(uploadPath)
-                lineTo(pointX(visible.last()), bottom)
-                lineTo(pointX(visible.first()), bottom)
-                close()
-            }
-            drawPath(
-                uploadArea,
-                brush = Brush.verticalGradient(
-                    colors = listOf(Blue.copy(alpha = 0.20f), Blue.copy(alpha = 0.01f)),
-                    startY = top,
-                    endY = bottom
-                )
-            )
-            drawPath(uploadPath, color = Blue, style = Stroke(width = 2.5.dp.toPx()))
         }
     }
 }
@@ -1817,7 +1817,7 @@ private fun DailyUsageHistoryScreen(
 ) {
     val total30 = dailyItems.sumOf { it.optDouble("total_gb", 0.0).coerceAtLeast(0.0) }
     val highest = dailyItems.maxOfOrNull { it.optDouble("total_gb", 0.0).coerceAtLeast(0.0) }?.coerceAtLeast(0.01) ?: 0.01
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp)) {
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = HeroSurface)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Last 30 days", color = Color(0xFFB8C5E2), fontSize = 13.sp)
@@ -1866,8 +1866,8 @@ private fun DailyUsageHistoryScreen(
             Text("Download + upload · Tap a day", color = Muted, fontSize = 10.sp)
         }
         Spacer(Modifier.height(6.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(bottom = 18.dp), modifier = Modifier.weight(1f)) {
-            items(dailyItems.asReversed(), key = { it.optString("date") }, contentType = { "daily-usage" }) { item ->
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+            dailyItems.asReversed().forEach { item ->
                 val date = item.optString("date", "")
                 val down = item.optDouble("download_gb", 0.0)
                 val up = item.optDouble("upload_gb", 0.0)
@@ -2993,6 +2993,346 @@ private fun PortalAccountDialog(
 }
 
 @Composable
+private fun ThemesScreen(
+    themeId: String,
+    onThemeChange: (String) -> Unit,
+    backgroundEffectId: String,
+    onBackgroundEffectChange: (String) -> Unit,
+    quotaGaugeStyle: String,
+    onQuotaGaugeStyleChange: (String) -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 15.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = HeroSurface)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(shape = RoundedCornerShape(12.dp), color = currentAppPalette().primaryDark.copy(alpha = 0.18f)) {
+                        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Palette, contentDescription = null, tint = currentAppPalette().primaryDark, modifier = Modifier.size(24.dp))
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Themes & Appearance", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Customize Redfield's colours", color = Color(0xFFB8C5E2), fontSize = 12.sp)
+                    }
+                }
+                Text(
+                    "Choose a palette below. The change applies immediately to the app and is saved on this device.",
+                    color = Color(0xFFB8C5E2),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
+            }
+        }
+
+        SectionHeader("Color palette", "Six palettes inspired by the web dashboard.")
+        appPalettes.forEach { palette ->
+            val selected = themeId == palette.id
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { onThemeChange(palette.id) },
+                shape = RoundedCornerShape(17.dp),
+                border = BorderStroke(
+                    if (selected) 2.dp else 1.dp,
+                    if (selected) palette.primaryDark else AppDivider
+                ),
+                colors = CardDefaults.cardColors(containerColor = AppSurface),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 2.dp else 0.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(
+                        Modifier.width(49.dp).height(45.dp).clip(RoundedCornerShape(12.dp)).background(palette.canvasDark).padding(6.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Box(Modifier.size(13.dp).clip(CircleShape).background(palette.primaryDark))
+                            Box(Modifier.size(13.dp).clip(CircleShape).background(palette.secondaryDark))
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Box(Modifier.fillMaxWidth(0.78f).height(4.dp).clip(CircleShape).background(palette.primaryDark.copy(alpha = 0.85f)))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(palette.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(palette.description, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                    }
+                    if (selected) {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = "Selected theme", tint = Blue, modifier = Modifier.size(23.dp))
+                    }
+                }
+            }
+        }
+        SectionHeader("Background Particle FX", "Choose a subtle background pattern.")
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                Triple("mesh", "Network Mesh", "Connected points"),
+                Triple("dust", "Cosmic Dust", "Scattered particles"),
+                Triple("rain", "Digital Rain", "Vertical data streaks"),
+                Triple("orbs", "Floating Orbs", "Soft ambient circles"),
+                Triple("off", "Disabled", "Clean background")
+            ).forEach { option ->
+                val selected = backgroundEffectId == option.first
+                Card(
+                    modifier = Modifier.width(158.dp).clickable { onBackgroundEffectChange(option.first) },
+                    shape = RoundedCornerShape(15.dp),
+                    border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) Blue else AppDivider),
+                    colors = CardDefaults.cardColors(containerColor = AppSurface)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(currentAppPalette().primaryDark))
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(currentAppPalette().secondaryDark))
+                            Spacer(Modifier.weight(1f))
+                            if (selected) Icon(Icons.Filled.CheckCircle, contentDescription = "Selected effect", tint = Blue, modifier = Modifier.size(16.dp))
+                        }
+                        Text(option.second, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(option.third, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+
+        SectionHeader("Monthly quota gauge", "These styles change the actual GB meter on Overview.")
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                Triple("needle", "Sports Needle", "Semicircle with scale and a moving needle"),
+                Triple("digital", "Digital Segment", "Segmented semicircle like the web dashboard"),
+                Triple("horizon", "Electric Horizon", "Smooth neon arc with a gradient")
+            ).forEach { option ->
+                val selected = quotaGaugeStyle == option.first
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { onQuotaGaugeStyleChange(option.first) },
+                    shape = RoundedCornerShape(15.dp),
+                    border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) Blue else AppDivider),
+                    colors = CardDefaults.cardColors(containerColor = AppSurface)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(11.dp)
+                    ) {
+                        Box(
+                            Modifier.size(width = 70.dp, height = 45.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(currentAppPalette().canvasDark)
+                        ) {
+                            QuotaUsageGauge(
+                                progress = 0.46f,
+                                style = option.first,
+                                modifier = Modifier.fillMaxSize().padding(4.dp),
+                                primary = currentAppPalette().primaryDark,
+                                secondary = currentAppPalette().secondaryDark,
+                                track = Color(0xFF33415E)
+                            )
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(option.second, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(option.third, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                        }
+                        if (selected) Icon(Icons.Filled.CheckCircle, contentDescription = "Selected gauge style", tint = Blue, modifier = Modifier.size(21.dp))
+                    }
+                }
+            }
+        }
+        Text("Your palette, background effect and GB gauge style are saved on this device.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+    }
+}
+
+@Composable
+private fun QuotaUsageGauge(
+    progress: Float,
+    style: String,
+    modifier: Modifier = Modifier,
+    primary: Color,
+    secondary: Color,
+    track: Color
+) {
+    val safeProgress = progress.coerceIn(0f, 1f)
+    ComposeCanvas(modifier) {
+        if (size.width > 0f && size.height > 0f) {
+            val stroke = 10.dp.toPx().coerceAtMost(size.height * 0.14f)
+            val radius = minOf(size.width / 2f - stroke, size.height * 0.78f).coerceAtLeast(stroke * 2f)
+            val cx = size.width / 2f
+            val cy = size.height * 0.82f
+            val topLeft = Offset(cx - radius, cy - radius)
+            val arcSize = Size(radius * 2f, radius * 2f)
+            drawArc(
+                color = track,
+                startAngle = 180f,
+                sweepAngle = 180f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            )
+
+            when (style) {
+                "needle" -> {
+                    for (i in 0..24) {
+                        val angle = Math.PI + Math.PI * i / 24.0
+                        val inner = radius - stroke * 0.9f
+                        val outer = radius + stroke * 0.15f
+                        val a = Offset(cx + kotlin.math.cos(angle).toFloat() * inner, cy + kotlin.math.sin(angle).toFloat() * inner)
+                        val b = Offset(cx + kotlin.math.cos(angle).toFloat() * outer, cy + kotlin.math.sin(angle).toFloat() * outer)
+                        drawLine(
+                            color = if (i % 3 == 0) secondary.copy(alpha = 0.8f) else primary.copy(alpha = 0.65f),
+                            start = a, end = b, strokeWidth = 1.2.dp.toPx()
+                        )
+                    }
+                    if (safeProgress > 0f) {
+                        drawArc(
+                            color = primary,
+                            startAngle = 180f,
+                            sweepAngle = 180f * safeProgress,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = stroke * 0.48f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        )
+                    }
+                    val angle = Math.PI + Math.PI * safeProgress
+                    val needleEnd = Offset(
+                        cx + kotlin.math.cos(angle).toFloat() * radius * 0.73f,
+                        cy + kotlin.math.sin(angle).toFloat() * radius * 0.73f
+                    )
+                    drawLine(primary, Offset(cx, cy), needleEnd, strokeWidth = 2.6.dp.toPx())
+                    drawCircle(secondary, radius = 4.dp.toPx(), center = Offset(cx, cy))
+                    drawCircle(primary, radius = 1.7.dp.toPx(), center = Offset(cx, cy))
+                }
+                "digital" -> {
+                    val segments = 32
+                    val gapDegrees = 2.5f
+                    val segmentSweep = (180f - gapDegrees * (segments - 1)) / segments
+                    val activeSegments = kotlin.math.ceil(safeProgress * segments).toInt()
+                    for (i in 0 until segments) {
+                        val segmentColor = if (i < activeSegments) {
+                            androidx.compose.ui.graphics.lerp(secondary, primary, i.toFloat() / (segments - 1))
+                        } else track.copy(alpha = 0.9f)
+                        drawArc(
+                            color = segmentColor,
+                            startAngle = 180f + i * (segmentSweep + gapDegrees),
+                            sweepAngle = segmentSweep,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Butt)
+                        )
+                    }
+                }
+                else -> {
+                    drawArc(
+                        brush = Brush.sweepGradient(listOf(primary, secondary, primary)),
+                        startAngle = 180f,
+                        sweepAngle = 180f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    )
+                    if (safeProgress > 0f) {
+                        drawArc(
+                            brush = Brush.sweepGradient(listOf(primary, secondary, primary)),
+                            startAngle = 180f,
+                            sweepAngle = 180f * safeProgress,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        )
+                    }
+                    val angle = Math.PI + Math.PI * safeProgress
+                    val dot = Offset(cx + kotlin.math.cos(angle).toFloat() * radius, cy + kotlin.math.sin(angle).toFloat() * radius)
+                    drawCircle(secondary.copy(alpha = 0.20f), radius = stroke * 1.4f, center = dot)
+                    drawCircle(secondary, radius = stroke * 0.50f, center = dot)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppBackgroundEffects(styleId: String, modifier: Modifier = Modifier) {
+    if (styleId == "off") return
+    val palette = currentAppPalette()
+    ComposeCanvas(modifier) {
+        val primary = palette.primaryDark
+        val secondary = palette.secondaryDark
+        val nodes = listOf(
+            Offset(size.width * 0.06f, size.height * 0.12f),
+            Offset(size.width * 0.31f, size.height * 0.23f),
+            Offset(size.width * 0.55f, size.height * 0.10f),
+            Offset(size.width * 0.83f, size.height * 0.26f),
+            Offset(size.width * 0.17f, size.height * 0.55f),
+            Offset(size.width * 0.48f, size.height * 0.61f),
+            Offset(size.width * 0.78f, size.height * 0.53f),
+            Offset(size.width * 0.37f, size.height * 0.89f),
+            Offset(size.width * 0.91f, size.height * 0.84f)
+        )
+        when (styleId) {
+            "mesh" -> {
+                val links = listOf(0 to 1, 0 to 4, 1 to 2, 1 to 4, 1 to 5, 2 to 3, 2 to 5, 3 to 6, 4 to 5, 5 to 6, 5 to 7, 6 to 8, 7 to 8)
+                links.forEachIndexed { index, link ->
+                    drawLine(
+                        color = if (index % 2 == 0) primary.copy(alpha = 0.11f) else secondary.copy(alpha = 0.09f),
+                        start = nodes[link.first],
+                        end = nodes[link.second],
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
+                nodes.forEachIndexed { index, point ->
+                    drawCircle(
+                        color = if (index % 2 == 0) secondary.copy(alpha = 0.20f) else primary.copy(alpha = 0.20f),
+                        radius = 2.2.dp.toPx(),
+                        center = point
+                    )
+                }
+            }
+            "dust" -> {
+                for (i in 0..56) {
+                    val x = size.width * ((i * 37 % 101) / 100f)
+                    val y = size.height * ((i * 61 % 97) / 100f)
+                    val radius = (1 + i % 3) * 0.65f * density
+                    drawCircle(
+                        color = if (i % 2 == 0) primary.copy(alpha = 0.17f) else secondary.copy(alpha = 0.14f),
+                        radius = radius,
+                        center = Offset(x, y)
+                    )
+                }
+            }
+            "rain" -> {
+                for (i in 0..22) {
+                    val x = size.width * (i / 22f)
+                    val y = size.height * ((i * 29 % 71) / 100f)
+                    val length = size.height * (0.025f + (i % 4) * 0.012f)
+                    drawLine(
+                        color = if (i % 2 == 0) primary.copy(alpha = 0.13f) else secondary.copy(alpha = 0.12f),
+                        start = Offset(x, y),
+                        end = Offset(x, (y + length).coerceAtMost(size.height)),
+                        strokeWidth = (1.2f + i % 2) * density
+                    )
+                }
+            }
+            "orbs" -> {
+                drawCircle(primary.copy(alpha = 0.045f), size.minDimension * 0.17f, Offset(size.width * 0.12f, size.height * 0.22f))
+                drawCircle(secondary.copy(alpha = 0.035f), size.minDimension * 0.22f, Offset(size.width * 0.88f, size.height * 0.40f))
+                drawCircle(primary.copy(alpha = 0.035f), size.minDimension * 0.14f, Offset(size.width * 0.42f, size.height * 0.89f))
+            }
+        }
+    }
+}
+
+@Composable
 private fun MoreScreen(onNavigate: (AppScreen) -> Unit, onLogout: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Administration", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Ink)
@@ -3002,6 +3342,7 @@ private fun MoreScreen(onNavigate: (AppScreen) -> Unit, onLogout: () -> Unit) {
         QuickAction("Firewall", "Status, recent events and temporary IP bans", Icons.Filled.Shield) { onNavigate(AppScreen.Firewall) }
         QuickAction("System logs", "Review recent server events", Icons.Filled.History) { onNavigate(AppScreen.Logs) }
         QuickAction("Quota accounts", "Create and manage read-only customer app logins", Icons.Filled.People) { onNavigate(AppScreen.PortalAccounts) }
+        QuickAction("Themes & Appearance", "Choose the colours used across the whole app", Icons.Filled.Palette) { onNavigate(AppScreen.Themes) }
         QuickAction("Settings", "Server URL and sign-in session", Icons.Filled.Settings) { onNavigate(AppScreen.Settings) }
         OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
             Icon(Icons.Filled.Logout, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Sign out")
