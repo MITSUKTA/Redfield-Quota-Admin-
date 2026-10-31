@@ -259,9 +259,110 @@ private val arabicUiText: Map<String, String> = mapOf(
     "Scope" to "النطاق",
     "Add rule" to "إضافة قاعدة",
     "Confirm" to "تأكيد"
+) + mapOf(
+    "Internet online" to "الاتصال بالإنترنت يعمل",
+    "Internet offline" to "لا يوجد اتصال بالإنترنت",
+    "Checking connectivity" to "جارٍ التحقق من الاتصال",
+    "ONLINE" to "متصل",
+    "OFFLINE" to "غير متصل",
+    "UNKNOWN" to "غير معروف",
+    "AVAILABLE" to "متاح",
+    "UNAVAILABLE" to "غير متاح",
+    "Administration" to "الإدارة",
+    "Advanced tools and application settings" to "أدوات متقدمة وإعدادات التطبيق",
+    "DNS rules" to "قواعد DNS",
+    "Review and manage domain filters" to "مراجعة وإدارة مرشحات النطاقات",
+    "Manage devices" to "إدارة الأجهزة",
+    "View clients, usage and access" to "عرض الأجهزة والاستهلاك والتحكم في الوصول",
+    "Manage users" to "إدارة المستخدمين",
+    "Quotas, blocks and top-ups" to "الحصص والحظر وإضافة الرصيد",
+    "Network configuration" to "إعدادات الشبكة",
+    "Bandwidth shaping and routing" to "التحكم في السرعة وتوجيه الاتصال",
+    "Status, recent events and temporary IP bans" to "الحالة والأحداث الأخيرة وحظر عناوين IP مؤقتًا",
+    "System logs" to "سجلات النظام",
+    "Review recent server events" to "مراجعة أحدث أحداث الخادم",
+    "Quota accounts" to "حسابات Quota",
+    "Create and manage read-only customer app logins" to "إنشاء وإدارة حسابات دخول العملاء للعرض فقط",
+    "Monitoring & Analytics" to "المراقبة والتحليلات",
+    "Quota forecasts and device usage insights" to "توقع استهلاك الباقة وتحليل استخدام الأجهزة",
+    "Choose the colours used across the whole app" to "اختر الألوان المستخدمة في التطبيق بالكامل",
+    "Server URL and sign-in session" to "عنوان الخادم وجلسة تسجيل الدخول",
+    "Device identity" to "بيانات الجهاز",
+    "Rename this device or assign it to a different user. Device-level settings remain separate from user settings." to "أعد تسمية الجهاز أو عيّن له مستخدمًا آخر. تظل إعدادات الجهاز مستقلة عن إعدادات المستخدم.",
+    "Access controls" to "التحكم في الوصول",
+    "These switches apply to this device only." to "تُطبق هذه الخيارات على هذا الجهاز فقط.",
+    "Device speed limits" to "حدود سرعة الجهاز",
+    "Limits are independent of the owning user's aggregate speed policy. Set 0 for unlimited." to "هذه الحدود مستقلة عن سياسة السرعة الإجمالية للمستخدم. أدخل 0 لسرعة غير محدودة.",
+    "Device DNS" to "إعدادات DNS للجهاز",
+    "Optional DNS override. Leave blank to inherit the default or the assigned user's DNS." to "تجاوز اختياري لخادم DNS. اتركه فارغًا لاستخدام الإعداد الافتراضي أو DNS الخاص بالمستخدم.",
+    "General" to "عام",
+    "Edit this user's account and quota policy." to "تعديل حساب هذا المستخدم وسياسة الحصة الخاصة به.",
+    "Daily throttle" to "تخفيض السرعة اليومي",
+    "Apply reduced speeds after this user's total daily usage reaches the allowance." to "تُطبق السرعات المخفضة بعد وصول استهلاك المستخدم اليومي إلى الحصة المحددة.",
+    "DNS and history" to "DNS والسجل",
+    "Customize this user's DNS resolver and history retention." to "تخصيص خادم DNS ومدة الاحتفاظ بسجل هذا المستخدم.",
+    "Quota and routing" to "الحصة والتوجيه",
+    "Optional exceptions that apply to this user and all of their devices." to "استثناءات اختيارية تُطبق على المستخدم وجميع أجهزته.",
+    "Assigned devices" to "الأجهزة المعيّنة",
+    "These devices inherit the user's quota, routing and aggregate speed policy." to "ترث هذه الأجهزة حصة المستخدم وإعدادات التوجيه وسياسة السرعة الإجمالية.",
+    "Traffic shaping" to "التحكم في حركة البيانات",
+    "Set total WAN rates and LAN pass-through." to "تحديد السرعة الإجمالية لاتصال الإنترنت وسرعة مرور الشبكة المحلية.",
+    "Network behavior" to "سلوك الشبكة",
+    "These switches change gateway enforcement." to "تؤثر هذه الخيارات على تطبيق سياسات البوابة.",
+    "Temporary IP ban" to "حظر IP مؤقت",
+    "Bans expire automatically. Do not ban the gateway or the client subnet." to "تنتهي فترات الحظر تلقائيًا. لا تحظر البوابة أو نطاق الشبكة المحلية.",
+    "Manual admin block" to "حظر يدوي من المسؤول",
+    "Disconnect internet access for this device." to "قطع اتصال الإنترنت عن هذا الجهاز.",
+    "Bypass quota block" to "تجاوز حظر الحصة",
+    "Prevent quota-based blocking for this device only." to "منع الحظر بسبب الحصة لهذا الجهاز فقط.",
+    "Bypass shared VPN" to "تجاوز VPN المشترك",
+    "Route this device directly instead of through the shared VPN." to "توجيه هذا الجهاز مباشرة بدلًا من تمريره عبر VPN المشترك.",
+    "Enable traffic shaping" to "تفعيل التحكم في السرعة",
+    "Apply rate limits to client traffic" to "تطبيق حدود السرعة على حركة بيانات الأجهزة",
+    "VPN sharing" to "مشاركة VPN",
+    "Route eligible client traffic through the configured tunnel" to "تمرير حركة بيانات الأجهزة المحددة عبر النفق المُعدّ",
+    "Decline randomized MACs" to "رفض عناوين MAC العشوائية",
+    "Block new devices using randomized MAC addresses" to "حظر الأجهزة الجديدة التي تستخدم عناوين MAC عشوائية",
+    "Connected" to "متصل",
+    "Blocked" to "محظور",
+    "Users" to "المستخدمون",
+    "Days left" to "الأيام المتبقية",
+    "No devices found" to "لم يتم العثور على أجهزة",
+    "Try a different search or refresh the dashboard." to "جرّب كلمة بحث أخرى أو حدّث لوحة التحكم.",
+    "No users found" to "لم يتم العثور على مستخدمين",
+    "No DNS rules" to "لا توجد قواعد DNS",
+    "Create a custom rule with the plus button." to "أنشئ قاعدة مخصصة باستخدام زر الإضافة.",
+    "No internet users found" to "لم يتم العثور على مستخدمي إنترنت",
+    "Create an internet user in the Users tab first." to "أنشئ مستخدم إنترنت من تبويب المستخدمين أولًا.",
+    "No Quota accounts yet" to "لا توجد حسابات Quota حتى الآن",
+    "Create an account to let someone view their own quota." to "أنشئ حسابًا ليتمكن المستخدم من الاطلاع على حصته فقط.",
+    "No active bans shown" to "لا توجد عناوين محظورة حاليًا",
+    "The server may not currently have any temporary IP bans." to "قد لا يحتوي الخادم حاليًا على أي حظر مؤقت لعناوين IP.",
+    "No log entries" to "لا توجد سجلات",
+    "The server has not returned any log lines." to "لم يُرجع الخادم أي أسطر في السجل.",
+    "Remove device?" to "إزالة الجهاز؟",
+    "Removing this device permanently blacklists its MAC address until it is removed from the server deny list." to "ستؤدي إزالة الجهاز إلى حظر عنوان MAC الخاص به نهائيًا حتى حذفه من قائمة الحظر في الخادم.",
+    "Delete Quota account?" to "حذف حساب Quota؟",
+    "Set a bundle size to compare the forecast with your quota." to "حدد حجم الباقة لمقارنة التوقع بحد البيانات.",
+    "AVAILABLE" to "متاح",
+    "UNAVAILABLE" to "غير متاح",
+    "THROTTLED" to "تم تخفيض السرعة",
+    "SYSTEM" to "النظام",
+    "GUEST" to "ضيف",
+    "global" to "عام",
+    "user" to "مستخدم",
+    "device" to "جهاز",
+    "User ID" to "معرّف المستخدم",
+    "Device ID" to "معرّف الجهاز",
+    "of " to "من ",
+    "remaining" to "متبقي",
+    "used" to "مستخدم",
+    "devices" to "أجهزة",
+    "users" to "مستخدمون"
 )
 
 private fun uiText(value: String): String = if (appArabicLanguageState.value) arabicUiText[value] ?: value else value
+private fun ltrText(value: String): String = "\u2066" + value + "\u2069"
 
 private val backgroundEffectIds = setOf("mesh", "dust", "rain", "orbs", "off")
 private val quotaGaugeStyleIds = setOf("needle", "digital", "horizon")
@@ -1721,7 +1822,7 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(uiText("Network overview"), color = Color(0xFFB8C5E2), fontSize = 13.sp)
-                        Text(if (internet == true) "Internet online" else if (internet == false) "Internet offline" else "Checking connectivity", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(uiText(if (internet == true) "Internet online" else if (internet == false) "Internet offline" else "Checking connectivity"), color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     }
                     StatusPill(if (internet == true) "ONLINE" else if (internet == false) "OFFLINE" else "UNKNOWN", if (internet == true) Mint else Amber)
                 }
@@ -1744,13 +1845,13 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
-                        Text(uiText("${used.fmt()} GB"), color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text(uiText("of ${total.fmt()} GB"), color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                        Text(ltrText("${used.fmt()} GB"), color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(if (appArabicLanguageState.value) "من " + ltrText("${total.fmt()} GB") else "of " + ltrText("${total.fmt()} GB"), color = Color(0xFFCBD5E1), fontSize = 11.sp)
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(uiText("${remaining.fmt()} GB remaining"), color = Color(0xFFB8C5E2), fontSize = 12.sp)
-                    Text(uiText("${(progress * 100).toInt()}% used"), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (appArabicLanguageState.value) "متبقي " + ltrText("${remaining.fmt()} GB") else ltrText("${remaining.fmt()} GB remaining"), color = Color(0xFFB8C5E2), fontSize = 12.sp)
+                    Text(if (appArabicLanguageState.value) ltrText("${(progress * 100).toInt()}%") + " مستخدم" else ltrText("${(progress * 100).toInt()}% used"), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -2038,7 +2139,7 @@ private fun DailyUsageCard(todayUsageGb: Double, onClick: () -> Unit) {
                 Text(uiText("Today's total usage"), color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text(uiText("Tap to view the last 30 days"), color = Muted, fontSize = 11.sp)
             }
-            Text(uiText("${todayUsageGb.fmt()} GB"), color = Ink, fontWeight = FontWeight.Bold, fontSize = 21.sp, maxLines = 1)
+            Text(ltrText("${todayUsageGb.fmt()} GB"), color = Ink, fontWeight = FontWeight.Bold, fontSize = 21.sp, maxLines = 1)
         }
     }
 }
@@ -2060,7 +2161,7 @@ private fun DailyUsageHistoryScreen(
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = HeroSurface)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(uiText("Last 30 days"), color = Color(0xFFB8C5E2), fontSize = 13.sp)
-                Text(uiText("${total30.fmt()} GB"), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text(ltrText("${total30.fmt()} GB"), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                 Text(uiText("Total traffic across all managed devices"), color = Color(0xFFB8C5E2), fontSize = 12.sp)
             }
         }
@@ -3771,7 +3872,7 @@ private fun AddDeviceDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Un
 private fun TopUpDialog(title: String, onDismiss: () -> Unit, onConfirm: (Double) -> Unit) {
     var amount by remember { mutableStateOf("5") }
     val parsed = amount.toDoubleOrNull()
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(uiText(title)) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(amount, { amount = it }, label = { Text(uiText("Additional GB")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             Text(uiText("The extra allowance is added immediately by the server."), color = Muted, fontSize = 12.sp)
@@ -3806,7 +3907,7 @@ private fun AddDnsRuleDialog(onDismiss: () -> Unit, onAdd: (String, String, Stri
 
 @Composable
 private fun ConfirmDialog(title: String, message: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = { Text(message) }, confirmButton = { TextButton(onClick = onConfirm) { Text(uiText("Confirm"), color = Danger) } }, dismissButton = { TextButton(onClick = onDismiss) { Text(uiText("Cancel")) } })
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(uiText(title)) }, text = { Text(uiText(message)) }, confirmButton = { TextButton(onClick = onConfirm) { Text(uiText("Confirm"), color = Danger) } }, dismissButton = { TextButton(onClick = onDismiss) { Text(uiText("Cancel")) } })
 }
 
 @Composable
@@ -3834,7 +3935,7 @@ private fun MetricCard(title: String, value: String, subtitle: String, accent: C
 @Composable
 private fun StatusPill(text: String, color: Color) {
     Surface(shape = RoundedCornerShape(50), color = color.copy(alpha = .12f)) {
-        Text(text, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp), color = color, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .4.sp)
+        Text(uiText(text), modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp), color = color, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .4.sp)
     }
 }
 
