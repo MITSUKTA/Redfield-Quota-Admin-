@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * Native client for the separate Quota DPI application accounting API:
@@ -81,7 +82,7 @@ internal fun AppUsageScreen(
     val hasCoverage = payload != null && !payload.isNull("coverage_percent")
     val coveragePercent = payload?.optDouble("coverage_percent", Double.NaN) ?: Double.NaN
     val unreconciled = if (payload == null || payload.isNull("unreconciled_bytes")) null
-        else payload.optLong("unreconciled_bytes", 0L).coerceAtLeast(0L)
+        else abs(payload.optLong("unreconciled_bytes", 0L))
     val quotaTotal = payload?.optLong("quota_total_bytes", 0L)?.coerceAtLeast(0L) ?: 0L
     val withinTolerance = payload?.optBoolean("within_tolerance", false) == true
 
