@@ -3460,7 +3460,7 @@ private fun MoreScreen(onNavigate: (AppScreen) -> Unit, onLogout: () -> Unit) {
         QuickAction("Firewall", "Status, recent events and temporary IP bans", Icons.Filled.Shield) { onNavigate(AppScreen.Firewall) }
         QuickAction("System logs", "Review recent server events", Icons.Filled.History) { onNavigate(AppScreen.Logs) }
         QuickAction("Quota accounts", "Create and manage read-only customer app logins", Icons.Filled.People) { onNavigate(AppScreen.PortalAccounts) }
-        QuickAction("App Usage", "Live application activity and traffic destinations", Icons.Filled.Apps) { onNavigate(AppScreen.AppUsage) }
+        QuickAction("App Usage", "Historical per-app traffic and quota coverage", Icons.Filled.Apps) { onNavigate(AppScreen.AppUsage) }
         QuickAction("Monitoring & Analytics", "Quota forecasts and device usage insights", Icons.Filled.History) { onNavigate(AppScreen.Analytics) }
         QuickAction("Themes & Appearance", "Choose the colours used across the whole app", Icons.Filled.Palette) { onNavigate(AppScreen.Themes) }
         QuickAction("Settings", "Server URL and sign-in session", Icons.Filled.Settings) { onNavigate(AppScreen.Settings) }
