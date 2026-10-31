@@ -198,7 +198,7 @@ private fun DailyUsageTrendCard(rows: List<JSONObject>, loading: Boolean, error:
             }
 
             when {
-                loading && recent.isEmpty() -> {
+                loading && rows.isEmpty() -> {
                     Row(
                         Modifier.fillMaxWidth().padding(vertical = 14.dp),
                         horizontalArrangement = Arrangement.Center
@@ -206,10 +206,10 @@ private fun DailyUsageTrendCard(rows: List<JSONObject>, loading: Boolean, error:
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     }
                 }
-                !error.isNullOrBlank() && recent.isEmpty() -> {
+                !error.isNullOrBlank() && rows.isEmpty() -> {
                     Text(error, color = MaterialTheme.colorScheme.error, fontSize = 11.sp, lineHeight = 15.sp)
                 }
-                recent.isEmpty() -> {
+                rows.isEmpty() -> {
                     Text(
                         "No daily usage records are available yet.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
