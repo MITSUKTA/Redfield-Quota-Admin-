@@ -7,7 +7,7 @@
         android:icon="@drawable/ic_launcher_custom"
         android:roundIcon="@drawable/ic_launcher_custom"
         android:label="Redfield"
-        android:supportsRtl="false"
+        android:supportsRtl="true"
         android:usesCleartextTraffic="true"
         android:theme="@style/AppTheme">
         <activity
