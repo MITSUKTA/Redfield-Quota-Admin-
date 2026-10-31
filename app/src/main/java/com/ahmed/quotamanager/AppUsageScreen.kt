@@ -1,7 +1,7 @@
 package com.ahmed.quotamanager
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -13,10 +13,11 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -29,184 +30,344 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 
 /**
- * Native presentation for the server's /api/history/live response.
+ * Native client for the separate Quota DPI application accounting API:
+ * GET /api/usage/apps?days=...&user_id=...&device_id=...
  *
- * Important: this is live traffic classification, not historical per-application
- * byte accounting. The backend endpoint currently returns active_app and recent
- * flow destinations rather than a period-based application usage ledger.
+ * This is period-based nDPI application accounting, not /api/history/live.
  */
 @Composable
 internal fun AppUsageScreen(
-    live: JSONObject?,
+    payload: JSONObject?,
     loading: Boolean,
     error: String?,
+    users: List<JSONObject>,
     devices: List<JSONObject>,
+    selectedDays: Int,
+    selectedUserId: Int?,
+    selectedDeviceId: Int?,
+    onFiltersChange: (Int, Int?, Int?) -> Unit,
     onRefresh: () -> Unit
 ) {
-    var selectedDeviceId by remember { mutableStateOf<Int?>(null) }
-    val selectedDevice = devices.firstOrNull { it.optInt("id") == selectedDeviceId }
-    val topLevelDevices = live?.optJSONArray("devices").toObjects()
-    val selectedDeviceData = topLevelDevices.firstOrNull { it.optInt("id") == selectedDeviceId }
-    val top = selectedDeviceData ?: live?.optJSONObject("top_consumer") ?: JSONObject()
-    val appName = if (selectedDeviceData == null && live != null) "All managed devices"
-        else selectedDeviceData?.optString("name")?.ifBlank { "Selected device" } ?: "Live traffic"
-    val totalDown = if (selectedDeviceData != null) top.optLong("down_bps", 0L).coerceAtLeast(0L)
-        else live?.optLong("total_down_bps", 0L)?.coerceAtLeast(0L) ?: 0L
-    val totalUp = if (selectedDeviceData != null) top.optLong("up_bps", 0L).coerceAtLeast(0L)
-        else live?.optLong("total_up_bps", 0L)?.coerceAtLeast(0L) ?: 0L
-    val destinations = (top.optJSONArray("top_destinations") ?: top.optJSONArray("destinations")).toObjects()
-    val recentSites = top.optJSONArray("recent_sites").toObjects()
-    val recentDomains = top.optJSONArray("recent_domains").toStrings()
-    val showDnsFallback = destinations.isEmpty() && (recentSites.isNotEmpty() || recentDomains.isNotEmpty())
-    val activityRows = when {
-        destinations.isNotEmpty() -> destinations
-        recentSites.isNotEmpty() -> recentSites
-        else -> recentDomains.map { JSONObject().put("domain", it).put("up_bps", 0L).put("down_bps", 0L) }
+    val apps = payload?.optJSONArray("apps").toAppUsageList() ?: emptyList()
+    val classifiedBytes = apps.sumOf { it.optLong("total_bytes", 0L).coerceAtLeast(0L) }
+    val maximumAppBytes = apps.maxOfOrNull { it.optLong("total_bytes", 0L).coerceAtLeast(0L) } ?: 1L
+    val safeMaximum = maximumAppBytes.coerceAtLeast(1L)
+    val collectorHealthy = payload?.optBoolean("capture_healthy", false) == true
+    val gaps = payload?.optLong("nflog_sequence_gaps", 0L)?.coerceAtLeast(0L) ?: 0L
+    val collectorAge = if (payload == null || payload.isNull("collector_age_seconds")) null
+        else payload.optLong("collector_age_seconds", 0L).coerceAtLeast(0L)
+    val currentUserLabel = when (selectedUserId) {
+        null -> "All users"
+        0 -> "Unassigned"
+        else -> users.firstOrNull { it.optInt("id") == selectedUserId }?.optString("name")
+            ?.takeIf { it.isNotBlank() } ?: "User " + selectedUserId
     }
-    val maxRate = activityRows.maxOfOrNull {
-        it.optLong("up_bps", 0L).coerceAtLeast(0L) + it.optLong("down_bps", 0L).coerceAtLeast(0L)
-    }?.coerceAtLeast(1L) ?: 1L
+    val availableDevices = devices
+        .filter { selectedUserId == null || it.optInt("user_id", 0) == selectedUserId }
+        .sortedBy { it.optString("name").lowercase(Locale.US) }
+    val currentDeviceLabel = if (selectedDeviceId == null) "All devices"
+        else availableDevices.firstOrNull { it.optInt("id") == selectedDeviceId }?.optString("name")
+            ?.takeIf { it.isNotBlank() } ?: "Device " + selectedDeviceId
+    val selectedPeriodLabel = when (selectedDays) {
+        7 -> "7 days"
+        30 -> "30 days"
+        else -> "Today"
+    }
+    val fromDate = payload?.optString("from_date").orEmpty().ifBlank { "—" }
+    val toDate = payload?.optString("to_date").orEmpty().ifBlank { "—" }
+    val comparisonComplete = payload?.optBoolean("comparison_complete", false) == true
+    val hasCoverage = payload != null && !payload.isNull("coverage_percent")
+    val coveragePercent = payload?.optDouble("coverage_percent", Double.NaN) ?: Double.NaN
+    val unreconciled = if (payload == null || payload.isNull("unreconciled_bytes")) null
+        else payload.optLong("unreconciled_bytes", 0L).coerceAtLeast(0L)
+    val quotaTotal = payload?.optLong("quota_total_bytes", 0L)?.coerceAtLeast(0L) ?: 0L
+    val withinTolerance = payload?.optBoolean("within_tolerance", false) == true
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(13.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("App Usage", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 21.sp)
-                Text("Live network usage by device and destination", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                Text(
+                    "Application usage",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 21.sp
+                )
+                Text(
+                    "Actual forwarded packet bytes, classified per user and device.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp
+                )
             }
-            Surface(
-                Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onRefresh),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    else Icon(Icons.Filled.Refresh, contentDescription = "Refresh app usage", tint = MaterialTheme.colorScheme.primary)
+            OutlinedButton(onClick = onRefresh, enabled = !loading) {
+                if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                else {
+                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("Refresh")
                 }
             }
         }
 
-        // Be explicit about the backend's current data semantics rather than presenting
-        // DNS lookups/active flows as historical per-app byte totals.
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Apps, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "Live view · current device traffic and recently contacted destinations. This is not historical MB/GB per app.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 10.sp,
-                    lineHeight = 14.sp
-                )
-            }
+            AppUsageIntFilter(
+                label = "User",
+                selectedLabel = currentUserLabel,
+                selectedValue = selectedUserId,
+                options = buildList {
+                    add(null to "All users")
+                    add(0 to "Unassigned")
+                    users.sortedBy { it.optString("name").lowercase(Locale.US) }.forEach {
+                        add(it.optInt("id") to it.optString("name").ifBlank { "User " + it.optInt("id") })
+                    }
+                },
+                onSelected = { onFiltersChange(selectedDays, it, null) }
+            )
+            AppUsageIntFilter(
+                label = "Device",
+                selectedLabel = currentDeviceLabel,
+                selectedValue = selectedDeviceId,
+                options = buildList {
+                    add(null to "All devices")
+                    availableDevices.forEach {
+                        add(it.optInt("id") to it.optString("name").ifBlank { "Device " + it.optInt("id") })
+                    }
+                },
+                onSelected = { onFiltersChange(selectedDays, selectedUserId, it) }
+            )
+            AppUsagePeriodFilter(
+                selectedDays = selectedDays,
+                selectedLabel = selectedPeriodLabel,
+                onSelected = { onFiltersChange(it, selectedUserId, selectedDeviceId) }
+            )
         }
 
-        if (devices.isNotEmpty()) {
-            Text("Device", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                FilterChip(
-                    selected = selectedDeviceId == null,
-                    onClick = { selectedDeviceId = null },
-                    label = { Text("All devices", fontSize = 10.sp) }
-                )
-                devices.take(5).forEach { device ->
-                    FilterChip(
-                        selected = selectedDeviceId == device.optInt("id"),
-                        onClick = { selectedDeviceId = device.optInt("id") },
-                        label = {
-                            Text(
-                                device.optString("name").ifBlank { "Device ${device.optInt("id")}" },
-                                fontSize = 10.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    )
+        if (loading && payload == null) {
+            UsageCard {
+                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
                 }
             }
         }
 
         if (!error.isNullOrBlank()) {
             UsageCard {
-                Text(error, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                Text("Could not load application usage", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                Text(error, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                Text(
+                    "Check that quota-dpi.service and the Quota Manager API are running.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 10.sp
+                )
             }
         }
 
-        UsageCard {
-            Text("Current network activity", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-            Text(appName, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 19.sp)
-            UsagePill("Observed destinations")
-            Text(
-                top.optString("name").ifBlank { "No active top-consumer device" } +
-                    top.optString("user_name").takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 10.sp
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                RateMetric("Download", totalDown)
-                RateMetric("Upload", totalUp)
-            }
-            if (top.has("ip") && top.optString("ip").isNotBlank()) {
-                Text("Device IP · " + top.optString("ip"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-            }
-        }
-
-        UsageCard {
-            val recentSitesFallback = destinations.isEmpty() && recentSites.isNotEmpty()
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(if (selectedDevice == null) "Top destinations" else "Device destinations", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text(if (showDnsFallback || recentSitesFallback) "Last 5 min · DNS" else "Live sample", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
-            }
-            when {
-                loading && live == null -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+        if (payload != null) {
+            Surface(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = if (collectorHealthy) MaterialTheme.colorScheme.primary.copy(alpha = 0.09f)
+                    else MaterialTheme.colorScheme.error.copy(alpha = 0.09f)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        if (collectorHealthy) "Collector online" else "Collector needs attention",
+                        color = if (collectorHealthy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp
+                    )
+                    Text(
+                        "Last update " + (collectorAge?.let { it.toString() + "s ago" } ?: "unknown") +
+                            " · " + gaps + " capture gaps",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 10.sp
+                    )
                 }
-                live == null -> Text("Refresh to load live application activity.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-                activityRows.isEmpty() -> Text("No destination details were returned for the current sample.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-                else -> activityRows.take(12).forEachIndexed { index, item ->
-                    val dnsOnlyRow = destinations.isEmpty() && (recentSitesFallback || showDnsFallback)
-                    val label = item.optString("domain").ifBlank { item.optString("name").ifBlank { "Unknown destination" } }
-                    val up = item.optLong("up_bps", 0L).coerceAtLeast(0L)
-                    val down = item.optLong("down_bps", 0L).coerceAtLeast(0L)
-                    val share = ((up + down).toDouble() / maxRate.toDouble()).toFloat().coerceIn(0f, 1f)
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(label, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                if (dnsOnlyRow) "${item.optLong("hits", 0L)} lookups" else formatRate(up + down),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 10.sp
-                            )
-                        }
-                        val rowProgress = if (dnsOnlyRow) {
-                            val maxHits = activityRows.maxOfOrNull { it.optLong("hits", 0L) }?.coerceAtLeast(1L) ?: 1L
-                            (item.optLong("hits", 0L).toFloat() / maxHits.toFloat()).coerceIn(0f, 1f)
-                        } else share
-                        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                            if (rowProgress > 0f) {
-                                Box(Modifier.fillMaxWidth(rowProgress).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
-                            }
-                        }
+            }
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                AppUsageMetric(
+                    title = "Classified traffic",
+                    value = formatAppBytes(payload.optLong("application_total_bytes", 0L)),
+                    subtitle = fromDate + " → " + toDate,
+                    modifier = Modifier.weight(1f)
+                )
+                AppUsageMetric(
+                    title = "Download",
+                    value = formatAppBytes(payload.optLong("application_download_bytes", 0L)),
+                    subtitle = "Received by clients",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                AppUsageMetric(
+                    title = "Upload",
+                    value = formatAppBytes(payload.optLong("application_upload_bytes", 0L)),
+                    subtitle = "Sent by clients",
+                    modifier = Modifier.weight(1f)
+                )
+                AppUsageMetric(
+                    title = "Quota comparison",
+                    value = if (comparisonComplete && hasCoverage && coveragePercent.isFinite())
+                        String.format(Locale.US, "%.2f%%", coveragePercent) else "Not ready",
+                    subtitle = if (comparisonComplete && hasCoverage) {
+                        "Quota: " + formatAppBytes(quotaTotal) + " · difference: " +
+                            formatAppBytes(unreconciled ?: 0L)
+                    } else {
+                        payload.optString(
+                            "coverage_note",
+                            "Partial first day; comparison withheld"
+                        ).ifBlank { "Partial first day; comparison withheld" }
+                    },
+                    modifier = Modifier.weight(1f),
+                    status = if (!comparisonComplete) null else if (withinTolerance) "Within tolerance" else "Check difference"
+                )
+            }
+
+            UsageCard {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Applications breakdown", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text(
-                            if (dnsOnlyRow) "Domain lookups · not measured traffic" else "↓ ${formatRate(down)}   ↑ ${formatRate(up)}",
+                            "Sorted by traffic · " + fromDate + " to " + toDate,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 9.sp
+                            fontSize = 10.sp
                         )
                     }
-                    if (index != activityRows.take(12).lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .3f))
+                    Text(apps.size.toString() + " applications", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
                 }
+                if (apps.isEmpty()) {
+                    Text(
+                        "No application traffic has been recorded for this filter and period yet.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                } else {
+                    apps.forEachIndexed { index, app ->
+                        val up = app.optLong("upload_bytes", 0L).coerceAtLeast(0L)
+                        val down = app.optLong("download_bytes", 0L).coerceAtLeast(0L)
+                        val total = app.optLong("total_bytes", up + down).coerceAtLeast(0L)
+                        val share = if (classifiedBytes > 0L) total.toDouble() * 100.0 / classifiedBytes.toDouble() else 0.0
+                        val bar = (total.toDouble() / safeMaximum.toDouble()).toFloat().coerceIn(0f, 1f)
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        app.optString("app_name").ifBlank { "Unknown" },
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    AppUsageCategory(app.optString("category").ifBlank { "Unspecified" })
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(formatAppBytes(total), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(String.format(Locale.US, "%.1f%%", share), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                                }
+                            }
+                            Box(
+                                Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                            ) {
+                                if (bar > 0f) {
+                                    Box(
+                                        Modifier.fillMaxWidth(bar).height(6.dp).clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary)
+                                    )
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Upload  " + formatAppBytes(up), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                                Text("Download  " + formatAppBytes(down), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                            }
+                            if (app.optLong("guessed_flows", 0L) > 0L || app.optLong("detected_flows", 0L) > 0L) {
+                                Text(
+                                    "Flows: " + app.optLong("flows", 0L) +
+                                        " · detected: " + app.optLong("detected_flows", 0L) +
+                                        " · guessed: " + app.optLong("guessed_flows", 0L),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 9.sp
+                                )
+                            }
+                        }
+                        if (index != apps.lastIndex) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                        }
+                    }
+                }
+            }
+
+            val note = payload.optString("note").trim()
+            if (note.isNotBlank()) {
+                Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 14.sp)
             }
         }
         Spacer(Modifier.height(4.dp))
+    }
+}
+
+@Composable
+private fun AppUsageIntFilter(
+    label: String,
+    selectedLabel: String,
+    selectedValue: Int?,
+    options: List<Pair<Int?, String>>,
+    onSelected: (Int?) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }, contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp)) {
+            Text(label + ": " + selectedLabel, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.second, fontSize = 12.sp) },
+                    onClick = {
+                        expanded = false
+                        if (option.first != selectedValue) onSelected(option.first)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppUsagePeriodFilter(
+    selectedDays: Int,
+    selectedLabel: String,
+    onSelected: (Int) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }, contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp)) {
+            Text("Period: " + selectedLabel, fontSize = 10.sp, maxLines = 1)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            listOf(1 to "Today", 7 to "7 days", 30 to "30 days").forEach { (days, label) ->
+                DropdownMenuItem(
+                    text = { Text(label, fontSize = 12.sp) },
+                    onClick = {
+                        expanded = false
+                        if (days != selectedDays) onSelected(days)
+                    }
+                )
+            }
+        }
     }
 }
 
@@ -217,36 +378,70 @@ private fun UsageCard(content: @Composable ColumnScope.() -> Unit) {
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp), content = content)
+        Column(
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = content
+        )
     }
 }
 
 @Composable
-private fun UsagePill(label: String) {
+private fun AppUsageMetric(
+    title: String,
+    value: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    status: String? = null
+) {
+    Card(
+        modifier,
+        shape = RoundedCornerShape(17.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Text(value, color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, lineHeight = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (!status.isNullOrBlank()) {
+                Text(
+                    status,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppUsageCategory(category: String) {
     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
-        Text(label, Modifier.padding(horizontal = 8.dp, vertical = 5.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
+        Text(
+            category,
+            Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 9.sp,
+            maxLines = 1
+        )
     }
 }
 
-@Composable
-private fun RateMetric(label: String, bps: Long) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-        Text(formatRate(bps), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+private fun formatAppBytes(value: Long): String {
+    val bytes = value.coerceAtLeast(0L).toDouble()
+    val units = listOf("B", "KB", "MB", "GB", "TB")
+    var amount = bytes
+    var unit = 0
+    while (amount >= 1024.0 && unit < units.lastIndex) {
+        amount /= 1024.0
+        unit++
     }
+    val decimals = if (unit <= 1) 0 else 1
+    return String.format(Locale.US, "%." + decimals + "f %s", amount, units[unit])
 }
 
-private fun formatRate(value: Long): String {
-    val mbps = value.coerceAtLeast(0L).toDouble() / 1_000_000.0
-    return String.format(java.util.Locale.US, "%.2f Mbps", mbps)
-}
-
-private fun JSONArray?.toObjects(): List<JSONObject> {
+private fun JSONArray?.toAppUsageList(): List<JSONObject> {
     if (this == null) return emptyList()
     return (0 until length()).mapNotNull { optJSONObject(it) }
-}
-
-private fun JSONArray?.toStrings(): List<String> {
-    if (this == null) return emptyList()
-    return (0 until length()).mapNotNull { optString(it, null)?.trim()?.takeIf { value -> value.isNotBlank() } }
 }
