@@ -94,7 +94,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
@@ -128,10 +127,8 @@ import javax.crypto.spec.GCMParameterSpec
 private val appDarkModeState = mutableStateOf(true)
 private val appPaletteIdState = mutableStateOf("cobalt")
 private val appBackgroundEffectIdState = mutableStateOf("mesh")
-private val appTrafficChartStyleState = mutableStateOf("horizon")
 private val appQuotaGaugeStyleState = mutableStateOf("digital")
 private val backgroundEffectIds = setOf("mesh", "dust", "rain", "orbs", "off")
-private val trafficChartStyleIds = setOf("needle", "digital", "horizon")
 private val quotaGaugeStyleIds = setOf("needle", "digital", "horizon")
 
 private data class AppPalette(
@@ -248,12 +245,6 @@ private data class LiveTrafficMetrics(
     val activeAppRecentDomains: List<String> = emptyList()
 )
 
-private data class LiveTrafficPoint(
-    val timestampMillis: Long,
-    val downloadMbps: Double,
-    val uploadMbps: Double
-)
-
 private data class LiveUserMetrics(
     val usedGb: Double,
     val downloadMbps: Double,
@@ -285,7 +276,6 @@ class MainActivity : ComponentActivity() {
     private var firewallLog by mutableStateOf(JSONObject())
     private var systemLogs by mutableStateOf(emptyList<String>())
     private var liveTraffic by mutableStateOf(LiveTrafficMetrics())
-    private var liveTrafficHistory by mutableStateOf(emptyList<LiveTrafficPoint>())
     private var dailyUsageHistory by mutableStateOf(emptyList<JSONObject>())
     private var dailyHistoryLoading by mutableStateOf(false)
     private var selectedHistoryDate by mutableStateOf<String?>(null)
@@ -307,10 +297,9 @@ class MainActivity : ComponentActivity() {
             ?.takeIf { id -> appPalettes.any { it.id == id } } ?: "cobalt"
         appBackgroundEffectIdState.value = prefs.getString("background_effect", "mesh")
             ?.takeIf { it in backgroundEffectIds } ?: "mesh"
-        appTrafficChartStyleState.value = prefs.getString("traffic_chart_style", "horizon")
-            ?.takeIf { it in trafficChartStyleIds } ?: "horizon"
         appQuotaGaugeStyleState.value = prefs.getString("quota_gauge_style", "digital")
             ?.takeIf { it in quotaGaugeStyleIds } ?: "digital"
+        prefs.edit().remove("traffic_chart_style").apply()
         applySystemBarTheme(appDarkModeState.value)
         sessionStore = SessionStore(prefs)
         serverUrl = prefs.getString("server_url", DEFAULT_SERVER_URL) ?: DEFAULT_SERVER_URL
@@ -340,7 +329,6 @@ class MainActivity : ComponentActivity() {
                         users = users,
                         portalAccounts = portalAccounts,
                         liveTraffic = liveTraffic,
-                        liveTrafficHistory = liveTrafficHistory,
                         dailyUsageHistory = dailyUsageHistory,
                         dailyHistoryLoading = dailyHistoryLoading,
                         historyOverview = historyOverview,
@@ -365,17 +353,10 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         backgroundEffectId = appBackgroundEffectIdState.value,
-                        trafficChartStyle = appTrafficChartStyleState.value,
                         onBackgroundEffectChange = { id ->
                             if (id in backgroundEffectIds) {
                                 appBackgroundEffectIdState.value = id
                                 prefs.edit().putString("background_effect", id).apply()
-                            }
-                        },
-                        onTrafficChartStyleChange = { id ->
-                            if (id in trafficChartStyleIds) {
-                                appTrafficChartStyleState.value = id
-                                prefs.edit().putString("traffic_chart_style", id).apply()
                             }
                         },
                         quotaGaugeStyle = appQuotaGaugeStyleState.value,
@@ -564,13 +545,6 @@ class MainActivity : ComponentActivity() {
             activeAppDomain = app.optString("domain"),
             activeAppRecentDomains = recentDomains
         )
-        // The rolling graph uses the same rates as the headline counters.
-        val sampleTime = System.currentTimeMillis()
-        liveTrafficHistory = (liveTrafficHistory + LiveTrafficPoint(
-            timestampMillis = sampleTime,
-            downloadMbps = downloadMbps,
-            uploadMbps = uploadMbps
-        )).filter { it.timestampMillis >= sampleTime - 60_000L }.takeLast(40)
     }
 
     private fun sampleBytesToMbps(bytes: Long): Double =
@@ -1308,7 +1282,6 @@ private fun MainShell(
     devices: List<JSONObject>,
     users: List<JSONObject>,
     liveTraffic: LiveTrafficMetrics,
-    liveTrafficHistory: List<LiveTrafficPoint>,
     portalAccounts: List<JSONObject>,
     dailyUsageHistory: List<JSONObject>,
     dailyHistoryLoading: Boolean,
@@ -1329,9 +1302,7 @@ private fun MainShell(
     themeId: String,
     onThemeChange: (String) -> Unit,
     backgroundEffectId: String,
-    trafficChartStyle: String,
     onBackgroundEffectChange: (String) -> Unit,
-    onTrafficChartStyleChange: (String) -> Unit,
     quotaGaugeStyle: String,
     onQuotaGaugeStyleChange: (String) -> Unit,
     dnsRules: List<JSONObject>,
@@ -1448,7 +1419,7 @@ private fun MainShell(
                         onDaysChange = onHistoryDaysChange,
                         onRefresh = onRefreshHistory
                     )
-                    AppScreen.Overview -> OverviewScreen(dashboard, devices, users, liveTraffic, liveTrafficHistory, trafficChartStyle, quotaGaugeStyle, busy, onNavigate)
+                    AppScreen.Overview -> OverviewScreen(dashboard, devices, users, liveTraffic, quotaGaugeStyle, busy, onNavigate)
                     AppScreen.DailyUsageHistory -> DailyUsageHistoryScreen(
                         dailyItems = dailyUsageHistory,
                         loading = dailyHistoryLoading,
@@ -1466,7 +1437,7 @@ private fun MainShell(
                     AppScreen.DNS -> DnsScreen(dnsRules, busy, onAction)
                     AppScreen.Network -> NetworkScreen(network, busy, onSaveNetwork)
                     AppScreen.More -> MoreScreen(onNavigate, onLogout)
-                    AppScreen.Themes -> ThemesScreen(themeId, onThemeChange, backgroundEffectId, onBackgroundEffectChange, trafficChartStyle, onTrafficChartStyleChange, quotaGaugeStyle, onQuotaGaugeStyleChange)
+                    AppScreen.Themes -> ThemesScreen(themeId, onThemeChange, backgroundEffectId, onBackgroundEffectChange, quotaGaugeStyle, onQuotaGaugeStyleChange)
                     AppScreen.PortalAccounts -> PortalAccountsScreen(portalAccounts, users, busy, onAction)
                     AppScreen.Firewall -> FirewallScreen(firewall, firewallLog, busy, onAction)
                     AppScreen.Logs -> LogsScreen(systemLogs)
@@ -1494,7 +1465,7 @@ private fun AppScreen.icon() = when (this) {
 }
 
 @Composable
-private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, users: List<JSONObject>, liveTraffic: LiveTrafficMetrics, liveTrafficHistory: List<LiveTrafficPoint>, trafficChartStyle: String, quotaGaugeStyle: String, busy: Boolean, onNavigate: (AppScreen) -> Unit) {
+private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, users: List<JSONObject>, liveTraffic: LiveTrafficMetrics, quotaGaugeStyle: String, busy: Boolean, onNavigate: (AppScreen) -> Unit) {
     val bundle = dashboard.optJSONObject("bundle") ?: JSONObject()
     val used = bundle.optDouble("used_gb", 0.0)
     val remaining = bundle.optDouble("remaining_gb", 0.0)
@@ -1542,7 +1513,7 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
                 }
             }
         }
-        LiveTrafficCard(liveTraffic, liveTrafficHistory, trafficChartStyle)
+        LiveTrafficCard(liveTraffic)
         DailyUsageCard(liveTraffic.todayUsageGb) { onNavigate(AppScreen.DailyUsageHistory) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricCard("Connected", connected.toString(), "of ${devices.size} devices", Mint, Modifier.weight(1f))
@@ -1560,9 +1531,7 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
 }
 
 @Composable
-private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTrafficPoint>, chartStyle: String) {
-    val currentWindow = history.filter { it.timestampMillis >= System.currentTimeMillis() - 60_000L }
-    val peakMbps = currentWindow.maxOfOrNull { it.downloadMbps + it.uploadMbps } ?: 0.0
+private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1579,7 +1548,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Real-Time Bandwidth Monitor", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("All managed devices · rolling 60-second view", color = Muted, fontSize = 10.sp)
+                    Text("All managed devices", color = Muted, fontSize = 10.sp)
                 }
                 Surface(color = OnlineSurface, shape = RoundedCornerShape(8.dp)) {
                     Row(
@@ -1591,38 +1560,6 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                         Text("LIVE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                TrafficLegendItem("Download", Mint)
-                TrafficLegendItem("Upload", Blue)
-                Spacer(Modifier.weight(1f))
-                Surface(color = AppSurfaceAlt, shape = RoundedCornerShape(8.dp)) {
-                    Text(
-                        "${(metrics.downloadMbps + metrics.uploadMbps).fmtMbps()} Mbps",
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                        color = Ink,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
-                }
-            }
-
-            LiveTrafficChart(history, chartStyle)
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("60s ago", color = Muted, fontSize = 10.sp)
-                Text("30s ago", color = Muted, fontSize = 10.sp)
-                Text("Now", color = Muted, fontSize = 10.sp)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("UI refresh: 2s", color = Muted, fontSize = 10.sp)
-                Text("Peak: ${peakMbps.fmtMbps()} Mbps", color = Muted, fontSize = 10.sp)
             }
 
             // Match the web dashboard's "Top consumer right now" information hierarchy.
@@ -1720,7 +1657,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                 }
             }
             Text(
-                "The graph refreshes every 2 seconds. Speed values use the server's latest measured counter sample.",
+                "Speed values use the server's latest measured counter sample.",
                 color = Muted,
                 fontSize = 10.sp,
                 lineHeight = 14.sp
@@ -1833,150 +1770,6 @@ private fun LiveServiceIcon(
             val initials = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
                 .take(2).map { it.first().uppercase() }.joinToString("").ifBlank { "•" }
             Text(initials, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        }
-    }
-}
-
-@Composable
-private fun TrafficLegendItem(label: String, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box(Modifier.size(7.dp).background(color, CircleShape))
-        Text(label, color = Muted, fontSize = 10.sp, maxLines = 1)
-    }
-}
-
-@Composable
-private fun LiveTrafficChart(history: List<LiveTrafficPoint>, chartStyle: String) {
-    val now = System.currentTimeMillis()
-    val visible = history.filter { it.timestampMillis >= now - 60_000L }.sortedBy { it.timestampMillis }
-
-    ComposeCanvas(Modifier.fillMaxWidth().height(148.dp)) {
-        val left = 2.dp.toPx()
-        val right = size.width - 2.dp.toPx()
-        val top = 8.dp.toPx()
-        val bottom = size.height - 8.dp.toPx()
-        val plotHeight = (bottom - top).coerceAtLeast(1f)
-        val plotWidth = (right - left).coerceAtLeast(1f)
-        val peak = (visible.maxOfOrNull { maxOf(it.downloadMbps, it.uploadMbps) } ?: 0.0)
-            .coerceAtLeast(1.0) * 1.18
-        val windowStart = now - 60_000L
-
-        for (line in 0..3) {
-            val y = top + plotHeight * line / 3f
-            drawLine(
-                color = AppDivider.copy(alpha = 0.8f),
-                start = Offset(left, y),
-                end = Offset(right, y),
-                strokeWidth = 1.dp.toPx()
-            )
-        }
-
-        if (visible.isEmpty()) return@ComposeCanvas
-
-        fun pointX(point: LiveTrafficPoint): Float {
-            val fraction = ((point.timestampMillis - windowStart).toFloat() / 60_000f).coerceIn(0f, 1f)
-            return left + fraction * plotWidth
-        }
-
-        fun pointY(value: Double): Float {
-            return bottom - (value / peak).toFloat().coerceIn(0f, 1f) * plotHeight
-        }
-
-        fun seriesPath(valueFor: (LiveTrafficPoint) -> Double): Path {
-            val path = Path()
-            val first = visible.first()
-            var previousValue = valueFor(first)
-            path.moveTo(pointX(first), pointY(previousValue))
-            visible.drop(1).forEach { point ->
-                val x = pointX(point)
-                val value = valueFor(point)
-                if (chartStyle == "digital") path.lineTo(x, pointY(previousValue))
-                path.lineTo(x, pointY(value))
-                previousValue = value
-            }
-            return path
-        }
-
-        if (visible.size == 1) {
-            val point = visible.first()
-            drawCircle(Mint, radius = 4.dp.toPx(), center = Offset(pointX(point), pointY(point.downloadMbps)))
-            drawCircle(Blue, radius = 4.dp.toPx(), center = Offset(pointX(point), pointY(point.uploadMbps)))
-        } else {
-            val downloadPath = seriesPath { it.downloadMbps }
-            val downloadArea = Path().apply {
-                addPath(downloadPath)
-                lineTo(pointX(visible.last()), bottom)
-                lineTo(pointX(visible.first()), bottom)
-                close()
-            }
-            if (chartStyle == "horizon") {
-                drawPath(
-                    downloadArea,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Mint.copy(alpha = 0.24f), Mint.copy(alpha = 0.01f)),
-                        startY = top,
-                        endY = bottom
-                    )
-                )
-            }
-            if (chartStyle == "horizon") {
-                drawPath(downloadPath, color = Mint.copy(alpha = 0.20f), style = Stroke(width = 7.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
-            }
-            drawPath(
-                downloadPath,
-                color = Mint,
-                style = Stroke(
-                    width = if (chartStyle == "digital") 3.dp.toPx() else 2.5.dp.toPx(),
-                    cap = if (chartStyle == "digital") androidx.compose.ui.graphics.StrokeCap.Butt else androidx.compose.ui.graphics.StrokeCap.Round
-                )
-            )
-
-            val uploadPath = seriesPath { it.uploadMbps }
-            val uploadArea = Path().apply {
-                addPath(uploadPath)
-                lineTo(pointX(visible.last()), bottom)
-                lineTo(pointX(visible.first()), bottom)
-                close()
-            }
-            if (chartStyle == "horizon") {
-                drawPath(
-                    uploadArea,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Blue.copy(alpha = 0.20f), Blue.copy(alpha = 0.01f)),
-                        startY = top,
-                        endY = bottom
-                    )
-                )
-            }
-            if (chartStyle == "horizon") {
-                drawPath(uploadPath, color = Blue.copy(alpha = 0.20f), style = Stroke(width = 7.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
-            }
-            drawPath(
-                uploadPath,
-                color = Blue,
-                style = Stroke(
-                    width = if (chartStyle == "digital") 3.dp.toPx() else 2.5.dp.toPx(),
-                    cap = if (chartStyle == "digital") androidx.compose.ui.graphics.StrokeCap.Butt else androidx.compose.ui.graphics.StrokeCap.Round
-                )
-            )
-            when (chartStyle) {
-                "needle" -> {
-                    val stride = (visible.size / 5).coerceAtLeast(1)
-                    visible.forEachIndexed { index, point ->
-                        if (index % stride == 0 || index == visible.lastIndex) {
-                            drawCircle(Mint, radius = 3.dp.toPx(), center = Offset(pointX(point), pointY(point.downloadMbps)))
-                            drawCircle(Blue, radius = 3.dp.toPx(), center = Offset(pointX(point), pointY(point.uploadMbps)))
-                        }
-                    }
-                }
-                "digital" -> {
-                    visible.forEach { point ->
-                        val x = pointX(point)
-                        drawLine(Mint.copy(alpha = 0.42f), Offset(x, pointY(point.downloadMbps) - 2.dp.toPx()), Offset(x, pointY(point.downloadMbps) + 2.dp.toPx()), 1.dp.toPx())
-                        drawLine(Blue.copy(alpha = 0.42f), Offset(x, pointY(point.uploadMbps) - 2.dp.toPx()), Offset(x, pointY(point.uploadMbps) + 2.dp.toPx()), 1.dp.toPx())
-                    }
-                }
-            }
         }
     }
 }
@@ -3205,8 +2998,6 @@ private fun ThemesScreen(
     onThemeChange: (String) -> Unit,
     backgroundEffectId: String,
     onBackgroundEffectChange: (String) -> Unit,
-    trafficChartStyle: String,
-    onTrafficChartStyleChange: (String) -> Unit,
     quotaGaugeStyle: String,
     onQuotaGaugeStyleChange: (String) -> Unit
 ) {
@@ -3312,44 +3103,6 @@ private fun ThemesScreen(
             }
         }
 
-        SectionHeader("Bandwidth chart style", "Change the look of the live traffic graph.")
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf(
-                Triple("needle", "Sports Needle", "Line with live markers"),
-                Triple("digital", "Digital Segment", "Stepped signal"),
-                Triple("horizon", "Electric Horizon", "Filled neon graph")
-            ).forEach { option ->
-                val selected = trafficChartStyle == option.first
-                Card(
-                    modifier = Modifier.width(158.dp).clickable { onTrafficChartStyleChange(option.first) },
-                    shape = RoundedCornerShape(15.dp),
-                    border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) Blue else AppDivider),
-                    colors = CardDefaults.cardColors(containerColor = AppSurface)
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(8.dp).clip(CircleShape).background(Mint))
-                            Spacer(Modifier.width(5.dp))
-                            Text("LIVE GRAPH", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.weight(1f))
-                            if (selected) Icon(Icons.Filled.CheckCircle, contentDescription = "Selected chart style", tint = Blue, modifier = Modifier.size(16.dp))
-                        }
-                        Box(
-                            Modifier.fillMaxWidth().height(52.dp)
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(currentAppPalette().canvasDark)
-                        ) {
-                            BandwidthChartPreview(option.first)
-                        }
-                        Text(option.second, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text(option.third, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
         SectionHeader("Monthly quota gauge", "These styles change the actual GB meter on Overview.")
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
@@ -3392,73 +3145,7 @@ private fun ThemesScreen(
                 }
             }
         }
-        Text("Your palette, background effect, bandwidth graph and GB gauge style are saved on this device.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
-    }
-}
-
-@Composable
-private fun BandwidthChartPreview(style: String) {
-    ComposeCanvas(Modifier.fillMaxWidth().height(52.dp)) {
-        if (size.width <= 0f || size.height <= 0f) return@ComposeCanvas
-        val down = listOf(0.14f, 0.18f, 0.16f, 0.43f, 0.29f, 0.31f, 0.77f, 0.48f, 0.62f, 0.34f, 0.42f)
-        val up = listOf(0.08f, 0.10f, 0.09f, 0.19f, 0.14f, 0.20f, 0.34f, 0.21f, 0.29f, 0.15f, 0.18f)
-        val padX = 5.dp.toPx()
-        val padY = 5.dp.toPx()
-        val plotW = (size.width - padX * 2).coerceAtLeast(1f)
-        val plotH = (size.height - padY * 2).coerceAtLeast(1f)
-        val bottom = size.height - padY
-        val x: (Int) -> Float = { index -> padX + plotW * index / (down.size - 1).toFloat() }
-        val y: (Float) -> Float = { value -> bottom - plotH * value.coerceIn(0f, 1f) }
-
-        for (i in 1..2) {
-            val yy = padY + plotH * i / 3f
-            drawLine(AppDivider.copy(alpha = 0.3f), Offset(padX, yy), Offset(size.width - padX, yy), 0.7.dp.toPx())
-        }
-        fun makePath(values: List<Float>): Path {
-            val path = Path()
-            path.moveTo(x(0), y(values[0]))
-            for (i in 1 until values.size) {
-                if (style == "digital") path.lineTo(x(i), y(values[i - 1]))
-                path.lineTo(x(i), y(values[i]))
-            }
-            return path
-        }
-        fun makeArea(line: Path): Path = Path().apply {
-            addPath(line)
-            lineTo(x(down.lastIndex), bottom)
-            lineTo(x(0), bottom)
-            close()
-        }
-        val downloadPath = makePath(down)
-        val uploadPath = makePath(up)
-        when (style) {
-            "horizon" -> {
-                drawPath(makeArea(downloadPath), Brush.verticalGradient(listOf(Mint.copy(alpha = 0.42f), Mint.copy(alpha = 0.01f)), startY = padY, endY = bottom))
-                drawPath(makeArea(uploadPath), Brush.verticalGradient(listOf(Blue.copy(alpha = 0.30f), Blue.copy(alpha = 0.01f)), startY = padY, endY = bottom))
-                drawPath(downloadPath, Mint.copy(alpha = 0.18f), style = Stroke(width = 6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                drawPath(uploadPath, Blue.copy(alpha = 0.18f), style = Stroke(width = 6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                drawPath(downloadPath, Mint, style = Stroke(width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                drawPath(uploadPath, Blue, style = Stroke(width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                drawCircle(Mint, 2.5.dp.toPx(), Offset(x(down.lastIndex), y(down.last())))
-                drawCircle(Blue, 2.5.dp.toPx(), Offset(x(up.lastIndex), y(up.last())))
-            }
-            "digital" -> {
-                drawPath(downloadPath, Mint, style = Stroke(width = 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Butt))
-                drawPath(uploadPath, Blue, style = Stroke(width = 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Butt))
-                for (i in 1 until down.lastIndex) {
-                    drawLine(Mint.copy(alpha = 0.45f), Offset(x(i), y(down[i - 1])), Offset(x(i), y(down[i])), 1.dp.toPx())
-                    drawLine(Blue.copy(alpha = 0.45f), Offset(x(i), y(up[i - 1])), Offset(x(i), y(up[i])), 1.dp.toPx())
-                }
-            }
-            else -> {
-                drawPath(downloadPath, Mint, style = Stroke(width = 2.3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                drawPath(uploadPath, Blue, style = Stroke(width = 2.3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                listOf(1, 4, 6, 9).forEach { i ->
-                    drawCircle(Mint, 2.6.dp.toPx(), Offset(x(i), y(down[i])))
-                    drawCircle(Blue, 2.6.dp.toPx(), Offset(x(i), y(up[i])))
-                }
-            }
-        }
+        Text("Your palette, background effect and GB gauge style are saved on this device.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
     }
 }
 
