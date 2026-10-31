@@ -433,7 +433,7 @@ class MainActivity : ComponentActivity() {
                 // Keep telemetry polling lightweight: only refresh while a screen
                 // that displays live traffic is visible, and never toggle the
                 // full-screen busy state or replace the whole dashboard model.
-                if (!authenticated || selectedScreen !in setOf(AppScreen.Overview, AppScreen.Users)) continue
+                if (!authenticated || selectedScreen !in setOf(AppScreen.Overview, AppScreen.Users, AppScreen.AppUsage)) continue
                 try {
                     val snapshot = api.getObject("/api/dashboard")
                     updateLiveMetrics(snapshot)
