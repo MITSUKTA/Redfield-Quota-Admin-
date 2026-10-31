@@ -46,10 +46,10 @@ The Users cards show native download/upload arrow icons and compact Mbps values 
 
 ## Monitoring & Analytics
 
-The native **Monitoring & Analytics** screen is available from **More** and combines three read-only views:
+The native **Monitoring & Analytics** screen is available from **More** and combines two read-only views:
 
 - **Smart quota prediction**: estimates average metered GB/day from the latest available daily usage records (up to 30 days), then projects whether the remaining bundle is likely to last until the configured renewal. It is a rolling-average estimate, not a guarantee; short or incomplete history lowers confidence.
-- **Device intelligence**: ranks managed devices by their metered usage in the current quota period, shows each device's share of its owning user's usage, and adds live down/up rates plus recently queried DNS domains where the gateway reports them.
-- **Browsing analytics**: shows recognized app/service categories, top apps, top websites, and DNS query totals for the whole network or a selected device. Supported look-back windows are 24 hours, 7 days, and 14 days.
+- **Device intelligence**: ranks managed devices by their metered usage in the current quota period and shows each device's share of its owning user's usage. This screen deliberately does not display live speed readings or DNS query/domain activity.
+- **Daily usage trend**: displays a consistent seven-calendar-day view with a horizontal bar per day, including zero-usage days.
 
-The screen uses the authenticated read-only APIs `/api/usage/daily`, `/api/history/live`, and `/api/history/{device_id}/analytics` (with `all` for the household view). App/site figures are **DNS query counts**, not MB/GB consumed by each app or website. Per-device usage figures are metered quota-period totals from the dashboard payload. No quota enforcement or accounting rules are changed by these analytics.
+The screen uses the authenticated read-only APIs `/api/dashboard` and `/api/usage/daily`. Per-device usage figures are metered quota-period totals from the dashboard payload. No quota enforcement or accounting rules are changed by these analytics.
