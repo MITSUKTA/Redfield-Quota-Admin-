@@ -1481,7 +1481,8 @@ private fun MainShell(
                         dailyUsageSince = analyticsDailySince,
                         dailyUsageLoading = analyticsDailyLoading,
                         dailyUsageError = analyticsDailyError,
-                        onRefresh = onRefreshAnalytics
+                        onRefresh = onRefreshAnalytics,
+                        isArabic = isArabic
                     )
                     AppScreen.UserHistory -> UserHistoryScreen(
                         usersPayload = historyOverview,
