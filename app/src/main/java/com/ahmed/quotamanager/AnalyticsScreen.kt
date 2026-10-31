@@ -2,7 +2,6 @@ package com.ahmed.quotamanager
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -15,7 +14,6 @@ import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,7 +35,6 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.ceil
-import kotlin.math.max
 
 private const val ANALYTICS_GB = 1024.0 * 1024.0 * 1024.0
 
@@ -47,20 +45,11 @@ internal fun AnalyticsScreen(
     dailyUsageSince: String,
     dailyUsageLoading: Boolean,
     dailyUsageError: String?,
-    liveDeviceRows: List<JSONObject>,
-    browsingAnalytics: JSONObject?,
-    browsingLoading: Boolean,
-    browsingError: String?,
-    selectedDeviceId: Int?,
-    windowHours: Int,
-    onWindowChange: (Int) -> Unit,
-    onSelectDevice: (Int?) -> Unit,
     onRefresh: () -> Unit
 ) {
     val devices = dashboard.optJSONArray("devices").toAnalyticsObjects()
     val users = dashboard.optJSONArray("users").toAnalyticsObjects().associateBy { it.optInt("id") }
     val bundle = dashboard.optJSONObject("bundle") ?: JSONObject()
-    val liveById = liveDeviceRows.associateBy { it.optInt("id") }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
@@ -69,7 +58,7 @@ internal fun AnalyticsScreen(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("Monitoring & Analytics", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                Text("Quota forecasts, device intelligence and browsing insights", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                Text("Quota forecasts and device usage insights", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
             Surface(Modifier.size(38.dp).clickable(onClick = onRefresh), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
                 Box(contentAlignment = Alignment.Center) {
@@ -82,36 +71,8 @@ internal fun AnalyticsScreen(
         DailyUsageTrendCard(dailyUsageRows, dailyUsageLoading, dailyUsageError)
 
         AnalyticsSectionTitle("Device intelligence", "Ranked by metered usage in the current quota period")
-        DeviceRankingCard(devices, users, liveById, selectedDeviceId, onSelectDevice)
+        DeviceRankingCard(devices, users)
 
-        AnalyticsSectionTitle(
-            if (selectedDeviceId == null) "Browsing analytics" else "Device browsing insights",
-            if (selectedDeviceId == null) "DNS-query classification across all managed devices"
-            else devices.firstOrNull { it.optInt("id") == selectedDeviceId }?.optString("name")?.ifBlank { "Selected device" } ?: "Selected device"
-        )
-
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf(24 to "24 hours", 168 to "7 days", 336 to "14 days").forEach { (hours, label) ->
-                FilterChip(
-                    selected = windowHours == hours,
-                    onClick = { if (windowHours != hours) onWindowChange(hours) },
-                    label = { Text(label, fontSize = 11.sp) },
-                    enabled = !browsingLoading
-                )
-            }
-            if (selectedDeviceId != null) {
-                FilterChip(selected = false, onClick = { onSelectDevice(null) }, label = { Text("All devices", fontSize = 11.sp) }, enabled = !browsingLoading)
-            }
-        }
-
-        BrowsingAnalyticsCard(browsingAnalytics, browsingLoading, browsingError, windowHours)
-
-        Text(
-            "Quota forecasts use metered daily traffic. App and website insights use DNS query counts, not per-site MB/GB measurements.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 10.sp,
-            lineHeight = 14.sp
-        )
         Spacer(Modifier.height(4.dp))
     }
 }
@@ -191,41 +152,127 @@ private fun ForecastMetric(label: String, value: String) {
 
 @Composable
 private fun DailyUsageTrendCard(rows: List<JSONObject>, loading: Boolean, error: String?) {
-    val recent = rows.sortedBy { it.optString("date") }.takeLast(7)
+    // Build seven consecutive calendar-day rows. The API omits zero-usage dates,
+    // so add explicit zeroes instead of showing fewer than seven bars.
+    val rowsByDate = rows.associateBy { it.optString("date") }
+    val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val calendar = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 12)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+        add(Calendar.DAY_OF_YEAR, -6)
+    }
+    val recent = (0 until 7).map {
+        val date = dateFormat.format(calendar.time)
+        calendar.add(Calendar.DAY_OF_YEAR, 1)
+        rowsByDate[date] ?: JSONObject().put("date", date).put("total_bytes", 0L)
+    }
     val amounts = recent.map { it.dailyUsageGb() }
     val maxGb = amounts.maxOrNull()?.coerceAtLeast(0.01) ?: 0.01
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(17.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.History, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(7.dp))
-                Text("Daily usage trend", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(
+                    "Daily usage trend",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp
+                )
                 Spacer(Modifier.weight(1f))
-                Text("Last " + recent.size + " recorded days", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
+                Text(
+                    "Last 7 days",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 9.sp
+                )
             }
-            if (loading && recent.isEmpty()) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+
+            when {
+                loading && rows.isEmpty() -> {
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    }
                 }
-            } else if (!error.isNullOrBlank() && recent.isEmpty()) {
-                Text(error, color = MaterialTheme.colorScheme.error, fontSize = 11.sp, lineHeight = 15.sp)
-            } else if (recent.isEmpty()) {
-                Text("No daily usage records are available yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-            } else {
-                Row(Modifier.fillMaxWidth().height(76.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.Bottom) {
+                !error.isNullOrBlank() && rows.isEmpty() -> {
+                    Text(error, color = MaterialTheme.colorScheme.error, fontSize = 11.sp, lineHeight = 15.sp)
+                }
+                rows.isEmpty() -> {
+                    Text(
+                        "No daily usage records are available yet.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp
+                    )
+                }
+                else -> {
                     recent.forEachIndexed { index, item ->
                         val amount = amounts[index]
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                            Text(amount.fmtAnalytics(), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 8.sp, maxLines = 1)
-                            Spacer(Modifier.height(4.dp))
-                            Box(
-                                Modifier.fillMaxWidth().height((52f * (amount / maxGb).toFloat()).coerceAtLeast(3f).dp)
-                                    .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.75f))
+                        val fraction = (amount / maxGb).toFloat().coerceIn(0f, 1f)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            Text(
+                                item.optString("date").takeLast(5),
+                                modifier = Modifier.width(43.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 10.sp,
+                                maxLines = 1
                             )
-                            Spacer(Modifier.height(4.dp))
-                            Text(item.optString("date").takeLast(5), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 8.sp)
+
+                            Box(
+                                modifier = Modifier.weight(1f).height(8.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                            ) {
+                                if (fraction > 0f) {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth(fraction).height(8.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary)
+                                    )
+                                }
+                            }
+
+                            Text(
+                                amount.fmtAnalytics() + " GB",
+                                modifier = Modifier.width(60.dp),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.End,
+                                maxLines = 1
+                            )
                         }
+                    }
+                    val total = amounts.sum()
+                    val average = if (amounts.isNotEmpty()) total / amounts.size else 0.0
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(
+                            "Total: " + total.fmtAnalytics() + " GB",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 10.sp
+                        )
+                        Text(
+                            "Daily average: " + average.fmtAnalytics() + " GB",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 10.sp
+                        )
                     }
                 }
             }
@@ -236,152 +283,96 @@ private fun DailyUsageTrendCard(rows: List<JSONObject>, loading: Boolean, error:
 @Composable
 private fun DeviceRankingCard(
     devices: List<JSONObject>,
-    users: Map<Int, JSONObject>,
-    liveById: Map<Int, JSONObject>,
-    selectedDeviceId: Int?,
-    onSelectDevice: (Int?) -> Unit
+    users: Map<Int, JSONObject>
 ) {
     val ranked = devices.sortedByDescending { it.optDouble("device_used_gb", 0.0) }
     if (ranked.isEmpty()) {
         EmptyAnalyticsCard("No managed devices were returned by the server.")
         return
     }
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 7.dp)) {
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(17.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 7.dp)
+        ) {
             ranked.take(12).forEachIndexed { index, device ->
                 val id = device.optInt("id")
                 val user = users[device.optInt("user_id")]
-                val live = liveById[id]
-                val name = device.optString("name").ifBlank { device.optString("vendor").ifBlank { "Device " + id } }
+                val name = device.optString("name")
+                    .ifBlank { device.optString("vendor").ifBlank { "Device " + id } }
                 val used = device.optDouble("device_used_gb", 0.0).coerceAtLeast(0.0)
-                val userUsed = user?.optDouble("used_gb", device.optDouble("used_gb", 0.0)) ?: device.optDouble("used_gb", 0.0)
-                val share = if (userUsed > 0.0) (used / userUsed * 100.0).coerceIn(0.0, 100.0) else 0.0
-                val down = (live?.optLong("down_bps", 0L) ?: 0L).coerceAtLeast(0L) / 1_000_000.0
-                val up = (live?.optLong("up_bps", 0L) ?: 0L).coerceAtLeast(0L) / 1_000_000.0
-                val sites = live?.optJSONArray("recent_domains").toAnalyticsStrings().take(2)
+                val userUsed = user?.optDouble("used_gb", device.optDouble("used_gb", 0.0))
+                    ?: device.optDouble("used_gb", 0.0)
+                val share = if (userUsed > 0.0) {
+                    (used / userUsed * 100.0).coerceIn(0.0, 100.0)
+                } else 0.0
 
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                        .background(if (selectedDeviceId == id) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface)
-                        .clickable { onSelectDevice(id) }.padding(horizontal = 7.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("#" + (index + 1), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(user?.optString("name").orEmpty().ifBlank { device.optString("user_name").ifBlank { "Unassigned user" } }, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, maxLines = 1)
-                        if (sites.isNotEmpty()) Text("Recent DNS: " + sites.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "#" + (index + 1),
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            name,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            user?.optString("name").orEmpty()
+                                .ifBlank { device.optString("user_name").ifBlank { "Unassigned user" } },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(used.fmtAnalytics() + " GB", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        Text(share.fmtAnalytics() + "% of user usage", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 8.sp)
-                        Text("↓ " + down.fmtAnalytics() + " · ↑ " + up.fmtAnalytics() + " Mbps", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 8.sp)
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(
+                            used.fmtAnalytics() + " GB",
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            maxLines = 1
+                        )
+                        Text(
+                            share.fmtAnalytics() + "% of user usage",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 9.sp,
+                            maxLines = 1
+                        )
                     }
                 }
-                if (index != ranked.take(12).lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                if (index != ranked.take(12).lastIndex) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                }
             }
             Text(
-                "Device usage is metered traffic for this quota period. Live rates appear only when the gateway reports a current sample.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, lineHeight = 13.sp,
-                modifier = Modifier.padding(horizontal = 7.dp, vertical = 8.dp)
+                "Ranked by each device's metered internet usage during the current quota period.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 9.sp,
+                lineHeight = 13.sp,
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 9.dp)
             )
-        }
-    }
-}
-
-@Composable
-private fun BrowsingAnalyticsCard(analytics: JSONObject?, loading: Boolean, error: String?, windowHours: Int) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.History, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(7.dp))
-                Text("DNS activity", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Spacer(Modifier.weight(1f))
-                Text(analyticsWindowLabel(windowHours), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
-            }
-            if (loading && analytics == null) {
-                Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                }
-            }
-            if (!error.isNullOrBlank()) Text(error, color = MaterialTheme.colorScheme.error, fontSize = 11.sp, lineHeight = 15.sp)
-
-            if (analytics != null) {
-                val total = analytics.optLong("total_queries", 0L).coerceAtLeast(0L)
-                val apps = analytics.optJSONArray("top_apps").toAnalyticsObjects()
-                val appQueries = analytics.optLong("app_queries", 0L).coerceAtLeast(0L)
-                val unclassified = analytics.optLong("unclassified_queries", 0L).coerceAtLeast(0L)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AnalyticsStat("DNS queries", total.analyticsCount(), Modifier.weight(1f))
-                    AnalyticsStat("Recognized apps", appQueries.analyticsCount(), Modifier.weight(1f))
-                    AnalyticsStat("Other sites", unclassified.analyticsCount(), Modifier.weight(1f))
-                }
-
-                val categories = apps.groupBy { it.optString("category").ifBlank { "Other" } }
-                    .mapValues { (_, items) -> items.sumOf { it.optLong("queries", 0L).coerceAtLeast(0L) } }
-                    .entries.sortedByDescending { it.value }.take(5)
-                if (categories.isNotEmpty()) {
-                    Text("Top categories", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                    categories.forEach { AnalyticsBarRow(it.key, it.value, max(1L, total)) }
-                }
-                if (apps.isNotEmpty()) {
-                    Text("Top apps & services", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                    apps.take(5).forEach { app ->
-                        AnalyticsBarRow(app.optString("name").ifBlank { "Unknown service" }, app.optLong("queries", 0L).coerceAtLeast(0L), max(1L, total))
-                    }
-                }
-                val sites = analytics.optJSONArray("top_websites").toAnalyticsObjects()
-                if (sites.isNotEmpty()) {
-                    Text("Top websites", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                    sites.take(6).forEach { site ->
-                        AnalyticsBarRow(site.optString("domain").ifBlank { "Unknown website" }, site.optLong("queries", 0L).coerceAtLeast(0L), max(1L, total))
-                    }
-                }
-                // The server's hourly timeline is capped at 72 buckets; for longer windows it is not a complete recent series.
-                val timeline = if (windowHours <= 24) analytics.optJSONArray("timeline").toAnalyticsObjects().takeLast(24) else emptyList()
-                if (timeline.isNotEmpty()) {
-                    Text("Hourly activity · last 24 hours", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                    val maximum = timeline.maxOfOrNull { it.optLong("queries", 0L) }?.coerceAtLeast(1L) ?: 1L
-                    Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-                        timeline.forEach { item ->
-                            val ratio = item.optLong("queries", 0L).coerceAtLeast(0L).toFloat() / maximum.toFloat()
-                            Box(
-                                Modifier.weight(1f).height((48f * ratio).coerceAtLeast(2f).dp)
-                                    .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.78f))
-                            )
-                        }
-                    }
-                }
-                if (total == 0L && !loading) Text("No DNS queries were recorded in this period.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-            } else if (error.isNullOrBlank() && !loading) {
-                Text("Refresh to load DNS analytics.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-            }
-        }
-    }
-}
-
-@Composable
-private fun AnalyticsStat(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)).padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(value, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 8.sp, maxLines = 2)
-    }
-}
-
-@Composable
-private fun AnalyticsBarRow(label: String, value: Long, total: Long) {
-    val progress = (value.toDouble() / max(1L, total).toDouble()).toFloat().coerceIn(0f, 1f)
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            Text(value.analyticsCount() + " · " + (progress * 100).toInt() + "%", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
-        }
-        Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
-            Box(Modifier.fillMaxWidth(progress).height(5.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
         }
     }
 }
@@ -462,14 +453,6 @@ private fun analyticsDateDifference(startText: String, endText: String): Int {
     return ((last.timeInMillis - first.timeInMillis) / 86_400_000L).toInt()
 }
 
-private fun analyticsWindowLabel(hours: Int): String = when (hours) {
-    24 -> "24 hours"
-    168 -> "7 days"
-    336 -> "14 days"
-    else -> hours.toString() + " hours"
-}
-
-private fun Long.analyticsCount(): String = String.format(Locale.US, "%,d", this)
 private fun Double.fmtAnalytics(): String = String.format(Locale.US, "%.1f", this)
 
 private fun JSONArray?.toAnalyticsObjects(): List<JSONObject> {
@@ -477,7 +460,3 @@ private fun JSONArray?.toAnalyticsObjects(): List<JSONObject> {
     return (0 until length()).mapNotNull { optJSONObject(it) }
 }
 
-private fun JSONArray?.toAnalyticsStrings(): List<String> {
-    if (this == null) return emptyList()
-    return (0 until length()).mapNotNull { optString(it, null)?.trim()?.takeIf { value -> value.isNotBlank() } }
-}
