@@ -15,7 +15,6 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -92,8 +91,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -169,12 +166,6 @@ private data class LiveTrafficMetrics(
     val activeAppRecentDomains: List<String> = emptyList()
 )
 
-private data class LiveTrafficPoint(
-    val timestampMillis: Long,
-    val downloadMbps: Double,
-    val uploadMbps: Double
-)
-
 private data class LiveUserMetrics(
     val usedGb: Double,
     val downloadMbps: Double,
@@ -206,7 +197,6 @@ class MainActivity : ComponentActivity() {
     private var firewallLog by mutableStateOf(JSONObject())
     private var systemLogs by mutableStateOf(emptyList<String>())
     private var liveTraffic by mutableStateOf(LiveTrafficMetrics())
-    private var liveTrafficHistory by mutableStateOf(emptyList<LiveTrafficPoint>())
     private var dailyUsageHistory by mutableStateOf(emptyList<JSONObject>())
     private var dailyHistoryLoading by mutableStateOf(false)
     private var selectedHistoryDate by mutableStateOf<String?>(null)
@@ -253,7 +243,6 @@ class MainActivity : ComponentActivity() {
                         users = users,
                         portalAccounts = portalAccounts,
                         liveTraffic = liveTraffic,
-                        liveTrafficHistory = liveTrafficHistory,
                         dailyUsageHistory = dailyUsageHistory,
                         dailyHistoryLoading = dailyHistoryLoading,
                         historyOverview = historyOverview,
@@ -416,50 +405,6 @@ class MainActivity : ComponentActivity() {
             )
         }
     }
-
-    private fun updateLiveTrafficAnalytics(snapshot: JSONObject) {
-        // /api/history/live returns actual rates in bps plus the current device, owner, app and domains.
-        val downloadMbps = snapshot.optLong("total_down_bps", 0L).coerceAtLeast(0L).toDouble() / 1_000_000.0
-        val uploadMbps = snapshot.optLong("total_up_bps", 0L).coerceAtLeast(0L).toDouble() / 1_000_000.0
-        val top = snapshot.optJSONObject("top_consumer") ?: JSONObject()
-        val app = top.optJSONObject("active_app") ?: JSONObject()
-        val appName = app.optString("name").ifBlank {
-            if (top.optString("name").isNotBlank()) "General Traffic" else "Waiting for activity"
-        }
-        val recentDomains = mutableListOf<String>()
-        top.optJSONArray("recent_domains")?.let { domains ->
-            for (i in 0 until domains.length()) {
-                val value = domains.optString(i).trim()
-                if (value.isNotBlank()) recentDomains.add(value)
-            }
-        }
-        liveTraffic = liveTraffic.copy(
-            downloadMbps = downloadMbps,
-            uploadMbps = uploadMbps,
-            topConsumerDeviceName = top.optString("name").ifBlank { liveTraffic.topConsumerDeviceName },
-            topConsumerUserName = top.optString("user_name").ifBlank { "Unassigned user" },
-            topConsumerIp = top.optString("ip"),
-            topConsumerDownloadMbps = top.optLong("down_bps", 0L).coerceAtLeast(0L).toDouble() / 1_000_000.0,
-            topConsumerUploadMbps = top.optLong("up_bps", 0L).coerceAtLeast(0L).toDouble() / 1_000_000.0,
-            topConsumerSharePercent = top.optDouble("share_pct", 0.0).coerceIn(0.0, 100.0),
-            activeAppName = appName,
-            activeAppCategory = app.optString("category").ifBlank { "Network activity" },
-            activeAppIcon = app.optString("icon").ifBlank { "activity" },
-            activeAppColorHex = app.optString("color").ifBlank { "#64748B" },
-            activeAppDomain = app.optString("domain"),
-            activeAppRecentDomains = recentDomains
-        )
-        // The rolling graph uses the same rates as the headline counters.
-        val sampleTime = System.currentTimeMillis()
-        liveTrafficHistory = (liveTrafficHistory + LiveTrafficPoint(
-            timestampMillis = sampleTime,
-            downloadMbps = downloadMbps,
-            uploadMbps = uploadMbps
-        )).filter { it.timestampMillis >= sampleTime - 60_000L }.takeLast(40)
-    }
-
-    private fun sampleBytesToMbps(bytes: Long): Double =
-        bytes.coerceAtLeast(0L).toDouble() * 8.0 / SERVER_COUNTER_SAMPLE_SECONDS / 1_000_000.0
 
     @Suppress("DEPRECATION")
     private fun applySystemBarTheme(dark: Boolean) {
@@ -1192,7 +1137,6 @@ private fun MainShell(
     devices: List<JSONObject>,
     users: List<JSONObject>,
     liveTraffic: LiveTrafficMetrics,
-    liveTrafficHistory: List<LiveTrafficPoint>,
     portalAccounts: List<JSONObject>,
     dailyUsageHistory: List<JSONObject>,
     dailyHistoryLoading: Boolean,
@@ -1322,7 +1266,7 @@ private fun MainShell(
                         onDaysChange = onHistoryDaysChange,
                         onRefresh = onRefreshHistory
                     )
-                    AppScreen.Overview -> OverviewScreen(dashboard, devices, users, liveTraffic, liveTrafficHistory, busy, onNavigate)
+                    AppScreen.Overview -> OverviewScreen(dashboard, devices, users, liveTraffic, busy, onNavigate)
                     AppScreen.DailyUsageHistory -> DailyUsageHistoryScreen(
                         dailyItems = dailyUsageHistory,
                         loading = dailyHistoryLoading,
@@ -1365,7 +1309,7 @@ private fun AppScreen.icon() = when (this) {
 }
 
 @Composable
-private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, users: List<JSONObject>, liveTraffic: LiveTrafficMetrics, liveTrafficHistory: List<LiveTrafficPoint>, busy: Boolean, onNavigate: (AppScreen) -> Unit) {
+private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, users: List<JSONObject>, liveTraffic: LiveTrafficMetrics, busy: Boolean, onNavigate: (AppScreen) -> Unit) {
     val bundle = dashboard.optJSONObject("bundle") ?: JSONObject()
     val used = bundle.optDouble("used_gb", 0.0)
     val remaining = bundle.optDouble("remaining_gb", 0.0)
@@ -1399,7 +1343,7 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
                 }
             }
         }
-        LiveTrafficCard(liveTraffic, liveTrafficHistory)
+        LiveTrafficCard(liveTraffic)
         DailyUsageCard(liveTraffic.todayUsageGb) { onNavigate(AppScreen.DailyUsageHistory) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricCard("Connected", connected.toString(), "of ${devices.size} devices", Mint, Modifier.weight(1f))
@@ -1417,9 +1361,7 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
 }
 
 @Composable
-private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTrafficPoint>) {
-    val currentWindow = history.filter { it.timestampMillis >= System.currentTimeMillis() - 60_000L }
-    val peakMbps = currentWindow.maxOfOrNull { it.downloadMbps + it.uploadMbps } ?: 0.0
+private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1436,7 +1378,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Real-Time Bandwidth Monitor", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("All managed devices · rolling 60-second view", color = Muted, fontSize = 10.sp)
+                    Text("All managed devices", color = Muted, fontSize = 10.sp)
                 }
                 Surface(color = OnlineSurface, shape = RoundedCornerShape(8.dp)) {
                     Row(
@@ -1455,8 +1397,6 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                TrafficLegendItem("Download", Mint)
-                TrafficLegendItem("Upload", Blue)
                 Spacer(Modifier.weight(1f))
                 Surface(color = AppSurfaceAlt, shape = RoundedCornerShape(8.dp)) {
                     Text(
@@ -1468,18 +1408,6 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                         maxLines = 1
                     )
                 }
-            }
-
-            LiveTrafficChart(history)
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("60s ago", color = Muted, fontSize = 10.sp)
-                Text("30s ago", color = Muted, fontSize = 10.sp)
-                Text("Now", color = Muted, fontSize = 10.sp)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("UI refresh: 2s", color = Muted, fontSize = 10.sp)
-                Text("Peak: ${peakMbps.fmtMbps()} Mbps", color = Muted, fontSize = 10.sp)
             }
 
             // Match the web dashboard's "Top consumer right now" information hierarchy.
@@ -1577,7 +1505,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics, history: List<LiveTraff
                 }
             }
             Text(
-                "The graph refreshes every 2 seconds. Speed values use the server's latest measured counter sample.",
+                "Speed values use the server's latest measured counter sample.",
                 color = Muted,
                 fontSize = 10.sp,
                 lineHeight = 14.sp
@@ -1673,103 +1601,6 @@ private fun LiveServiceIcon(icon: String, name: String, brandColor: Color) {
             val initials = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
                 .take(2).map { it.first().uppercase() }.joinToString("").ifBlank { "•" }
             Text(initials, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        }
-    }
-}
-
-@Composable
-private fun TrafficLegendItem(label: String, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box(Modifier.size(7.dp).background(color, CircleShape))
-        Text(label, color = Muted, fontSize = 10.sp, maxLines = 1)
-    }
-}
-
-@Composable
-private fun LiveTrafficChart(history: List<LiveTrafficPoint>) {
-    val now = System.currentTimeMillis()
-    val visible = history.filter { it.timestampMillis >= now - 60_000L }.sortedBy { it.timestampMillis }
-
-    ComposeCanvas(Modifier.fillMaxWidth().height(148.dp)) {
-        val left = 2.dp.toPx()
-        val right = size.width - 2.dp.toPx()
-        val top = 8.dp.toPx()
-        val bottom = size.height - 8.dp.toPx()
-        val plotHeight = (bottom - top).coerceAtLeast(1f)
-        val plotWidth = (right - left).coerceAtLeast(1f)
-        val peak = (visible.maxOfOrNull { maxOf(it.downloadMbps, it.uploadMbps) } ?: 0.0)
-            .coerceAtLeast(1.0) * 1.18
-        val windowStart = now - 60_000L
-
-        for (line in 0..3) {
-            val y = top + plotHeight * line / 3f
-            drawLine(
-                color = AppDivider.copy(alpha = 0.8f),
-                start = Offset(left, y),
-                end = Offset(right, y),
-                strokeWidth = 1.dp.toPx()
-            )
-        }
-
-        if (visible.isEmpty()) return@ComposeCanvas
-
-        fun pointX(point: LiveTrafficPoint): Float {
-            val fraction = ((point.timestampMillis - windowStart).toFloat() / 60_000f).coerceIn(0f, 1f)
-            return left + fraction * plotWidth
-        }
-
-        fun pointY(value: Double): Float {
-            return bottom - (value / peak).toFloat().coerceIn(0f, 1f) * plotHeight
-        }
-
-        fun seriesPath(valueFor: (LiveTrafficPoint) -> Double): Path {
-            val path = Path()
-            val first = visible.first()
-            path.moveTo(pointX(first), pointY(valueFor(first)))
-            visible.drop(1).forEach { point ->
-                path.lineTo(pointX(point), pointY(valueFor(point)))
-            }
-            return path
-        }
-
-        if (visible.size == 1) {
-            val point = visible.first()
-            drawCircle(Mint, radius = 4.dp.toPx(), center = Offset(pointX(point), pointY(point.downloadMbps)))
-            drawCircle(Blue, radius = 4.dp.toPx(), center = Offset(pointX(point), pointY(point.uploadMbps)))
-        } else {
-            val downloadPath = seriesPath { it.downloadMbps }
-            val downloadArea = Path().apply {
-                addPath(downloadPath)
-                lineTo(pointX(visible.last()), bottom)
-                lineTo(pointX(visible.first()), bottom)
-                close()
-            }
-            drawPath(
-                downloadArea,
-                brush = Brush.verticalGradient(
-                    colors = listOf(Mint.copy(alpha = 0.24f), Mint.copy(alpha = 0.01f)),
-                    startY = top,
-                    endY = bottom
-                )
-            )
-            drawPath(downloadPath, color = Mint, style = Stroke(width = 2.5.dp.toPx()))
-
-            val uploadPath = seriesPath { it.uploadMbps }
-            val uploadArea = Path().apply {
-                addPath(uploadPath)
-                lineTo(pointX(visible.last()), bottom)
-                lineTo(pointX(visible.first()), bottom)
-                close()
-            }
-            drawPath(
-                uploadArea,
-                brush = Brush.verticalGradient(
-                    colors = listOf(Blue.copy(alpha = 0.20f), Blue.copy(alpha = 0.01f)),
-                    startY = top,
-                    endY = bottom
-                )
-            )
-            drawPath(uploadPath, color = Blue, style = Stroke(width = 2.5.dp.toPx()))
         }
     }
 }
