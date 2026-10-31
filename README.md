@@ -57,6 +57,8 @@ The screen uses the authenticated read-only APIs `/api/dashboard` and `/api/usag
 
 ## App Usage
 
-The native **App Usage** page is available from **More**. It uses the authenticated `/api/history/live` endpoint to show current network rates, the busiest managed device, and its top conntrack destinations. When flow destinations are unavailable, the page can fall back to recent DNS lookups and labels them as lookups rather than traffic.
+The native **App Usage** page is available from **More** and mirrors the web application's historical DPI accounting view. It calls the authenticated `/api/usage/apps` endpoint (not `/api/history/live`) with the same `days`, `user_id`, and `device_id` filters.
 
-This is intentionally a live activity view. The current Quota Manager API does not expose a historical per-application byte ledger with user/device/period filters, so the native client does not present DNS query counts or live flow rates as MB/GB consumed by each app. A true historical application breakdown like the web App Usage report requires the matching server-side API.
+The screen displays collector health, last update age, NFLOG capture gaps, classified traffic, upload/download totals, quota-ledger coverage and reconciliation difference, plus the per-application category, upload/download/total bytes and share. Supported periods are Today, 7 days, and 30 days. User and device selections are populated from the authenticated dashboard payload; choosing a user filters the device list, and Unassigned maps to `user_id=0`.
+
+The API retains 30 calendar days and returns at most 50 application rows by default. A partial first collector day intentionally withholds quota comparison. No quota enforcement or accounting rules are changed by the native screen.
