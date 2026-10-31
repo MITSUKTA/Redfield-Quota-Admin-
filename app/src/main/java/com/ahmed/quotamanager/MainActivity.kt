@@ -916,6 +916,7 @@ class MainActivity : ComponentActivity() {
     private suspend fun refreshDataForCurrentScreen() {
         when (selectedScreen) {
             AppScreen.UserHistory -> loadUserHistorySuspending()
+            AppScreen.AppUsage -> { appUsageLive = api.getObject("/api/history/live") }
             AppScreen.DailyUsageHistory -> {
                 val payload = api.getObject("/api/usage/daily?days=30")
                 dailyUsageHistory = payload.optJSONArray("items").toObjectList()
