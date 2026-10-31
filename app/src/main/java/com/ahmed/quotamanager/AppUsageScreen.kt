@@ -177,10 +177,10 @@ internal fun AppUsageScreen(
                 live == null -> Text("Refresh to load live application activity.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                 activityRows.isEmpty() -> Text("No destination details were returned for the current sample.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                 else -> activityRows.take(12).forEachIndexed { index, item ->
+                    val dnsOnlyRow = destinations.isEmpty() && (recentSitesFallback || showDnsFallback)
                     val label = item.optString("domain").ifBlank { item.optString("name").ifBlank { "Unknown destination" } }
                     val up = item.optLong("up_bps", 0L).coerceAtLeast(0L)
                     val down = item.optLong("down_bps", 0L).coerceAtLeast(0L)
-                    val dnsOnlyRow = destinations.isEmpty() && (recentSitesFallback || showDnsFallback)
                     val share = ((up + down).toDouble() / maxRate.toDouble()).toFloat().coerceIn(0f, 1f)
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
