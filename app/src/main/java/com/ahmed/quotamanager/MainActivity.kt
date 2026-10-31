@@ -359,6 +359,55 @@ private val arabicUiText: Map<String, String> = mapOf(
     "used" to "مستخدم",
     "devices" to "أجهزة",
     "users" to "مستخدمون"
+) + mapOf(
+    "Quick access" to "وصول سريع",
+    "Open a management section" to "افتح أحد أقسام الإدارة",
+    "Quota login accounts" to "حسابات دخول Quota",
+    "Create restricted app logins. Each account belongs to one existing internet user." to "إنشاء حسابات دخول محدودة. يرتبط كل حساب بمستخدم إنترنت موجود.",
+    "Color palette" to "لوحة الألوان",
+    "Six palettes inspired by the web dashboard." to "ست لوحات ألوان مستوحاة من لوحة تحكم الويب.",
+    "Background Particle FX" to "تأثيرات الخلفية",
+    "Choose a subtle background pattern." to "اختر نمطًا هادئًا للخلفية.",
+    "Monthly quota gauge" to "مقياس الحصة الشهرية",
+    "These styles change the actual GB meter on Overview." to "تغيّر هذه الأنماط طريقة عرض مقياس البيانات في الصفحة الرئيسية.",
+    "Active bans" to "الحظر النشط",
+    "Recent firewall events" to "أحدث أحداث جدار الحماية",
+    "Latest entries" to "أحدث الإدخالات",
+    "No managed devices were returned by the server." to "لم يُرجع الخادم أي أجهزة مُدارة.",
+    "DIGITAL" to "رقمي",
+    "HORIZON" to "أفقي",
+    "NEEDLE" to "مؤشر",
+    "IP ban requested." to "تم إرسال طلب حظر عنوان IP.",
+    "Device access blocked." to "تم حظر وصول الجهاز.",
+    "Device admin block cleared." to "تم إلغاء الحظر اليدوي عن الجهاز.",
+    "Device created." to "تم إنشاء الجهاز.",
+    "Device quota topped up." to "تمت إضافة رصيد إلى حصة الجهاز.",
+    "Device removed and MAC blacklisted." to "تمت إزالة الجهاز وإضافة عنوان MAC إلى قائمة الحظر.",
+    "User created." to "تم إنشاء المستخدم.",
+    "User settings saved." to "تم حفظ إعدادات المستخدم.",
+    "User access blocked." to "تم حظر وصول المستخدم.",
+    "User admin block cleared." to "تم إلغاء الحظر اليدوي عن المستخدم.",
+    "DNS rule created." to "تم إنشاء قاعدة DNS.",
+    "DNS rule deleted." to "تم حذف قاعدة DNS.",
+    "Quota account created." to "تم إنشاء حساب Quota.",
+    "Quota account updated." to "تم تحديث حساب Quota.",
+    "Quota account deleted." to "تم حذف حساب Quota.",
+    "Network settings saved." to "تم حفظ إعدادات الشبكة.",
+    "Firewall ban removed." to "تم إلغاء حظر عنوان IP.",
+    "Reset emergency-data eligibility for " to "إعادة تعيين أهلية البيانات الطارئة للمستخدم ",
+    "of " to "من ",
+    "remaining" to "متبقي",
+    "used" to "مستخدم",
+    "devices" to "أجهزة",
+    "users" to "مستخدمون",
+    "No internet users found" to "لم يتم العثور على مستخدمي إنترنت",
+    "Create an internet user in the Users tab first." to "أنشئ مستخدم إنترنت من تبويب المستخدمين أولًا.",
+    "No Quota accounts yet" to "لا توجد حسابات Quota حتى الآن",
+    "Create an account to let someone view their own quota." to "أنشئ حسابًا ليتمكن المستخدم من الاطلاع على حصته فقط.",
+    "No active bans shown" to "لا توجد عناوين محظورة حاليًا",
+    "The server may not currently have any temporary IP bans." to "قد لا يحتوي الخادم حاليًا على أي حظر مؤقت لعناوين IP.",
+    "No log entries" to "لا توجد سجلات",
+    "The server has not returned any log lines." to "لم يُرجع الخادم أي أسطر في السجل."
 )
 
 private fun uiText(value: String): String = if (appArabicLanguageState.value) arabicUiText[value] ?: value else value
@@ -1829,7 +1878,7 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
                 HorizontalDivider(color = Color(0xFF33415E))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(uiText("Monthly data used"), color = Color(0xFFB8C5E2), fontSize = 12.sp)
-                    Text(quotaGaugeStyle.uppercase(), color = Color(0xFFB8C5E2), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(uiText(quotaGaugeStyle.uppercase()), color = Color(0xFFB8C5E2), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
                 Box(Modifier.fillMaxWidth().height(132.dp)) {
                     QuotaUsageGauge(
@@ -1951,7 +2000,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
                                 Icon(Icons.Filled.ArrowDownward, contentDescription = null, tint = Mint, modifier = Modifier.size(13.dp))
                                 Text(uiText("DOWNLOAD"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                             }
-                            Text(uiText("${metrics.topConsumerDownloadMbps.fmtMbps()} Mbps"), color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(ltrText("${metrics.topConsumerDownloadMbps.fmtMbps()} Mbps"), color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                         Column(
                             Modifier.weight(1f).background(AppSurface, RoundedCornerShape(11.dp)).padding(10.dp),
@@ -1961,7 +2010,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
                                 Icon(Icons.Filled.ArrowUpward, contentDescription = null, tint = Blue, modifier = Modifier.size(13.dp))
                                 Text(uiText("UPLOAD"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                             }
-                            Text(uiText("${metrics.topConsumerUploadMbps.fmtMbps()} Mbps"), color = Blue, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(ltrText("${metrics.topConsumerUploadMbps.fmtMbps()} Mbps"), color = Blue, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                         Column(
                             Modifier.weight(1f).background(AppSurface, RoundedCornerShape(11.dp)).padding(10.dp),
@@ -1986,7 +2035,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
                         Text(uiText("DOWNLOAD"), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(3.dp))
-                    Text(uiText("${metrics.downloadMbps.fmtMbps()} Mbps"), color = Mint, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(ltrText("${metrics.downloadMbps.fmtMbps()} Mbps"), color = Mint, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
                 Column(Modifier.weight(1f).background(AppSurfaceAlt, RoundedCornerShape(14.dp)).padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1994,7 +2043,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
                         Text(uiText("UPLOAD"), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(3.dp))
-                    Text(uiText("${metrics.uploadMbps.fmtMbps()} Mbps"), color = Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(ltrText("${metrics.uploadMbps.fmtMbps()} Mbps"), color = Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
             Text(uiText("Speed values use the server's latest measured counter sample."),
@@ -2223,16 +2272,16 @@ private fun DailyUsageHistoryScreen(
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Icon(Icons.Filled.ArrowDownward, contentDescription = null, tint = Mint, modifier = Modifier.size(13.dp))
-                                    Text(uiText("${down.fmt()} GB"), color = Muted, fontSize = 10.sp)
+                                    Text(ltrText("${down.fmt()} GB"), color = Muted, fontSize = 10.sp)
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Icon(Icons.Filled.ArrowUpward, contentDescription = null, tint = Blue, modifier = Modifier.size(13.dp))
-                                    Text(uiText("${up.fmt()} GB"), color = Muted, fontSize = 10.sp)
+                                    Text(ltrText("${up.fmt()} GB"), color = Muted, fontSize = 10.sp)
                                 }
                             }
                         }
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(uiText("${total.fmt()} GB"), color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(ltrText("${total.fmt()} GB"), color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Icon(Icons.Filled.People, contentDescription = "View user breakdown", tint = Muted, modifier = Modifier.size(14.dp))
                         }
                     }
@@ -2244,7 +2293,7 @@ private fun DailyUsageHistoryScreen(
     selectedDate?.let { date ->
         AlertDialog(
             onDismissRequest = onDismissDetails,
-            title = { Text(uiText("Usage by user · ${shortUsageDate(date)}"), color = Ink, fontWeight = FontWeight.Bold) },
+            title = { Text(if (appArabicLanguageState.value) "الاستهلاك حسب المستخدم · " + ltrText(shortUsageDate(date)) else "Usage by user · " + ltrText(shortUsageDate(date)), color = Ink, fontWeight = FontWeight.Bold) },
             text = {
                 Column(
                     Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
@@ -2320,7 +2369,7 @@ private fun DevicesScreen(devices: List<JSONObject>, users: List<JSONObject>, bu
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(uiText("${filtered.size} devices"), color = Muted, fontSize = 12.sp)
+            Text(if (appArabicLanguageState.value) ltrText(filtered.size.toString()) + " أجهزة" else "${filtered.size} devices", color = Muted, fontSize = 12.sp)
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
@@ -2411,7 +2460,7 @@ private fun DeviceCard(device: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: 
             }
             QuotaProgressBar(percent, modifier = Modifier.fillMaxWidth().height(5.dp), color = if (percent > .9f) Danger else Blue, trackColor = AppTrack)
             val state = device.optString("block_state")
-            if (state.isNotBlank() && state != "ok" && state != "admin_off") Text(uiText("Status: ${state.replace('_', ' ').uppercase()}"), color = Amber, fontSize = 11.sp)
+            if (state.isNotBlank() && state != "ok" && state != "admin_off") Text(if (appArabicLanguageState.value) "الحالة: " + uiText(state.replace('_', ' ').uppercase()) else "Status: " + state.replace('_', ' ').uppercase(), color = Amber, fontSize = 11.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onTopUp, modifier = Modifier.weight(1f)) { Text(uiText("Top up")) }
                 Button(
@@ -2477,7 +2526,7 @@ private fun DeviceSettingsScreen(
                     Column { Text(uiText("IP address"), color = Muted, fontSize = 11.sp); Text(device.optString("ip").ifBlank { "Not available" }, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                     Column(horizontalAlignment = Alignment.End) { Text(uiText("MAC address"), color = Muted, fontSize = 11.sp); Text(device.optString("mac", "—"), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                 }
-                Text(uiText("${used.fmt()} GB used by this device"), color = Muted, fontSize = 12.sp)
+                Text(ltrText("${used.fmt()} GB used by this device"), color = Muted, fontSize = 12.sp)
             }
         }
 
@@ -2572,7 +2621,7 @@ private fun UsersScreen(
             OutlinedTextField(query, { query = it }, modifier = Modifier.weight(1f), label = { Text(uiText("Search users")) }, singleLine = true)
             IconButton(onClick = { addUser = true }) { Icon(Icons.Filled.Add, contentDescription = "Add user", tint = Blue) }
         }
-        Text(uiText("${filtered.size} users"), color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
+        Text(if (appArabicLanguageState.value) ltrText(filtered.size.toString()) + " مستخدمون" else "${filtered.size} users", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
             items(filtered, key = { it.optInt("id") }, contentType = { "user" }) { user ->
                 val linkedPortalAccount = portalAccounts.firstOrNull { it.optInt("user_id") == user.optInt("id") }
@@ -2786,7 +2835,7 @@ private fun UserSettingsScreen(
                     color = if (quotaPercent > .9f) Danger else Blue, trackColor = AppTrack
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(uiText("Today: ${todayUsed.fmt()} GB"), color = Muted, fontSize = 11.sp)
+                    Text(if (appArabicLanguageState.value) "استهلاك اليوم: " + ltrText("${todayUsed.fmt()} GB") else "Today: " + ltrText("${todayUsed.fmt()} GB"), color = Muted, fontSize = 11.sp)
                     Text(if (user.optBoolean("today_throttled", false)) "Daily throttle active" else if (throttleEnabled) "Daily throttle enabled" else "Daily throttle off", color = if (user.optBoolean("today_throttled", false)) Amber else Muted, fontSize = 11.sp)
                 }
             }
@@ -2920,7 +2969,7 @@ private fun DnsScreen(rules: List<JSONObject>, busy: Boolean, onAction: (String,
             OutlinedTextField(query, { query = it }, modifier = Modifier.weight(1f), label = { Text(uiText("Search DNS rules")) }, singleLine = true)
             IconButton(onClick = { addRule = true }) { Icon(Icons.Filled.Add, contentDescription = "Add DNS rule", tint = Blue) }
         }
-        Text(uiText("${filtered.size} custom rules"), color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
+        Text(if (appArabicLanguageState.value) ltrText(filtered.size.toString()) + " قواعد مخصصة" else "${filtered.size} custom rules", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
             items(filtered, key = { it.optInt("id") }, contentType = { "dns-rule" }) { rule ->
                 Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
@@ -3925,7 +3974,7 @@ private fun MetricCard(title: String, value: String, subtitle: String, accent: C
             Surface(color = accent.copy(alpha = .12f), shape = RoundedCornerShape(10.dp), modifier = Modifier.size(32.dp)) {
                 Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.CheckCircle, null, tint = accent, modifier = Modifier.size(18.dp)) }
             }
-            Text(value, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Text(ltrText(value), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Ink)
             Text(uiText(title), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink)
             Text(uiText(subtitle), fontSize = 11.sp, color = Muted)
         }
