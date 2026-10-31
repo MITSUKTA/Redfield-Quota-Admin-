@@ -277,9 +277,12 @@ class MainActivity : ComponentActivity() {
     private var firewallLog by mutableStateOf(JSONObject())
     private var systemLogs by mutableStateOf(emptyList<String>())
     private var liveTraffic by mutableStateOf(LiveTrafficMetrics())
-    private var appUsageLive by mutableStateOf<JSONObject?>(null)
+    private var appUsageData by mutableStateOf<JSONObject?>(null)
     private var appUsageLoading by mutableStateOf(false)
     private var appUsageError by mutableStateOf<String?>(null)
+    private var appUsageDays by mutableStateOf(1)
+    private var appUsageUserFilterId by mutableStateOf<Int?>(null)
+    private var appUsageDeviceFilterId by mutableStateOf<Int?>(null)
     private var analyticsDailyUsage by mutableStateOf(emptyList<JSONObject>())
     private var analyticsDailySince by mutableStateOf("")
     private var analyticsDailyLoading by mutableStateOf(false)
@@ -337,10 +340,14 @@ class MainActivity : ComponentActivity() {
                         users = users,
                         portalAccounts = portalAccounts,
                         liveTraffic = liveTraffic,
-                        appUsageLive = appUsageLive,
+                        appUsageData = appUsageData,
                         appUsageLoading = appUsageLoading,
                         appUsageError = appUsageError,
-                        onRefreshAppUsage = ::loadAppUsage,
+                        appUsageDays = appUsageDays,
+                        appUsageUserFilterId = appUsageUserFilterId,
+                        appUsageDeviceFilterId = appUsageDeviceFilterId,
+                        onAppUsageFiltersChange = ::loadAppUsage,
+                        onRefreshAppUsage = { loadAppUsage() },
                         analyticsDailyUsage = analyticsDailyUsage,
                         analyticsDailySince = analyticsDailySince,
                         analyticsDailyLoading = analyticsDailyLoading,
@@ -434,15 +441,13 @@ class MainActivity : ComponentActivity() {
                 // Keep telemetry polling lightweight: only refresh while a screen
                 // that displays live traffic is visible, and never toggle the
                 // full-screen busy state or replace the whole dashboard model.
-                if (!authenticated || selectedScreen !in setOf(AppScreen.Overview, AppScreen.Users, AppScreen.AppUsage)) continue
+                if (!authenticated || selectedScreen !in setOf(AppScreen.Overview, AppScreen.Users)) continue
                 try {
                     val snapshot = api.getObject("/api/dashboard")
                     updateLiveMetrics(snapshot)
-                    // App Usage uses the same authenticated live-traffic endpoint while visible.
+                    // Overview and Users use the live traffic endpoint for current speed metrics.
                     try {
-                        val liveSnapshot = api.getObject("/api/history/live")
-                        updateLiveTrafficAnalytics(liveSnapshot)
-                        if (selectedScreen == AppScreen.AppUsage) appUsageLive = liveSnapshot
+                        updateLiveTrafficAnalytics(api.getObject("/api/history/live"))
                     } catch (liveError: Exception) {
                         if (liveError is ApiException && liveError.statusCode == 401) {
                             handleAuthError(liveError)
@@ -825,15 +830,24 @@ class MainActivity : ComponentActivity() {
         dailyUserDetailsLoading = false
     }
 
-    private fun loadAppUsage() {
+    private fun appUsageEndpoint(): String = buildString {
+        append("/api/usage/apps?days=").append(appUsageDays).append("&limit=50")
+        appUsageUserFilterId?.let { append("&user_id=").append(it) }
+        appUsageDeviceFilterId?.let { append("&device_id=").append(it) }
+    }
+
+    private fun loadAppUsage(days: Int = appUsageDays, userId: Int? = appUsageUserFilterId, deviceId: Int? = appUsageDeviceFilterId) {
+        appUsageDays = days.coerceIn(1, 30)
+        appUsageUserFilterId = userId
+        appUsageDeviceFilterId = deviceId
         lifecycleScope.launch {
-            appUsageLoading = appUsageLive == null
+            appUsageLoading = appUsageData == null
             appUsageError = null
             try {
-                appUsageLive = api.getObject("/api/history/live")
+                appUsageData = api.getObject(appUsageEndpoint())
             } catch (e: Exception) {
                 handleAuthError(e)
-                appUsageError = e.message ?: "Could not load live application activity."
+                appUsageError = e.message ?: "Could not load application usage."
             } finally {
                 appUsageLoading = false
             }
@@ -916,7 +930,7 @@ class MainActivity : ComponentActivity() {
     private suspend fun refreshDataForCurrentScreen() {
         when (selectedScreen) {
             AppScreen.UserHistory -> loadUserHistorySuspending()
-            AppScreen.AppUsage -> { appUsageLive = api.getObject("/api/history/live") }
+            AppScreen.AppUsage -> { appUsageData = api.getObject(appUsageEndpoint()) }
             AppScreen.DailyUsageHistory -> {
                 val payload = api.getObject("/api/usage/daily?days=30")
                 dailyUsageHistory = payload.optJSONArray("items").toObjectList()
@@ -1351,9 +1365,13 @@ private fun MainShell(
     devices: List<JSONObject>,
     users: List<JSONObject>,
     liveTraffic: LiveTrafficMetrics,
-    appUsageLive: JSONObject?,
+    appUsageData: JSONObject?,
     appUsageLoading: Boolean,
     appUsageError: String?,
+    appUsageDays: Int,
+    appUsageUserFilterId: Int?,
+    appUsageDeviceFilterId: Int?,
+    onAppUsageFiltersChange: (Int, Int?, Int?) -> Unit,
     onRefreshAppUsage: () -> Unit,
     analyticsDailyUsage: List<JSONObject>,
     analyticsDailySince: String,
@@ -1441,7 +1459,7 @@ private fun MainShell(
                     }
                 },
                 navigationIcon = {
-                    if (selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.Analytics, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
+                    if (selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.Analytics, AppScreen.AppUsage, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
                         IconButton(onClick = { onNavigate(when (selected) {
                             AppScreen.UserHistory -> AppScreen.Overview
                             AppScreen.DailyUsageHistory -> AppScreen.Overview
@@ -1490,10 +1508,15 @@ private fun MainShell(
             ) { screen ->
                 when (screen) {
                     AppScreen.AppUsage -> AppUsageScreen(
-                        live = appUsageLive,
+                        payload = appUsageData,
                         loading = appUsageLoading,
                         error = appUsageError,
+                        users = users,
                         devices = devices,
+                        selectedDays = appUsageDays,
+                        selectedUserId = appUsageUserFilterId,
+                        selectedDeviceId = appUsageDeviceFilterId,
+                        onFiltersChange = onAppUsageFiltersChange,
                         onRefresh = onRefreshAppUsage
                     )
                     AppScreen.Analytics -> AnalyticsScreen(
