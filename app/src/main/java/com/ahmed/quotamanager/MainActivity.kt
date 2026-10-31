@@ -360,6 +360,36 @@ private val arabicUiText: Map<String, String> = mapOf(
     "devices" to "أجهزة",
     "users" to "مستخدمون"
 ) + mapOf(
+    "Cobalt Obsidian" to "كوبالت داكن",
+    "Default midnight and sky blue" to "أزرق سماوي على خلفية ليلية",
+    "Cyber Emerald" to "زمرد إلكتروني",
+    "Matrix green with deep mint glow" to "أخضر زمردي بتوهج نعناعي",
+    "Tokyo Violet" to "بنفسجي طوكيو",
+    "Neon purple and synthwave violet" to "بنفسجي نيون بطابع سينث ويف",
+    "Sunset Crimson" to "قرمزي الغروب",
+    "Vibrant rose and scarlet" to "وردي وقرمزي نابضان",
+    "Solar Amber" to "كهرماني شمسي",
+    "Warm honey and gold" to "ذهبي دافئ بلون العسل",
+    "Nord Cyan" to "سماوي نورد",
+    "Arctic teal and cool cyan" to "فيروزي قطبي وسماوي بارد",
+    "Network Mesh" to "شبكة مترابطة",
+    "Connected points" to "نقاط متصلة",
+    "Cosmic Dust" to "غبار كوني",
+    "Scattered particles" to "جسيمات متناثرة",
+    "Digital Rain" to "مطر رقمي",
+    "Vertical data streaks" to "خطوط بيانات عمودية",
+    "Floating Orbs" to "دوائر عائمة",
+    "Soft ambient circles" to "دوائر ضوئية ناعمة",
+    "Clean background" to "خلفية بسيطة",
+    "Sports Needle" to "مؤشر رياضي",
+    "Semicircle with scale and a moving needle" to "نصف دائرة بتدرج ومؤشر متحرك",
+    "Digital Segment" to "مقياس رقمي",
+    "Segmented semicircle like the web dashboard" to "نصف دائرة مقسمة مثل لوحة الويب",
+    "Electric Horizon" to "أفق كهربائي",
+    "Smooth neon arc with a gradient" to "قوس نيون متدرج وناعم",
+    "managed accounts" to "حسابات مُدارة",
+    "in billing period" to "في دورة الفوترة"
+) + mapOf(
     "Verify and sign in" to "تحقق وسجّل الدخول",
     "No quota limit" to "لا يوجد حد للحصة",
     "Quota exempt" to "مستثنى من الحصة",
@@ -383,7 +413,6 @@ private val arabicUiText: Map<String, String> = mapOf(
     "New password (optional)" to "كلمة مرور جديدة (اختياري)",
     "managed accounts" to "حسابات مُدارة",
     "in billing period" to "في دورة الفوترة",
-    "of ${devices.size} devices" to "من ${devices.size} جهازًا",
     "No current IP" to "لا يوجد عنوان IP حالي",
     "Unnamed device" to "جهاز بدون اسم",
     "Temporary block" to "حظر مؤقت",
@@ -1941,7 +1970,7 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
         LiveTrafficCard(liveTraffic)
         DailyUsageCard(liveTraffic.todayUsageGb) { onNavigate(AppScreen.DailyUsageHistory) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MetricCard("Connected", connected.toString(), "of ${devices.size} devices", Mint, Modifier.weight(1f))
+            MetricCard("Connected", connected.toString(), if (appArabicLanguageState.value) "من " + ltrText(devices.size.toString()) + " جهاز" else "of " + devices.size + " devices", Mint, Modifier.weight(1f))
             MetricCard("Blocked", blocked.toString(), "devices", Danger, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -3497,8 +3526,8 @@ private fun ThemesScreen(
                         Box(Modifier.fillMaxWidth(0.78f).height(4.dp).clip(CircleShape).background(palette.primaryDark.copy(alpha = 0.85f)))
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(palette.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text(palette.description, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                        Text(uiText(palette.name), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(uiText(palette.description), color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
                     }
                     if (selected) {
                         Icon(Icons.Filled.CheckCircle, contentDescription = "Selected theme", tint = Blue, modifier = Modifier.size(23.dp))
@@ -3532,8 +3561,8 @@ private fun ThemesScreen(
                             Spacer(Modifier.weight(1f))
                             if (selected) Icon(Icons.Filled.CheckCircle, contentDescription = "Selected effect", tint = Blue, modifier = Modifier.size(16.dp))
                         }
-                        Text(option.second, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text(option.third, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(uiText(option.second), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(uiText(option.third), color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -3573,8 +3602,8 @@ private fun ThemesScreen(
                             )
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(option.second, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            Text(option.third, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                            Text(uiText(option.second), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(uiText(option.third), color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
                         }
                         if (selected) Icon(Icons.Filled.CheckCircle, contentDescription = "Selected gauge style", tint = Blue, modifier = Modifier.size(21.dp))
                     }
@@ -3940,7 +3969,7 @@ private fun SettingsScreen(
             Icon(Icons.Filled.Logout, contentDescription = null); Spacer(Modifier.width(8.dp))
             Text(if (isArabic) "تسجيل الخروج" else "Sign out")
         }
-        Text(uiText("Redfield · Version 2.9.1"), color = Muted, fontSize = 11.sp)
+        Text(uiText("Redfield · Version 2.9.2"), color = Muted, fontSize = 11.sp)
     }
 }
 
