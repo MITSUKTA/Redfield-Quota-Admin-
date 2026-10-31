@@ -1,6 +1,6 @@
 # Redfield Android App
 
-Native Kotlin + Jetpack Compose client for the existing Quota Manager gateway API. The app UI is English-only and includes the existing dark mode, user/device settings, throttle badge, saved login flow, and custom launcher icon.
+Native Kotlin + Jetpack Compose client for the existing Quota Manager gateway API. The app UI supports English and Arabic with right-to-left layout when Arabic is selected. The language choice is saved on the device. It includes the existing dark mode, user/device settings, throttle badge, saved login flow, and custom launcher icon.
 
 ## Live traffic and usage update
 
@@ -8,6 +8,13 @@ Native Kotlin + Jetpack Compose client for the existing Quota Manager gateway AP
 - User cards show the user's period usage and aggregate traffic for that user's devices.
 - Telemetry polling runs only while the app is foregrounded and the Overview or Users tab is selected. It polls `/api/dashboard` every 8 seconds but updates only dedicated Compose state for the traffic panel and user usage values; it does not set the full-screen loading state or replace the screen's main dashboard data.
 - The server exposes `live_up` and `live_down` as byte deltas collected by its approximately 15-second maintenance sample. The app converts these deltas to **average Mbps over that latest sample window**, not an instantaneous physical-interface bitrate. Values normally change when the server publishes a new counter sample. Data is only for managed devices surfaced by the API; unregistered/static-IP bypass devices are not included.
+
+
+## Arabic language and 30-day forecast
+
+- Settings includes a saved English/Arabic language choice; Arabic enables native Compose RTL direction and Android RTL support.
+- Analytics localizes forecast and trend labels while keeping dates, percentages, and GB values LTR for readability.
+- Smart quota prediction uses total metered usage from the last 30 calendar dates divided by 30; missing daily rows are treated as zero-use days. The app requests the server's existing `/api/usage/daily?days=30` endpoint.
 
 ## Build with GitHub Actions
 
