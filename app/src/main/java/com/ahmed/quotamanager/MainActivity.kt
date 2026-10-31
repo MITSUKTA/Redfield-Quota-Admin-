@@ -829,6 +829,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadAnalytics() {
+        // Refresh quota and device totals before building the forecast and ranking.
+        lifecycleScope.launch {
+            try {
+                val snapshot = api.getObject("/api/dashboard")
+                dashboard = snapshot
+                devices = snapshot.optJSONArray("devices").toObjectList()
+                users = snapshot.optJSONArray("users").toObjectList()
+                updateLiveMetrics(snapshot)
+            } catch (e: Exception) {
+                handleAuthError(e)
+            }
+            try {
+                updateLiveTrafficAnalytics(api.getObject("/api/history/live"))
+            } catch (e: Exception) {
+                if (e is ApiException && e.statusCode == 401) handleAuthError(e)
+            }
+        }
         lifecycleScope.launch {
             analyticsDailyLoading = analyticsDailyUsage.isEmpty()
             analyticsDailyError = null
