@@ -276,6 +276,9 @@ class MainActivity : ComponentActivity() {
     private var firewallLog by mutableStateOf(JSONObject())
     private var systemLogs by mutableStateOf(emptyList<String>())
     private var liveTraffic by mutableStateOf(LiveTrafficMetrics())
+    private var appUsageLive by mutableStateOf<JSONObject?>(null)
+    private var appUsageLoading by mutableStateOf(false)
+    private var appUsageError by mutableStateOf<String?>(null)
     private var analyticsDailyUsage by mutableStateOf(emptyList<JSONObject>())
     private var analyticsDailySince by mutableStateOf("")
     private var analyticsDailyLoading by mutableStateOf(false)
@@ -333,6 +336,10 @@ class MainActivity : ComponentActivity() {
                         users = users,
                         portalAccounts = portalAccounts,
                         liveTraffic = liveTraffic,
+                        appUsageLive = appUsageLive,
+                        appUsageLoading = appUsageLoading,
+                        appUsageError = appUsageError,
+                        onRefreshAppUsage = ::loadAppUsage,
                         analyticsDailyUsage = analyticsDailyUsage,
                         analyticsDailySince = analyticsDailySince,
                         analyticsDailyLoading = analyticsDailyLoading,
@@ -732,6 +739,7 @@ class MainActivity : ComponentActivity() {
             AppScreen.DailyUsageHistory -> loadDailyUsageHistory()
             AppScreen.UserHistory -> loadUserHistory()
             AppScreen.Analytics -> loadAnalytics()
+            AppScreen.AppUsage -> loadAppUsage()
             AppScreen.PortalAccounts -> loadPortalAccounts()
             AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> refreshData()
             AppScreen.Themes -> Unit
@@ -811,6 +819,21 @@ class MainActivity : ComponentActivity() {
         dailyUserDetails = emptyList()
         dailyUserDetailsError = null
         dailyUserDetailsLoading = false
+    }
+
+    private fun loadAppUsage() {
+        lifecycleScope.launch {
+            appUsageLoading = appUsageLive == null
+            appUsageError = null
+            try {
+                appUsageLive = api.getObject("/api/history/live")
+            } catch (e: Exception) {
+                handleAuthError(e)
+                appUsageError = e.message ?: "Could not load live application activity."
+            } finally {
+                appUsageLoading = false
+            }
+        }
     }
 
     private fun loadAnalytics() {
@@ -1007,7 +1030,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 private enum class AppScreen(val label: String) {
-    Overview("Overview"), UserHistory("History"), DailyUsageHistory("Usage History"), Devices("Devices"), DeviceSettings("Device Settings"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), PortalAccounts("Quota Accounts"), More("More"), Analytics("Monitoring & Analytics"), Themes("Themes & Appearance"),
+    Overview("Overview"), AppUsage("App Usage"), UserHistory("History"), DailyUsageHistory("Usage History"), Devices("Devices"), DeviceSettings("Device Settings"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), PortalAccounts("Quota Accounts"), More("More"), Analytics("Monitoring & Analytics"), Themes("Themes & Appearance"),
     Network("Network"), Firewall("Firewall"), Logs("System Logs"), Settings("Settings")
 }
 
@@ -1323,6 +1346,10 @@ private fun MainShell(
     devices: List<JSONObject>,
     users: List<JSONObject>,
     liveTraffic: LiveTrafficMetrics,
+    appUsageLive: JSONObject?,
+    appUsageLoading: Boolean,
+    appUsageError: String?,
+    onRefreshAppUsage: () -> Unit,
     analyticsDailyUsage: List<JSONObject>,
     analyticsDailySince: String,
     analyticsDailyLoading: Boolean,
@@ -1457,6 +1484,13 @@ private fun MainShell(
                 label = "screen-transition"
             ) { screen ->
                 when (screen) {
+                    AppScreen.AppUsage -> AppUsageScreen(
+                        live = appUsageLive,
+                        loading = appUsageLoading,
+                        error = appUsageError,
+                        devices = devices,
+                        onRefresh = onRefreshAppUsage
+                    )
                     AppScreen.Analytics -> AnalyticsScreen(
                         dashboard = dashboard,
                         dailyUsageRows = analyticsDailyUsage,
@@ -1505,6 +1539,7 @@ private fun MainShell(
 
 private fun AppScreen.icon() = when (this) {
     AppScreen.Overview -> Icons.Filled.Dashboard
+    AppScreen.AppUsage -> Icons.Filled.Apps
     AppScreen.UserHistory -> Icons.Filled.History
     AppScreen.Analytics -> Icons.Filled.History
     AppScreen.DailyUsageHistory -> Icons.Filled.History
@@ -3397,7 +3432,8 @@ private fun MoreScreen(onNavigate: (AppScreen) -> Unit, onLogout: () -> Unit) {
         QuickAction("Firewall", "Status, recent events and temporary IP bans", Icons.Filled.Shield) { onNavigate(AppScreen.Firewall) }
         QuickAction("System logs", "Review recent server events", Icons.Filled.History) { onNavigate(AppScreen.Logs) }
         QuickAction("Quota accounts", "Create and manage read-only customer app logins", Icons.Filled.People) { onNavigate(AppScreen.PortalAccounts) }
-        QuickAction("Monitoring & Analytics", "Quota forecasts, device rankings and browsing insights", Icons.Filled.History) { onNavigate(AppScreen.Analytics) }
+        QuickAction("App Usage", "Live application activity and traffic destinations", Icons.Filled.Apps) { onNavigate(AppScreen.AppUsage) }
+        QuickAction("Monitoring & Analytics", "Quota forecasts and device usage insights", Icons.Filled.History) { onNavigate(AppScreen.Analytics) }
         QuickAction("Themes & Appearance", "Choose the colours used across the whole app", Icons.Filled.Palette) { onNavigate(AppScreen.Themes) }
         QuickAction("Settings", "Server URL and sign-in session", Icons.Filled.Settings) { onNavigate(AppScreen.Settings) }
         OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
