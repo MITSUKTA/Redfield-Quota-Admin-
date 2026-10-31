@@ -8,7 +8,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -92,17 +91,8 @@ internal fun AppUsageScreen(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    "Application usage",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 21.sp
-                )
-                Text(
-                    "Actual forwarded packet bytes, classified per user and device.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp
-                )
+                Text("Application usage", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 21.sp)
+                Text("Actual forwarded packet bytes, classified per user and device.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
             OutlinedButton(onClick = onRefresh, enabled = !loading) {
                 if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -123,7 +113,7 @@ internal fun AppUsageScreen(
                 label = "User",
                 selectedLabel = currentUserLabel,
                 selectedValue = selectedUserId,
-                options = buildList {
+                options = buildList<Pair<Int?, String>> {
                     add(null to "All users")
                     add(0 to "Unassigned")
                     users.sortedBy { it.optString("name").lowercase(Locale.US) }.forEach {
@@ -136,7 +126,7 @@ internal fun AppUsageScreen(
                 label = "Device",
                 selectedLabel = currentDeviceLabel,
                 selectedValue = selectedDeviceId,
-                options = buildList {
+                options = buildList<Pair<Int?, String>> {
                     add(null to "All devices")
                     availableDevices.forEach {
                         add(it.optInt("id") to it.optString("name").ifBlank { "Device " + it.optInt("id") })
@@ -163,11 +153,7 @@ internal fun AppUsageScreen(
             UsageCard {
                 Text("Could not load application usage", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                 Text(error, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-                Text(
-                    "Check that quota-dpi.service and the Quota Manager API are running.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 10.sp
-                )
+                Text("Check that quota-dpi.service and the Quota Manager API are running.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
         }
 
@@ -195,41 +181,21 @@ internal fun AppUsageScreen(
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                AppUsageMetric(
-                    title = "Classified traffic",
-                    value = formatAppBytes(payload.optLong("application_total_bytes", 0L)),
-                    subtitle = fromDate + " → " + toDate,
-                    modifier = Modifier.weight(1f)
-                )
-                AppUsageMetric(
-                    title = "Download",
-                    value = formatAppBytes(payload.optLong("application_download_bytes", 0L)),
-                    subtitle = "Received by clients",
-                    modifier = Modifier.weight(1f)
-                )
+                AppUsageMetric("Classified traffic", formatAppBytes(payload.optLong("application_total_bytes", 0L)), fromDate + " → " + toDate, Modifier.weight(1f))
+                AppUsageMetric("Download", formatAppBytes(payload.optLong("application_download_bytes", 0L)), "Received by clients", Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                AppUsageMetric("Upload", formatAppBytes(payload.optLong("application_upload_bytes", 0L)), "Sent by clients", Modifier.weight(1f))
                 AppUsageMetric(
-                    title = "Upload",
-                    value = formatAppBytes(payload.optLong("application_upload_bytes", 0L)),
-                    subtitle = "Sent by clients",
-                    modifier = Modifier.weight(1f)
-                )
-                AppUsageMetric(
-                    title = "Quota comparison",
-                    value = if (comparisonComplete && hasCoverage && coveragePercent.isFinite())
-                        String.format(Locale.US, "%.2f%%", coveragePercent) else "Not ready",
-                    subtitle = if (comparisonComplete && hasCoverage) {
-                        "Quota: " + formatAppBytes(quotaTotal) + " · difference: " +
-                            formatAppBytes(unreconciled ?: 0L)
+                    "Quota comparison",
+                    if (comparisonComplete && hasCoverage && coveragePercent.isFinite()) String.format(Locale.US, "%.2f%%", coveragePercent) else "Not ready",
+                    if (comparisonComplete && hasCoverage) {
+                        "Quota: " + formatAppBytes(quotaTotal) + " · difference: " + formatAppBytes(unreconciled ?: 0L)
                     } else {
-                        payload.optString(
-                            "coverage_note",
-                            "Partial first day; comparison withheld"
-                        ).ifBlank { "Partial first day; comparison withheld" }
+                        payload.optString("coverage_note").ifBlank { "Partial first day; comparison withheld" }
                     },
-                    modifier = Modifier.weight(1f),
-                    status = if (!comparisonComplete) null else if (withinTolerance) "Within tolerance" else "Check difference"
+                    Modifier.weight(1f),
+                    if (!comparisonComplete) null else if (withinTolerance) "Within tolerance" else "Check difference"
                 )
             }
 
@@ -237,11 +203,7 @@ internal fun AppUsageScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Applications breakdown", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text(
-                            "Sorted by traffic · " + fromDate + " to " + toDate,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 10.sp
-                        )
+                        Text("Sorted by traffic · " + fromDate + " to " + toDate, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                     }
                     Text(apps.size.toString() + " applications", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
                 }
@@ -278,15 +240,9 @@ internal fun AppUsageScreen(
                                     Text(String.format(Locale.US, "%.1f%%", share), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                                 }
                             }
-                            Box(
-                                Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                            ) {
+                            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
                                 if (bar > 0f) {
-                                    Box(
-                                        Modifier.fillMaxWidth(bar).height(6.dp).clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary)
-                                    )
+                                    Box(Modifier.fillMaxWidth(bar).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -295,17 +251,14 @@ internal fun AppUsageScreen(
                             }
                             if (app.optLong("guessed_flows", 0L) > 0L || app.optLong("detected_flows", 0L) > 0L) {
                                 Text(
-                                    "Flows: " + app.optLong("flows", 0L) +
-                                        " · detected: " + app.optLong("detected_flows", 0L) +
-                                        " · guessed: " + app.optLong("guessed_flows", 0L),
+                                    "Flows: " + app.optLong("flows", 0L) + " · detected: " +
+                                        app.optLong("detected_flows", 0L) + " · guessed: " + app.optLong("guessed_flows", 0L),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 9.sp
                                 )
                             }
                         }
-                        if (index != apps.lastIndex) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                        }
+                        if (index != apps.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                     }
                 }
             }
@@ -347,11 +300,7 @@ private fun AppUsageIntFilter(
 }
 
 @Composable
-private fun AppUsagePeriodFilter(
-    selectedDays: Int,
-    selectedLabel: String,
-    onSelected: (Int) -> Unit
-) {
+private fun AppUsagePeriodFilter(selectedDays: Int, selectedLabel: String, onSelected: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { expanded = true }, contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp)) {
@@ -378,11 +327,7 @@ private fun UsageCard(content: @Composable ColumnScope.() -> Unit) {
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Column(
-            Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            content = content
-        )
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
     }
 }
 
@@ -394,22 +339,13 @@ private fun AppUsageMetric(
     modifier: Modifier = Modifier,
     status: String? = null
 ) {
-    Card(
-        modifier,
-        shape = RoundedCornerShape(17.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
+    Card(modifier, shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             Text(value, color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, lineHeight = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (!status.isNullOrBlank()) {
-                Text(
-                    status,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Text(status, color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -418,20 +354,13 @@ private fun AppUsageMetric(
 @Composable
 private fun AppUsageCategory(category: String) {
     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
-        Text(
-            category,
-            Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 9.sp,
-            maxLines = 1
-        )
+        Text(category, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, maxLines = 1)
     }
 }
 
 private fun formatAppBytes(value: Long): String {
-    val bytes = value.coerceAtLeast(0L).toDouble()
     val units = listOf("B", "KB", "MB", "GB", "TB")
-    var amount = bytes
+    var amount = value.coerceAtLeast(0L).toDouble()
     var unit = 0
     while (amount >= 1024.0 && unit < units.lastIndex) {
         amount /= 1024.0
