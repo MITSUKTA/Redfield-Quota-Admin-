@@ -408,33 +408,38 @@ private data class QuotaForecast(
 
 private fun calculateQuotaForecast(bundle: JSONObject, rows: List<JSONObject>, dailySince: String): QuotaForecast? {
     val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-    val periodStart = bundle.optString("period_start").ifBlank { rows.minOfOrNull { it.optString("date") }.orEmpty() }
-    val availableStart = dailySince.ifBlank { rows.minOfOrNull { it.optString("date") }.orEmpty() }
-    val observedStart = when {
-        periodStart.isBlank() -> availableStart
-        availableStart.isBlank() -> periodStart
-        periodStart >= availableStart -> periodStart
-        else -> availableStart
+    // The API supplies a 30-calendar-day window; an omitted date has zero metered use.
+    val calendar = Calendar.getInstance().apply {
+        time = Date()
+        set(Calendar.HOUR_OF_DAY, 12)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+        add(Calendar.DAY_OF_YEAR, -29)
     }
-    if (observedStart.isBlank() || observedStart > today) return null
+    val windowStart = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
+    val windowRows = rows.filter {
+        val date = it.optString("date")
+        date >= windowStart && date <= today
+    }
+    if (windowRows.isEmpty()) return null
 
-    val daysObserved = (analyticsDateDifference(observedStart, today) + 1).coerceAtLeast(1)
-    val observedUsage = rows.filter { it.optString("date") >= observedStart && it.optString("date") <= today }.sumOf { it.dailyUsageGb() }
+    val observedUsage = windowRows.sumOf { it.dailyUsageGb() }
     if (observedUsage <= 0.0) return null
-    val average = observedUsage / daysObserved.toDouble()
+    val average = observedUsage / 30.0
     if (average <= 0.0) return null
 
     val daysLeft = bundle.optInt("days_left", -1).let { configured ->
         if (configured >= 0) configured else {
-            val end = bundle.optString("period_end")
-            if (end.isBlank()) 0 else analyticsDateDifference(today, end).coerceAtLeast(0)
+            val endDate = bundle.optString("period_end")
+            if (endDate.isBlank()) 0 else analyticsDateDifference(today, endDate).coerceAtLeast(0)
         }
     }
     val remaining = bundle.optDouble("remaining_gb", 0.0).coerceAtLeast(0.0)
     val depletion = if (remaining <= 0.0) 0 else ceil(remaining / average).toInt().coerceAtLeast(1)
     return QuotaForecast(
         averageDailyGb = average,
-        observedDays = daysObserved,
+        observedDays = 30,
         daysLeft = daysLeft,
         depletionDays = if (depletion == 0 || depletion <= daysLeft) depletion else null,
         projectedUseAtReset = bundle.optDouble("used_gb", 0.0).coerceAtLeast(0.0) + average * daysLeft
