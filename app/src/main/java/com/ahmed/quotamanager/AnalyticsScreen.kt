@@ -26,6 +26,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
@@ -45,40 +47,44 @@ internal fun AnalyticsScreen(
     dailyUsageSince: String,
     dailyUsageLoading: Boolean,
     dailyUsageError: String?,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    isArabic: Boolean
 ) {
+    val layoutDirection = if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
     val devices = dashboard.optJSONArray("devices").toAnalyticsObjects()
     val users = dashboard.optJSONArray("users").toAnalyticsObjects().associateBy { it.optInt("id") }
     val bundle = dashboard.optJSONObject("bundle") ?: JSONObject()
 
+    CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Monitoring & Analytics", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                Text("Quota forecasts and device usage insights", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                Text(if (isArabic) "المراقبة والتحليلات" else "Monitoring & Analytics", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                Text(if (isArabic) "توقع استهلاك الباقة وتحليل الأجهزة" else "Quota forecasts and device usage insights", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
             Surface(Modifier.size(38.dp).clickable(onClick = onRefresh), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Refresh, contentDescription = "Refresh analytics", tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Filled.Refresh, contentDescription = if (isArabic) "تحديث التحليلات" else "Refresh analytics", tint = MaterialTheme.colorScheme.primary)
                 }
             }
         }
 
-        QuotaForecastCard(bundle, dailyUsageRows, dailyUsageSince)
-        DailyUsageTrendCard(dailyUsageRows, dailyUsageLoading, dailyUsageError)
+        QuotaForecastCard(bundle, dailyUsageRows, dailyUsageSince, isArabic)
+        DailyUsageTrendCard(dailyUsageRows, dailyUsageLoading, dailyUsageError, isArabic)
 
-        AnalyticsSectionTitle("Device intelligence", "Ranked by metered usage in the current quota period")
+        AnalyticsSectionTitle(if (isArabic) "تحليل الأجهزة" else "Device intelligence", if (isArabic) "ترتيب الأجهزة حسب الاستهلاك المقاس خلال دورة الباقة الحالية" else "Ranked by metered usage in the current quota period")
         DeviceRankingCard(devices, users)
 
         Spacer(Modifier.height(4.dp))
     }
+    }
 }
 
 @Composable
-private fun QuotaForecastCard(bundle: JSONObject, dailyRows: List<JSONObject>, dailySince: String) {
+private fun QuotaForecastCard(bundle: JSONObject, dailyRows: List<JSONObject>, dailySince: String, isArabic: Boolean) {
     val used = bundle.optDouble("used_gb", 0.0).coerceAtLeast(0.0)
     val total = bundle.optDouble("total_gb", 0.0).coerceAtLeast(0.0)
     val remaining = bundle.optDouble("remaining_gb", (total - used).coerceAtLeast(0.0)).coerceAtLeast(0.0)
@@ -94,8 +100,8 @@ private fun QuotaForecastCard(bundle: JSONObject, dailyRows: List<JSONObject>, d
                 Icon(Icons.Filled.TrendingUp, null, tint = accent, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Smart quota prediction", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("Current billing period", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                    Text(if (isArabic) "التوقع الذكي للباقة" else "Smart quota prediction", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(if (isArabic) "دورة الفاتورة الحالية" else "Current billing period", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                 }
                 Text((progress * 100).toInt().toString() + "%", color = accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
@@ -103,9 +109,9 @@ private fun QuotaForecastCard(bundle: JSONObject, dailyRows: List<JSONObject>, d
                 Box(Modifier.fillMaxWidth(progress).height(9.dp).clip(CircleShape).background(accent))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ForecastMetric("Used", used.fmtAnalytics() + " GB")
-                ForecastMetric("Remaining", remaining.fmtAnalytics() + " GB")
-                ForecastMetric("Days to reset", if (daysLeft >= 0) daysLeft.toString() else "—")
+                ForecastMetric(if (isArabic) "المستخدم" else "Used", used.fmtAnalytics() + " GB")
+                ForecastMetric(if (isArabic) "المتبقي" else "Remaining", remaining.fmtAnalytics() + " GB")
+                ForecastMetric(if (isArabic) "أيام حتى التجديد" else "Days to reset", if (daysLeft >= 0) daysLeft.toString() else "—")
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
             if (forecast == null || forecast.averageDailyGb <= 0.0) {
