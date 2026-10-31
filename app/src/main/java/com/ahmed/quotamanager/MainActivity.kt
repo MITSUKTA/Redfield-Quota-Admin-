@@ -2051,7 +2051,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(uiText("SHARE"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-                            Text(uiText("${String.format(java.util.Locale.US, ")%.1f", metrics.topConsumerSharePercent)}%",
+                            Text(ltrText(String.format(java.util.Locale.US, "%.1f%%", metrics.topConsumerSharePercent)),
                                 color = Ink,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
@@ -2551,7 +2551,7 @@ private fun DeviceSettingsScreen(
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(name.ifBlank { "Unnamed device" }, color = Ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text(uiText("Device #$deviceId · ${if (device.optBoolean(")connected")) "Online" else "Offline"}", color = Muted, fontSize = 12.sp)
+                        Text((if (appArabicLanguageState.value) "الجهاز #" else "Device #") + ltrText(deviceId.toString()) + " · " + uiText(if (device.optBoolean("connected")) "ONLINE" else "OFFLINE"), color = Muted, fontSize = 12.sp)
                     }
                     StatusPill(if (device.optBoolean("connected")) "ONLINE" else "OFFLINE", if (device.optBoolean("connected")) Mint else Muted)
                 }
@@ -2569,7 +2569,7 @@ private fun DeviceSettingsScreen(
             if (!gateway) {
                 Box {
                     OutlinedButton(onClick = { ownerMenuExpanded = true }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
-                        Text(uiText("Assigned user: ${currentOwner?.optString(")name") ?: "User #$ownerId"}", modifier = Modifier.weight(1f))
+                        Text((if (appArabicLanguageState.value) "المستخدم المعيّن: " else "Assigned user: ") + (currentOwner?.optString("name") ?: "User #$ownerId"), modifier = Modifier.weight(1f))
                         Text(uiText("▾"))
                     }
                     DropdownMenu(expanded = ownerMenuExpanded, onDismissRequest = { ownerMenuExpanded = false }) {
@@ -2685,7 +2685,10 @@ private fun UsersScreen(
             onDismissRequest = { resetRescueAccount = null },
             title = { Text(uiText("Reset emergency-data request?")) },
             text = {
-                Text(uiText("Reset emergency-data eligibility for ${account.optString(")username")}? This does not add or remove data. The user can request another grant only after their current allowance is exhausted."
+                Text(if (appArabicLanguageState.value)
+                    "إعادة تعيين أهلية البيانات الطارئة للمستخدم " + account.optString("username") + "؟ لن تتم إضافة أو إزالة بيانات الآن. يمكن للمستخدم طلب حصة طارئة أخرى فقط بعد نفاد حصته الحالية."
+                else
+                    "Reset emergency-data eligibility for " + account.optString("username") + "? This does not add or remove data. The user can request another grant only after their current allowance is exhausted."
                 )
             },
             confirmButton = {
@@ -2740,7 +2743,11 @@ private fun UserCard(
                         )
                         if (user.optBoolean("today_throttled", false)) StatusPill("THROTTLED", ThrottleRed)
                     }
-                    Text(uiText("User #${user.optInt(")id")} · ${user.optInt("devicesCount", user.optJSONArray("devices")?.length() ?: 0)} devices · Tap name for settings", color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (appArabicLanguageState.value)
+                        "المستخدم #" + ltrText(user.optInt("id").toString()) + " · " + ltrText(user.optInt("devicesCount", user.optJSONArray("devices")?.length() ?: 0).toString()) + " أجهزة · اضغط على الاسم للإعدادات"
+                    else
+                        "User #" + user.optInt("id") + " · " + user.optInt("devicesCount", user.optJSONArray("devices")?.length() ?: 0) + " devices · Tap name for settings",
+                    color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (user.optBoolean("protected", false)) StatusPill("SYSTEM", Blue)
                 else if (user.optBoolean("guest", false)) StatusPill("GUEST", Amber)
@@ -2897,7 +2904,11 @@ private fun UserSettingsScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(uiText("Enable daily throttle"), fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 14.sp)
-                    Text(uiText("Today: ${todayUsed.fmt()} GB · ${if (user.optBoolean(")today_throttled", false)) "Throttled" else "Full speed"}", color = Muted, fontSize = 11.sp)
+                    Text(if (appArabicLanguageState.value)
+                    "استهلاك اليوم: " + ltrText("${todayUsed.fmt()} GB") + " · " + (if (user.optBoolean("today_throttled", false)) "السرعة مخفضة" else "السرعة كاملة")
+                else
+                    "Today: " + ltrText("${todayUsed.fmt()} GB") + " · " + (if (user.optBoolean("today_throttled", false)) "Throttled" else "Full speed"),
+                    color = Muted, fontSize = 11.sp)
                 }
                 Switch(checked = throttleEnabled, onCheckedChange = { throttleEnabled = it }, enabled = !busy)
             }
@@ -2947,7 +2958,7 @@ private fun UserSettingsScreen(
                         Spacer(Modifier.width(9.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(uiText(device.optString("name").ifBlank { "Unnamed device" }), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Ink)
-                            Text(uiText("${device.optString(")ip").ifBlank { "No IP" }} · ${device.optString("mac")}", color = Muted, fontSize = 10.sp)
+                            Text(ltrText(device.optString("ip").ifBlank { uiText("No IP") } + " · " + device.optString("mac")), color = Muted, fontSize = 10.sp)
                         }
                         StatusPill(if (device.optBoolean("connected", false)) "ONLINE" else "OFFLINE", if (device.optBoolean("connected", false)) Mint else Muted)
                     }
@@ -3011,7 +3022,7 @@ private fun DnsScreen(rules: List<JSONObject>, busy: Boolean, onAction: (String,
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(rule.optString("domain"), fontWeight = FontWeight.Bold, color = Ink, fontSize = 15.sp)
-                                Text(uiText("${rule.optString(")action").uppercase()} · ${rule.optString("scope").replaceFirstChar { it.uppercase() }}", color = Muted, fontSize = 11.sp)
+                                Text(uiText(rule.optString("action").uppercase()) + " · " + uiText(rule.optString("scope").replaceFirstChar { it.uppercase() }), color = Muted, fontSize = 11.sp)
                             }
                             Switch(checked = rule.optBoolean("enabled", true), onCheckedChange = { enabled ->
                                 val id = rule.optInt("id")
@@ -3148,11 +3159,15 @@ private fun PortalAccountsScreen(
                                     if (enabled) Color(0xFF48C99A) else Muted
                                 )
                             }
-                            Text(uiText("Linked to: ${account.optString(")user_name", "Internet user")} · User #${account.optInt("user_id")}",
+                            Text((if (appArabicLanguageState.value) "مرتبط بـ: " else "Linked to: ") +
+                                account.optString("user_name", if (appArabicLanguageState.value) "مستخدم إنترنت" else "Internet user") +
+                                " · " + (if (appArabicLanguageState.value) "المستخدم #" else "User #") + account.optInt("user_id"),
                                 color = Muted,
                                 fontSize = 12.sp
                             )
-                            Text(uiText("Emergency data: ${account.optDouble(")rescue_gb", 0.0).coerceAtLeast(0.0).fmt()} GB per period",
+                            Text((if (appArabicLanguageState.value) "البيانات الطارئة: " else "Emergency data: ") +
+                                ltrText("${account.optDouble("rescue_gb", 0.0).coerceAtLeast(0.0).fmt()} GB") +
+                                (if (appArabicLanguageState.value) " لكل فترة" else " per period"),
                                 color = if (account.optDouble("rescue_gb", 0.0) > 0.0) Color(0xFFD97706) else Muted,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
@@ -3256,7 +3271,10 @@ private fun PortalAccountsScreen(
             onDismissRequest = { resetRescueAccount = null },
             title = { Text(uiText("Reset emergency-data request?")) },
             text = {
-                Text(uiText("Allow ${account.optString(")username")} to request emergency data again during this quota period? This does not add data now. The account can claim it only after its quota is exhausted."
+                Text(if (appArabicLanguageState.value)
+                    "السماح للحساب " + account.optString("username") + " بطلب البيانات الطارئة مرة أخرى خلال فترة الحصة الحالية؟ لن تتم إضافة بيانات الآن، ولا يمكن المطالبة بها إلا بعد نفاد الحصة."
+                else
+                    "Allow " + account.optString("username") + " to request emergency data again during this quota period? This does not add data now. The account can claim it only after its quota is exhausted."
                 )
             },
             confirmButton = {
@@ -3380,7 +3398,7 @@ private fun PortalAccountDialog(
                     ) {
                         selectableUsers.forEach { user ->
                             DropdownMenuItem(
-                                text = { Text(uiText("${user.optString(")name", "Internet user")} · User #${user.optInt("id")}") },
+                                text = { Text((user.optString("name", if (appArabicLanguageState.value) "مستخدم إنترنت" else "Internet user")) + " · " + (if (appArabicLanguageState.value) "المستخدم #" else "User #") + ltrText(user.optInt("id").toString())) },
                                 onClick = {
                                     selectedUserId = user.optInt("id")
                                     userMenuExpanded = false
@@ -3783,8 +3801,8 @@ private fun FirewallScreen(firewall: JSONObject, firewallLog: JSONObject, busy: 
                     Text(uiText("Firewall status"), fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     StatusPill(if (available) "AVAILABLE" else "UNAVAILABLE", if (available) Mint else Amber)
                 }
-                Text(uiText("Mode: ${firewall.optString(")mode", status.optString("mode", "unknown"))}", color = Muted)
-                Text(uiText("Enabled: ${if (firewall.optBoolean(")enabled", false)) "Yes" else "No"}", color = Muted)
+                Text((if (appArabicLanguageState.value) "الوضع: " else "Mode: ") + uiText(firewall.optString("mode", status.optString("mode", "unknown"))), color = Muted)
+                Text(if (appArabicLanguageState.value) "مفعّل: " + (if (firewall.optBoolean("enabled", false)) "نعم" else "لا") else "Enabled: " + (if (firewall.optBoolean("enabled", false)) "Yes" else "No"), color = Muted)
                 if (!available) Text(firewall.optString("reason", "Firewall is not enabled or not available on the server."), color = Amber, fontSize = 12.sp)
             }
         }
