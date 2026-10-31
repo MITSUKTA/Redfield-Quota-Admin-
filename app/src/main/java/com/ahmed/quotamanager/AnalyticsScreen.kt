@@ -339,9 +339,10 @@ private fun BrowsingAnalyticsCard(analytics: JSONObject?, loading: Boolean, erro
                         AnalyticsBarRow(site.optString("domain").ifBlank { "Unknown website" }, site.optLong("queries", 0L).coerceAtLeast(0L), max(1L, total))
                     }
                 }
-                val timeline = analytics.optJSONArray("timeline").toAnalyticsObjects().takeLast(24)
+                // The server's hourly timeline is capped at 72 buckets; for longer windows it is not a complete recent series.
+                val timeline = if (windowHours <= 24) analytics.optJSONArray("timeline").toAnalyticsObjects().takeLast(24) else emptyList()
                 if (timeline.isNotEmpty()) {
-                    Text("Hourly activity", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    Text("Hourly activity · last 24 hours", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                     val maximum = timeline.maxOfOrNull { it.optLong("queries", 0L) }?.coerceAtLeast(1L) ?: 1L
                     Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
                         timeline.forEach { item ->
