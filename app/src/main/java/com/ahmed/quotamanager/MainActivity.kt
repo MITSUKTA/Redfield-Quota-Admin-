@@ -276,6 +276,16 @@ class MainActivity : ComponentActivity() {
     private var firewallLog by mutableStateOf(JSONObject())
     private var systemLogs by mutableStateOf(emptyList<String>())
     private var liveTraffic by mutableStateOf(LiveTrafficMetrics())
+    private var liveDeviceRows by mutableStateOf(emptyList<JSONObject>())
+    private var analyticsDailyUsage by mutableStateOf(emptyList<JSONObject>())
+    private var analyticsDailySince by mutableStateOf("")
+    private var analyticsDailyLoading by mutableStateOf(false)
+    private var analyticsDailyError by mutableStateOf<String?>(null)
+    private var analyticsBrowsing by mutableStateOf<JSONObject?>(null)
+    private var analyticsBrowsingLoading by mutableStateOf(false)
+    private var analyticsBrowsingError by mutableStateOf<String?>(null)
+    private var analyticsSelectedDeviceId by mutableStateOf<Int?>(null)
+    private var analyticsWindowHours by mutableStateOf(168)
     private var dailyUsageHistory by mutableStateOf(emptyList<JSONObject>())
     private var dailyHistoryLoading by mutableStateOf(false)
     private var selectedHistoryDate by mutableStateOf<String?>(null)
@@ -329,6 +339,19 @@ class MainActivity : ComponentActivity() {
                         users = users,
                         portalAccounts = portalAccounts,
                         liveTraffic = liveTraffic,
+                        analyticsDailyUsage = analyticsDailyUsage,
+                        analyticsDailySince = analyticsDailySince,
+                        analyticsDailyLoading = analyticsDailyLoading,
+                        analyticsDailyError = analyticsDailyError,
+                        liveDeviceRows = liveDeviceRows,
+                        analyticsBrowsing = analyticsBrowsing,
+                        analyticsBrowsingLoading = analyticsBrowsingLoading,
+                        analyticsBrowsingError = analyticsBrowsingError,
+                        analyticsSelectedDeviceId = analyticsSelectedDeviceId,
+                        analyticsWindowHours = analyticsWindowHours,
+                        onAnalyticsWindowChange = ::changeAnalyticsWindow,
+                        onAnalyticsDeviceSelect = ::selectAnalyticsDevice,
+                        onRefreshAnalytics = ::loadAnalytics,
                         dailyUsageHistory = dailyUsageHistory,
                         dailyHistoryLoading = dailyHistoryLoading,
                         historyOverview = historyOverview,
@@ -417,7 +440,7 @@ class MainActivity : ComponentActivity() {
                 // Keep telemetry polling lightweight: only refresh while a screen
                 // that displays live traffic is visible, and never toggle the
                 // full-screen busy state or replace the whole dashboard model.
-                if (!authenticated || selectedScreen !in setOf(AppScreen.Overview, AppScreen.Users)) continue
+                if (!authenticated || selectedScreen !in setOf(AppScreen.Overview, AppScreen.Users, AppScreen.Analytics)) continue
                 try {
                     val snapshot = api.getObject("/api/dashboard")
                     updateLiveMetrics(snapshot)
@@ -514,6 +537,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun updateLiveTrafficAnalytics(snapshot: JSONObject) {
+        liveDeviceRows = snapshot.optJSONArray("devices").toObjectList()
         // /api/history/live returns actual rates in bps plus the current device, owner, app and domains.
         val downloadMbps = snapshot.optLong("total_down_bps", 0L).coerceAtLeast(0L).toDouble() / 1_000_000.0
         val uploadMbps = snapshot.optLong("total_up_bps", 0L).coerceAtLeast(0L).toDouble() / 1_000_000.0
@@ -722,6 +746,7 @@ class MainActivity : ComponentActivity() {
             AppScreen.Logs -> loadSystemLogs()
             AppScreen.DailyUsageHistory -> loadDailyUsageHistory()
             AppScreen.UserHistory -> loadUserHistory()
+            AppScreen.Analytics -> loadAnalytics()
             AppScreen.PortalAccounts -> loadPortalAccounts()
             AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> refreshData()
             AppScreen.Themes -> Unit
@@ -741,6 +766,7 @@ class MainActivity : ComponentActivity() {
             AppScreen.PortalAccounts -> loadPortalAccounts()
             AppScreen.Users -> loadPortalAccounts()
             AppScreen.UserHistory -> loadUserHistory()
+            AppScreen.Analytics -> loadAnalytics()
             AppScreen.Overview, AppScreen.Devices, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings, AppScreen.Themes -> Unit
         }
     }
@@ -800,6 +826,53 @@ class MainActivity : ComponentActivity() {
         dailyUserDetails = emptyList()
         dailyUserDetailsError = null
         dailyUserDetailsLoading = false
+    }
+
+    private fun loadAnalytics() {
+        lifecycleScope.launch {
+            analyticsDailyLoading = analyticsDailyUsage.isEmpty()
+            analyticsDailyError = null
+            try {
+                val payload = api.getObject("/api/usage/daily?days=30")
+                val rows = payload.optJSONArray("items") ?: payload.optJSONArray("rows")
+                analyticsDailyUsage = rows.toObjectList()
+                analyticsDailySince = payload.optString("since").ifBlank { payload.optString("start_date") }
+            } catch (e: Exception) {
+                handleAuthError(e)
+                analyticsDailyError = e.message ?: "Could not load daily usage records."
+            } finally {
+                analyticsDailyLoading = false
+            }
+        }
+        loadAnalyticsBrowsing()
+    }
+
+    private fun loadAnalyticsBrowsing() {
+        lifecycleScope.launch {
+            analyticsBrowsingLoading = true
+            analyticsBrowsingError = null
+            analyticsBrowsing = null
+            try {
+                val target = analyticsSelectedDeviceId?.toString() ?: "all"
+                analyticsBrowsing = api.getObject("/api/history/$target/analytics?window=$analyticsWindowHours")
+            } catch (e: Exception) {
+                handleAuthError(e)
+                analyticsBrowsingError = e.message ?: "Could not load DNS browsing analytics."
+            } finally {
+                analyticsBrowsingLoading = false
+            }
+        }
+    }
+
+    private fun selectAnalyticsDevice(deviceId: Int?) {
+        analyticsSelectedDeviceId = deviceId
+        loadAnalyticsBrowsing()
+    }
+
+    private fun changeAnalyticsWindow(hours: Int) {
+        if (hours !in setOf(24, 168, 336) || hours == analyticsWindowHours) return
+        analyticsWindowHours = hours
+        loadAnalyticsBrowsing()
     }
 
     private fun loadFirewall() {
@@ -876,7 +949,7 @@ class MainActivity : ComponentActivity() {
                 devices = d.optJSONArray("devices").toObjectList()
                 users = d.optJSONArray("users").toObjectList()
             }
-            AppScreen.More, AppScreen.Settings, AppScreen.Themes -> Unit
+            AppScreen.More, AppScreen.Settings, AppScreen.Themes, AppScreen.Analytics -> Unit
         }
     }
 
@@ -966,7 +1039,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 private enum class AppScreen(val label: String) {
-    Overview("Overview"), UserHistory("History"), DailyUsageHistory("Usage History"), Devices("Devices"), DeviceSettings("Device Settings"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), PortalAccounts("Quota Accounts"), More("More"), Themes("Themes & Appearance"),
+    Overview("Overview"), UserHistory("History"), DailyUsageHistory("Usage History"), Devices("Devices"), DeviceSettings("Device Settings"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), PortalAccounts("Quota Accounts"), More("More"), Analytics("Monitoring & Analytics"), Themes("Themes & Appearance"),
     Network("Network"), Firewall("Firewall"), Logs("System Logs"), Settings("Settings")
 }
 
@@ -1282,6 +1355,19 @@ private fun MainShell(
     devices: List<JSONObject>,
     users: List<JSONObject>,
     liveTraffic: LiveTrafficMetrics,
+    analyticsDailyUsage: List<JSONObject>,
+    analyticsDailySince: String,
+    analyticsDailyLoading: Boolean,
+    analyticsDailyError: String?,
+    liveDeviceRows: List<JSONObject>,
+    analyticsBrowsing: JSONObject?,
+    analyticsBrowsingLoading: Boolean,
+    analyticsBrowsingError: String?,
+    analyticsSelectedDeviceId: Int?,
+    analyticsWindowHours: Int,
+    onAnalyticsWindowChange: (Int) -> Unit,
+    onAnalyticsDeviceSelect: (Int?) -> Unit,
+    onRefreshAnalytics: () -> Unit,
     portalAccounts: List<JSONObject>,
     dailyUsageHistory: List<JSONObject>,
     dailyHistoryLoading: Boolean,
@@ -1329,7 +1415,7 @@ private fun MainShell(
 ) {
     val selectedUser = users.firstOrNull { it.optInt("id") == selectedUserId }
     val selectedDevice = devices.firstOrNull { it.optInt("id") == selectedDeviceId }
-    BackHandler(enabled = selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
+    BackHandler(enabled = selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.Analytics, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
         onNavigate(when (selected) {
             AppScreen.UserHistory -> AppScreen.Overview
             AppScreen.DailyUsageHistory -> AppScreen.Overview
@@ -1363,7 +1449,7 @@ private fun MainShell(
                     }
                 },
                 navigationIcon = {
-                    if (selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
+                    if (selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.Analytics, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
                         IconButton(onClick = { onNavigate(when (selected) {
                             AppScreen.UserHistory -> AppScreen.Overview
                             AppScreen.DailyUsageHistory -> AppScreen.Overview
@@ -1383,7 +1469,7 @@ private fun MainShell(
             NavigationBar(containerColor = AppSurface) {
                 listOf(AppScreen.Overview, AppScreen.Users, AppScreen.Devices, AppScreen.UserHistory, AppScreen.More).forEach { destination ->
                     NavigationBarItem(
-                        selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.PortalAccounts, AppScreen.Themes) && destination == AppScreen.More),
+                        selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.PortalAccounts, AppScreen.Themes, AppScreen.Analytics) && destination == AppScreen.More),
                         onClick = { onNavigate(destination) },
                         icon = { Icon(destination.icon(), contentDescription = destination.label) },
                         label = { Text(destination.label, fontSize = 10.sp) },
@@ -1411,6 +1497,22 @@ private fun MainShell(
                 label = "screen-transition"
             ) { screen ->
                 when (screen) {
+                    AppScreen.Analytics -> AnalyticsScreen(
+                        dashboard = dashboard,
+                        dailyUsageRows = analyticsDailyUsage,
+                        dailyUsageSince = analyticsDailySince,
+                        dailyUsageLoading = analyticsDailyLoading,
+                        dailyUsageError = analyticsDailyError,
+                        liveDeviceRows = liveDeviceRows,
+                        browsingAnalytics = analyticsBrowsing,
+                        browsingLoading = analyticsBrowsingLoading,
+                        browsingError = analyticsBrowsingError,
+                        selectedDeviceId = analyticsSelectedDeviceId,
+                        windowHours = analyticsWindowHours,
+                        onWindowChange = onAnalyticsWindowChange,
+                        onSelectDevice = onAnalyticsDeviceSelect,
+                        onRefresh = onRefreshAnalytics
+                    )
                     AppScreen.UserHistory -> UserHistoryScreen(
                         usersPayload = historyOverview,
                         loading = historyLoading,
@@ -1452,6 +1554,7 @@ private fun MainShell(
 private fun AppScreen.icon() = when (this) {
     AppScreen.Overview -> Icons.Filled.Dashboard
     AppScreen.UserHistory -> Icons.Filled.History
+    AppScreen.Analytics -> Icons.Filled.History
     AppScreen.DailyUsageHistory -> Icons.Filled.History
     AppScreen.Devices, AppScreen.DeviceSettings -> Icons.Filled.Devices
     AppScreen.Users, AppScreen.UserSettings, AppScreen.PortalAccounts -> Icons.Filled.People
@@ -3342,6 +3445,7 @@ private fun MoreScreen(onNavigate: (AppScreen) -> Unit, onLogout: () -> Unit) {
         QuickAction("Firewall", "Status, recent events and temporary IP bans", Icons.Filled.Shield) { onNavigate(AppScreen.Firewall) }
         QuickAction("System logs", "Review recent server events", Icons.Filled.History) { onNavigate(AppScreen.Logs) }
         QuickAction("Quota accounts", "Create and manage read-only customer app logins", Icons.Filled.People) { onNavigate(AppScreen.PortalAccounts) }
+        QuickAction("Monitoring & Analytics", "Quota forecasts, device rankings and browsing insights", Icons.Filled.History) { onNavigate(AppScreen.Analytics) }
         QuickAction("Themes & Appearance", "Choose the colours used across the whole app", Icons.Filled.Palette) { onNavigate(AppScreen.Themes) }
         QuickAction("Settings", "Server URL and sign-in session", Icons.Filled.Settings) { onNavigate(AppScreen.Settings) }
         OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
