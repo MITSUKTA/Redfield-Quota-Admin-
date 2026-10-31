@@ -360,6 +360,40 @@ private val arabicUiText: Map<String, String> = mapOf(
     "devices" to "أجهزة",
     "users" to "مستخدمون"
 ) + mapOf(
+    "Verify and sign in" to "تحقق وسجّل الدخول",
+    "No quota limit" to "لا يوجد حد للحصة",
+    "Quota exempt" to "مستثنى من الحصة",
+    "Auto quota" to "حصة تلقائية",
+    "Quota limit reached" to "تم الوصول إلى حد الحصة",
+    "Access is blocked" to "تم حظر الوصول",
+    "Unlimited quota" to "حصة غير محدودة",
+    "No quota assigned" to "لم يتم تعيين حصة",
+    "Daily throttle active" to "تخفيض السرعة اليومي نشط",
+    "Daily throttle enabled" to "تخفيض السرعة اليومي مفعّل",
+    "Daily throttle off" to "تخفيض السرعة اليومي متوقف",
+    "Preset managed" to "إدارة تلقائية",
+    "Manual rule" to "قاعدة يدوية",
+    "Saving…" to "جارٍ الحفظ…",
+    "Save network settings" to "حفظ إعدادات الشبكة",
+    "Disable" to "تعطيل",
+    "Enable" to "تفعيل",
+    "Create Quota account" to "إنشاء حساب Quota",
+    "Edit Quota account" to "تعديل حساب Quota",
+    "Initial password (12+ characters)" to "كلمة مرور أولية (12 حرفًا على الأقل)",
+    "New password (optional)" to "كلمة مرور جديدة (اختياري)",
+    "managed accounts" to "حسابات مُدارة",
+    "in billing period" to "في دورة الفوترة",
+    "of ${devices.size} devices" to "من ${devices.size} جهازًا",
+    "No current IP" to "لا يوجد عنوان IP حالي",
+    "Unnamed device" to "جهاز بدون اسم",
+    "Temporary block" to "حظر مؤقت",
+    "No user" to "لا يوجد مستخدم",
+    "User ID" to "معرّف المستخدم",
+    "Device ID" to "معرّف الجهاز",
+    "Top up" to "إضافة رصيد",
+    "Remove device?" to "إزالة الجهاز؟",
+    "Removing this device permanently blacklists its MAC address until it is removed from the server deny list." to "ستؤدي إزالة الجهاز إلى حظر عنوان MAC الخاص به نهائيًا حتى حذفه من قائمة الحظر في الخادم."
+) + mapOf(
     "Quick access" to "وصول سريع",
     "Open a management section" to "افتح أحد أقسام الإدارة",
     "Quota login accounts" to "حسابات دخول Quota",
@@ -1637,7 +1671,7 @@ private fun LoginScreen(
                     if (!errorMessage.isNullOrBlank()) MessagePanel(errorMessage, isError = true)
                     if (!infoMessage.isNullOrBlank()) MessagePanel(infoMessage, isError = false)
                     Button(onClick = { onLogin(url, password, code, rememberPassword) }, enabled = !busy && url.isNotBlank() && password.isNotBlank() && (!requiresTotp || code.length >= 6), modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) {
-                        if (busy) CircularProgressIndicator(Modifier.size(19.dp), strokeWidth = 2.dp, color = Color.White) else Text(if (requiresTotp) "Verify and sign in" else "Sign in", fontWeight = FontWeight.SemiBold)
+                        if (busy) CircularProgressIndicator(Modifier.size(19.dp), strokeWidth = 2.dp, color = Color.White) else Text(uiText(if (requiresTotp) "Verify and sign in" else "Sign in"), fontWeight = FontWeight.SemiBold)
                     }
                     Text(uiText("Connect over your trusted LAN, or use HTTPS for remote access. Plain HTTP does not encrypt credentials in transit."), color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
                 }
@@ -2268,7 +2302,7 @@ private fun DailyUsageHistoryScreen(
                 ) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(shortUsageDate(date), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text(ltrText(shortUsageDate(date)), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Icon(Icons.Filled.ArrowDownward, contentDescription = null, tint = Mint, modifier = Modifier.size(13.dp))
@@ -2448,7 +2482,7 @@ private fun DeviceCard(device: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: 
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(name, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Ink, maxLines = 1)
-                    Text(device.optString("ip").ifBlank { "No current IP" }, color = Muted, fontSize = 12.sp)
+                    Text(ltrText(device.optString("ip").ifBlank { uiText("No current IP") }), color = Muted, fontSize = 12.sp)
                     Text(device.optString("mac"), color = Muted, fontSize = 11.sp)
                     Text(uiText("Tap card to edit settings"), color = Blue, fontSize = 10.sp)
                 }
@@ -2456,7 +2490,7 @@ private fun DeviceCard(device: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: 
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(uiText("${used.fmt()} GB used"), fontSize = 12.sp, color = Ink, fontWeight = FontWeight.SemiBold)
-                Text(if (allowance > 0) "${allowance.fmt()} GB quota" else "No quota limit", fontSize = 12.sp, color = Muted)
+                Text(if (allowance > 0) ltrText("${allowance.fmt()} GB") + " " + uiText("quota") else uiText("No quota limit"), fontSize = 12.sp, color = Muted)
             }
             QuotaProgressBar(percent, modifier = Modifier.fillMaxWidth().height(5.dp), color = if (percent > .9f) Danger else Blue, trackColor = AppTrack)
             val state = device.optString("block_state")
@@ -2713,7 +2747,7 @@ private fun UserCard(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(uiText("${used.fmt()} GB used"), fontSize = 12.sp, color = Ink, fontWeight = FontWeight.SemiBold)
-                Text(if (allowance > 0) "${allowance.fmt()} GB quota" else if (user.optBoolean("exempt_quota")) "Quota exempt" else "Auto quota", fontSize = 12.sp, color = Muted)
+                Text(if (allowance > 0) ltrText("${allowance.fmt()} GB") + " " + uiText("quota") else uiText(if (user.optBoolean("exempt_quota")) "Quota exempt" else "Auto quota"), fontSize = 12.sp, color = Muted)
             }
             if (liveMetrics != null) {
                 // Use native Material icons rather than Unicode arrows: some fonts/encodings
@@ -2725,18 +2759,18 @@ private fun UserCard(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(Icons.Filled.ArrowDownward, contentDescription = "Download speed", tint = Mint, modifier = Modifier.size(15.dp))
-                        Text(liveMetrics.downloadMbps.fmtMbps(), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Text(ltrText(liveMetrics.downloadMbps.fmtMbps()), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                         Text(uiText("Mbps"), color = Muted, fontSize = 9.sp)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(Icons.Filled.ArrowUpward, contentDescription = "Upload speed", tint = Blue, modifier = Modifier.size(15.dp))
-                        Text(liveMetrics.uploadMbps.fmtMbps(), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Text(ltrText(liveMetrics.uploadMbps.fmtMbps()), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                         Text(uiText("Mbps"), color = Muted, fontSize = 9.sp)
                     }
                 }
             }
             QuotaProgressBar(progress, modifier = Modifier.fillMaxWidth().height(5.dp), color = if (progress > .9f) Danger else Blue, trackColor = AppTrack)
-            if (user.optBoolean("blocked", false)) Text(if (user.optBoolean("quota_blocked", false)) "Quota limit reached" else "Access is blocked", color = Amber, fontSize = 12.sp)
+            if (user.optBoolean("blocked", false)) Text(uiText(if (user.optBoolean("quota_blocked", false)) "Quota limit reached" else "Access is blocked"), color = Amber, fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onTopUp, modifier = Modifier.weight(1f), enabled = !user.optBoolean("protected", false)) { Text(uiText("Top up")) }
                 Button(
@@ -2828,7 +2862,7 @@ private fun UserSettingsScreen(
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(uiText("${used.fmt()} GB used"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                    Text(if (allowance > 0) "${allowance.fmt()} GB quota" else if (exemptQuota) "Unlimited quota" else "No quota assigned", fontSize = 12.sp, color = Muted)
+                    Text(if (allowance > 0) ltrText("${allowance.fmt()} GB") + " " + uiText("quota") else uiText(if (exemptQuota) "Unlimited quota" else "No quota assigned"), fontSize = 12.sp, color = Muted)
                 }
                 QuotaProgressBar(
                     quotaPercent, modifier = Modifier.fillMaxWidth().height(5.dp),
@@ -2836,7 +2870,7 @@ private fun UserSettingsScreen(
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(if (appArabicLanguageState.value) "استهلاك اليوم: " + ltrText("${todayUsed.fmt()} GB") else "Today: " + ltrText("${todayUsed.fmt()} GB"), color = Muted, fontSize = 11.sp)
-                    Text(if (user.optBoolean("today_throttled", false)) "Daily throttle active" else if (throttleEnabled) "Daily throttle enabled" else "Daily throttle off", color = if (user.optBoolean("today_throttled", false)) Amber else Muted, fontSize = 11.sp)
+                    Text(uiText(if (user.optBoolean("today_throttled", false)) "Daily throttle active" else if (throttleEnabled) "Daily throttle enabled" else "Daily throttle off"), color = if (user.optBoolean("today_throttled", false)) Amber else Muted, fontSize = 11.sp)
                 }
             }
         }
@@ -2912,7 +2946,7 @@ private fun UserSettingsScreen(
                         }
                         Spacer(Modifier.width(9.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(device.optString("name").ifBlank { "Unnamed device" }, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Ink)
+                            Text(uiText(device.optString("name").ifBlank { "Unnamed device" }), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Ink)
                             Text(uiText("${device.optString(")ip").ifBlank { "No IP" }} · ${device.optString("mac")}", color = Muted, fontSize = 10.sp)
                         }
                         StatusPill(if (device.optBoolean("connected", false)) "ONLINE" else "OFFLINE", if (device.optBoolean("connected", false)) Mint else Muted)
@@ -2985,7 +3019,7 @@ private fun DnsScreen(rules: List<JSONObject>, busy: Boolean, onAction: (String,
                             }, enabled = !busy)
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (rule.optString("source").startsWith("preset:")) "Preset managed" else "Manual rule", color = Muted, fontSize = 11.sp)
+                            Text(uiText(if (rule.optString("source").startsWith("preset:")) "Preset managed" else "Manual rule"), color = Muted, fontSize = 11.sp)
                             TextButton(onClick = {
                                 val id = rule.optInt("id")
                                 onAction("DNS rule deleted.", true) { apiDeleteCompat("/api/dns/rules/$id") }
@@ -3035,7 +3069,7 @@ private fun NetworkScreen(network: JSONObject, busy: Boolean, onSave: (JSONObjec
             val down = download.toDoubleOrNull(); val up = upload.toDoubleOrNull(); val lanRate = lan.toDoubleOrNull()
             if (down == null || up == null || lanRate == null || down < 0 || up < 0 || lanRate < 0) return@Button
             onSave(JSONObject().put("enabled", shapingEnabled).put("total_down_mbps", down).put("total_up_mbps", up).put("lan_rate_mbps", lanRate).put("vpn_share", vpnShare).put("decline_random_macs", declineRandom))
-        }, modifier = Modifier.fillMaxWidth().height(50.dp), enabled = !busy, shape = RoundedCornerShape(14.dp)) { Text(if (busy) "Saving…" else "Save network settings") }
+        }, modifier = Modifier.fillMaxWidth().height(50.dp), enabled = !busy, shape = RoundedCornerShape(14.dp)) { Text(uiText(if (busy) "Saving…" else "Save network settings")) }
         Text(uiText("Rate limits are applied by the server. Changes can affect all connected devices."), color = Muted, fontSize = 12.sp)
     }
 }
@@ -3135,7 +3169,7 @@ private fun PortalAccountsScreen(
                                         apiPatchCompat("/api/portal/accounts/$id", JSONObject().put("enabled", !enabled))
                                     }
                                 }, enabled = !busy) {
-                                    Text(if (enabled) "Disable" else "Enable")
+                                    Text(uiText(if (enabled) "Disable" else "Enable"))
                                 }
                                 Spacer(Modifier.weight(1f))
                                 TextButton(onClick = { deleteAccount = account }, enabled = !busy) {
@@ -3279,7 +3313,7 @@ private fun PortalAccountDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (account == null) "Create Quota account" else "Edit Quota account") },
+        title = { Text(uiText(if (account == null) "Create Quota account" else "Edit Quota account")) },
         text = {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
@@ -3296,7 +3330,7 @@ private fun PortalAccountDialog(
                     value = password,
                     onValueChange = { password = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text(if (account == null) "Initial password (12+ characters)" else "New password (optional)") },
+                    label = { Text(uiText(if (account == null) "Initial password (12+ characters)" else "New password (optional)")) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
@@ -3371,7 +3405,7 @@ private fun PortalAccountDialog(
             TextButton(
                 onClick = { if (canSave) onSave(username.trim(), password, selectedUserId, enabled, rescueGb!!) },
                 enabled = canSave
-            ) { Text(if (account == null) "Create" else "Save") }
+            ) { Text(uiText(if (account == null) "Create" else "Save")) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(uiText("Cancel")) } }
     )
@@ -3771,7 +3805,7 @@ private fun FirewallScreen(firewall: JSONObject, firewallLog: JSONObject, busy: 
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(address, fontWeight = FontWeight.SemiBold, color = Ink)
-                        Text(ban.optString("reason", "Temporary block"), color = Muted, fontSize = 11.sp)
+                        Text(uiText(ban.optString("reason", "Temporary block")), color = Muted, fontSize = 11.sp)
                     }
                     TextButton(onClick = { onAction("IP unbanned.", true) { apiPostCompat("/api/firewall/unban", JSONObject().put("ip", address)) } }, enabled = !busy) { Text(uiText("Unban")) }
                 }
@@ -3947,7 +3981,7 @@ private fun AddDnsRuleDialog(onDismiss: () -> Unit, onAdd: (String, String, Stri
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("global", "user", "device").forEach { value -> FilterChip(selected = scope == value, onClick = { scope = value }, label = { Text(value.replaceFirstChar { it.uppercase() }) }) }
             }
-            if (scope != "global") OutlinedTextField(scopeId, { scopeId = it.filter(Char::isDigit) }, label = { Text(if (scope == "user") "User ID" else "Device ID") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            if (scope != "global") OutlinedTextField(scopeId, { scopeId = it.filter(Char::isDigit) }, label = { Text(uiText(if (scope == "user") "User ID" else "Device ID")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
         }
     }, confirmButton = {
         TextButton(onClick = { onAdd(domain.trim(), action, scope, if (scope == "global") null else scopeId.toIntOrNull()) }, enabled = domain.isNotBlank() && (scope == "global" || scopeId.toIntOrNull() != null)) { Text(uiText("Add rule")) }
