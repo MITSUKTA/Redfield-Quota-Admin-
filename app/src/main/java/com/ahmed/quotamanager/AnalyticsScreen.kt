@@ -152,7 +152,22 @@ private fun ForecastMetric(label: String, value: String) {
 
 @Composable
 private fun DailyUsageTrendCard(rows: List<JSONObject>, loading: Boolean, error: String?) {
-    val recent = rows.sortedBy { it.optString("date") }.takeLast(7)
+    // Build seven consecutive calendar-day rows. The API omits zero-usage dates,
+    // so add explicit zeroes instead of showing fewer than seven bars.
+    val rowsByDate = rows.associateBy { it.optString("date") }
+    val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val calendar = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 12)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+        add(Calendar.DAY_OF_YEAR, -6)
+    }
+    val recent = (0 until 7).map {
+        val date = dateFormat.format(calendar.time)
+        calendar.add(Calendar.DAY_OF_YEAR, 1)
+        rowsByDate[date] ?: JSONObject().put("date", date).put("total_bytes", 0L)
+    }
     val amounts = recent.map { it.dailyUsageGb() }
     val maxGb = amounts.maxOrNull()?.coerceAtLeast(0.01) ?: 0.01
 
