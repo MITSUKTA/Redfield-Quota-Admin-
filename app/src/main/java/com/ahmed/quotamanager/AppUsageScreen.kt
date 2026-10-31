@@ -54,10 +54,9 @@ internal fun AppUsageScreen(
     val topLevelDevices = live?.optJSONArray("devices").toObjects()
     val selectedDeviceData = topLevelDevices.firstOrNull { it.optInt("id") == selectedDeviceId }
     val top = selectedDeviceData ?: live?.optJSONObject("top_consumer") ?: JSONObject()
-    val activeApp = top.optJSONObject("active_app") ?: JSONObject()
-    val appName = activeApp.optString("name").ifBlank { "Live traffic" }
-    val appCategory = activeApp.optString("category").ifBlank { "Observed destinations" }
-    val appIcon = activeApp.optString("icon").ifBlank { "activity" }
+    val appName = if (selectedDeviceData == null && live != null) "All managed devices"
+        else selectedDeviceData?.optString("name")?.ifBlank { "Selected device" } ?: "Live traffic"
+    val appCategory = "Observed destinations"
     val totalDown = if (selectedDeviceData != null) top.optLong("down_bps", 0L).coerceAtLeast(0L)
         else live?.optLong("total_down_bps", 0L)?.coerceAtLeast(0L) ?: 0L
     val totalUp = if (selectedDeviceData != null) top.optLong("up_bps", 0L).coerceAtLeast(0L)
@@ -148,9 +147,7 @@ internal fun AppUsageScreen(
         UsageCard {
             Text("Current network activity", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             Text(appName, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 19.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                UsagePill(appCategory)
-            }
+            UsagePill(appCategory)
             Text(
                 top.optString("name").ifBlank { "No active top-consumer device" } +
                     top.optString("user_name").takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
