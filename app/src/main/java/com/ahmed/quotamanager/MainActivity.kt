@@ -314,15 +314,6 @@ class MainActivity : ComponentActivity() {
                 try {
                     val snapshot = api.getObject("/api/dashboard")
                     updateLiveMetrics(snapshot)
-                    // Use the same live-flow endpoint as the web monitor for owner, app and rates.
-                    try {
-                        updateLiveTrafficAnalytics(api.getObject("/api/history/live"))
-                    } catch (liveError: Exception) {
-                        if (liveError is ApiException && liveError.statusCode == 401) {
-                            handleAuthError(liveError)
-                        }
-                        // Keep the last known activity tile if analytics is temporarily unavailable.
-                    }
                 } catch (e: Exception) {
                     // Normal transient failures should not disrupt the visible screen.
                     // ApiClient retries once after automatic re-authentication; if that
