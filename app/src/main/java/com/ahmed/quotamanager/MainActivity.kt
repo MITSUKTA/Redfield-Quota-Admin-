@@ -740,6 +740,7 @@ class MainActivity : ComponentActivity() {
             AppScreen.UserHistory -> loadUserHistory()
             AppScreen.Analytics -> loadAnalytics()
             AppScreen.AppUsage -> loadAppUsage()
+            AppScreen.AppUsage -> loadAppUsage()
             AppScreen.PortalAccounts -> loadPortalAccounts()
             AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> refreshData()
             AppScreen.Themes -> Unit
@@ -1402,7 +1403,7 @@ private fun MainShell(
 ) {
     val selectedUser = users.firstOrNull { it.optInt("id") == selectedUserId }
     val selectedDevice = devices.firstOrNull { it.optInt("id") == selectedDeviceId }
-    BackHandler(enabled = selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.Analytics, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
+    BackHandler(enabled = selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.Analytics, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes, AppScreen.AppUsage)) {
         onNavigate(when (selected) {
             AppScreen.UserHistory -> AppScreen.Overview
             AppScreen.DailyUsageHistory -> AppScreen.Overview
@@ -1456,7 +1457,7 @@ private fun MainShell(
             NavigationBar(containerColor = AppSurface) {
                 listOf(AppScreen.Overview, AppScreen.Users, AppScreen.Devices, AppScreen.UserHistory, AppScreen.More).forEach { destination ->
                     NavigationBarItem(
-                        selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.PortalAccounts, AppScreen.Themes, AppScreen.Analytics) && destination == AppScreen.More),
+                        selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.PortalAccounts, AppScreen.Themes, AppScreen.Analytics, AppScreen.AppUsage) && destination == AppScreen.More),
                         onClick = { onNavigate(destination) },
                         icon = { Icon(destination.icon(), contentDescription = destination.label) },
                         label = { Text(destination.label, fontSize = 10.sp) },
