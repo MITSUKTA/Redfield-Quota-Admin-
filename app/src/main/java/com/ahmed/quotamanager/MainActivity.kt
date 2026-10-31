@@ -841,7 +841,7 @@ class MainActivity : ComponentActivity() {
         appUsageUserFilterId = userId
         appUsageDeviceFilterId = deviceId
         lifecycleScope.launch {
-            appUsageLoading = appUsageData == null
+            appUsageLoading = true
             appUsageError = null
             try {
                 appUsageData = api.getObject(appUsageEndpoint())
