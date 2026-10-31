@@ -165,9 +165,10 @@ internal fun AppUsageScreen(
         }
 
         UsageCard {
+            val recentSitesFallback = destinations.isEmpty() && recentSites.isNotEmpty()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(if (selectedDevice == null) "Top destinations" else "Device destinations", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text(if (showDnsFallback) "Last 5 min · DNS" else "Live sample", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
+                Text(if (showDnsFallback || recentSitesFallback) "Last 5 min · DNS" else "Live sample", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
             }
             when {
                 loading && live == null -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -179,18 +180,19 @@ internal fun AppUsageScreen(
                     val label = item.optString("domain").ifBlank { item.optString("name").ifBlank { "Unknown destination" } }
                     val up = item.optLong("up_bps", 0L).coerceAtLeast(0L)
                     val down = item.optLong("down_bps", 0L).coerceAtLeast(0L)
+                    val dnsOnlyRow = destinations.isEmpty() && (recentSitesFallback || showDnsFallback)
                     val share = ((up + down).toDouble() / maxRate.toDouble()).toFloat().coerceIn(0f, 1f)
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(label, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                if (showDnsFallback) "${item.optLong("hits", 0L)} lookups" else formatRate(up + down),
+                                if (dnsOnlyRow) "${item.optLong("hits", 0L)} lookups" else formatRate(up + down),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 10.sp
                             )
                         }
-                        val rowProgress = if (showDnsFallback) {
+                        val rowProgress = if (dnsOnlyRow) {
                             val maxHits = activityRows.maxOfOrNull { it.optLong("hits", 0L) }?.coerceAtLeast(1L) ?: 1L
                             (item.optLong("hits", 0L).toFloat() / maxHits.toFloat()).coerceIn(0f, 1f)
                         } else share
@@ -200,7 +202,7 @@ internal fun AppUsageScreen(
                             }
                         }
                         Text(
-                            if (showDnsFallback) "Domain lookups · not measured traffic" else "↓ ${formatRate(down)}   ↑ ${formatRate(up)}",
+                            if (dnsOnlyRow) "Domain lookups · not measured traffic" else "↓ ${formatRate(down)}   ↑ ${formatRate(up)}",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 9.sp
                         )
