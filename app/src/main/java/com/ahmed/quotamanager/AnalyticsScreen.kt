@@ -77,7 +77,7 @@ internal fun AnalyticsScreen(
         DailyUsageTrendCard(dailyUsageRows, dailyUsageLoading, dailyUsageError, isArabic)
 
         AnalyticsSectionTitle(if (isArabic) "تحليل الأجهزة" else "Device intelligence", if (isArabic) "ترتيب الأجهزة حسب الاستهلاك المقاس خلال دورة الباقة الحالية" else "Ranked by metered usage in the current quota period")
-        DeviceRankingCard(devices, users)
+        DeviceRankingCard(devices, users, isArabic)
 
         Spacer(Modifier.height(4.dp))
     }
@@ -104,7 +104,9 @@ private fun QuotaForecastCard(bundle: JSONObject, dailyRows: List<JSONObject>, d
                     Text(if (isArabic) "التوقع الذكي للباقة" else "Smart quota prediction", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(if (isArabic) "دورة الفاتورة الحالية" else "Current billing period", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                 }
-                Text((progress * 100).toInt().toString() + "%", color = accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Text((progress * 100).toInt().toString() + "%", color = accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
             }
             Box(Modifier.fillMaxWidth().height(9.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
                 Box(Modifier.fillMaxWidth(progress).height(9.dp).clip(CircleShape).background(accent))
@@ -153,7 +155,9 @@ private fun QuotaForecastCard(bundle: JSONObject, dailyRows: List<JSONObject>, d
 private fun ForecastMetric(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
-        Text(value, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Text(value, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        }
     }
 }
 
@@ -294,11 +298,12 @@ private fun DailyUsageTrendCard(rows: List<JSONObject>, loading: Boolean, error:
 @Composable
 private fun DeviceRankingCard(
     devices: List<JSONObject>,
-    users: Map<Int, JSONObject>
+    users: Map<Int, JSONObject>,
+    isArabic: Boolean
 ) {
     val ranked = devices.sortedByDescending { it.optDouble("device_used_gb", 0.0) }
     if (ranked.isEmpty()) {
-        EmptyAnalyticsCard("No managed devices were returned by the server.")
+        EmptyAnalyticsCard(if (isArabic) "لم يُرجع الخادم أي أجهزة مُدارة." else "No managed devices were returned by the server.")
         return
     }
 
@@ -314,7 +319,7 @@ private fun DeviceRankingCard(
                 val id = device.optInt("id")
                 val user = users[device.optInt("user_id")]
                 val name = device.optString("name")
-                    .ifBlank { device.optString("vendor").ifBlank { "Device " + id } }
+                    .ifBlank { device.optString("vendor").ifBlank { (if (isArabic) "جهاز " else "Device ") + id } }
                 val used = device.optDouble("device_used_gb", 0.0).coerceAtLeast(0.0)
                 val userUsed = user?.optDouble("used_gb", device.optDouble("used_gb", 0.0))
                     ?: device.optDouble("used_gb", 0.0)
@@ -347,7 +352,7 @@ private fun DeviceRankingCard(
                         )
                         Text(
                             user?.optString("name").orEmpty()
-                                .ifBlank { device.optString("user_name").ifBlank { "Unassigned user" } },
+                                .ifBlank { device.optString("user_name").ifBlank { if (isArabic) "غير منسوب لمستخدم" else "Unassigned user" } },
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 10.sp,
                             maxLines = 1,
@@ -358,19 +363,21 @@ private fun DeviceRankingCard(
                         horizontalAlignment = Alignment.End,
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Text(
-                            used.fmtAnalytics() + " GB",
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            maxLines = 1
-                        )
-                        Text(
-                            share.fmtAnalytics() + "% of user usage",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 9.sp,
-                            maxLines = 1
-                        )
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Text(
+                                used.fmtAnalytics() + " GB",
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                maxLines = 1
+                            )
+                            Text(
+                                share.fmtAnalytics() + (if (isArabic) "% من استهلاك المستخدم" else "% of user usage"),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 9.sp,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
                 if (index != ranked.take(12).lastIndex) {
@@ -378,7 +385,7 @@ private fun DeviceRankingCard(
                 }
             }
             Text(
-                "Ranked by each device's metered internet usage during the current quota period.",
+                if (isArabic) "مرتبة حسب استهلاك الإنترنت المسجل لكل جهاز خلال دورة الباقة الحالية." else "Ranked by each device's metered internet usage during the current quota period.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 9.sp,
                 lineHeight = 13.sp,
