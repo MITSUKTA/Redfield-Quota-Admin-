@@ -55,15 +55,15 @@ internal fun AppUsageScreen(
     val selectedDeviceData = topLevelDevices.firstOrNull { it.optInt("id") == selectedDeviceId }
     val top = selectedDeviceData ?: live?.optJSONObject("top_consumer") ?: JSONObject()
     val activeApp = top.optJSONObject("active_app") ?: JSONObject()
-    val appName = activeApp.optString("name").ifBlank { "No classified app right now" }
-    val appCategory = activeApp.optString("category").ifBlank { "Waiting for network activity" }
+    val appName = activeApp.optString("name").ifBlank { "Live traffic" }
+    val appCategory = activeApp.optString("category").ifBlank { "Observed destinations" }
     val appIcon = activeApp.optString("icon").ifBlank { "activity" }
     val totalDown = if (selectedDeviceData != null) top.optLong("down_bps", 0L).coerceAtLeast(0L)
         else live?.optLong("total_down_bps", 0L)?.coerceAtLeast(0L) ?: 0L
     val totalUp = if (selectedDeviceData != null) top.optLong("up_bps", 0L).coerceAtLeast(0L)
         else live?.optLong("total_up_bps", 0L)?.coerceAtLeast(0L) ?: 0L
-    val destinations = (top.optJSONArray("destinations") ?: top.optJSONArray("top_destinations")).toObjects()
-    val recentDomains = top.optJSONArray("recent_domains").toStrings()
+    val destinations = (top.optJSONArray("top_destinations") ?: top.optJSONArray("destinations")).toObjects()
+    val recentDomains = (top.optJSONArray("recent_domains") ?: top.optJSONArray("recent_sites")).toStrings()
     val activityRows = destinations.ifEmpty {
         recentDomains.map { JSONObject().put("domain", it).put("up_bps", 0L).put("down_bps", 0L) }
     }
@@ -78,7 +78,7 @@ internal fun AppUsageScreen(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("App Usage", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 21.sp)
-                Text("Live application and destination activity across managed devices", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                Text("Live network usage by device and destination", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
             Surface(
                 Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onRefresh),
@@ -102,7 +102,7 @@ internal fun AppUsageScreen(
                 Icon(Icons.Filled.Apps, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Live view · rates and current activity. Historical MB/GB per app requires a period-based application-usage API on the server.",
+                    "Live view · current device traffic and recently contacted destinations. This is not historical MB/GB per app.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 10.sp,
                     lineHeight = 14.sp
@@ -166,7 +166,7 @@ internal fun AppUsageScreen(
 
         UsageCard {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(if (selectedDevice == null) "Top destinations" else "Selected device", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(if (selectedDevice == null) "Top destinations" else "Device destinations", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 Text("Live sample", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
             }
             when {
