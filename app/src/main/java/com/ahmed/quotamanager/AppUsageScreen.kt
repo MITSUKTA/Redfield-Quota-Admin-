@@ -368,7 +368,7 @@ private fun formatAppBytes(value: Long): String {
         amount /= 1024.0
         unit++
     }
-    val decimals = if (unit <= 1) 0 else 1
+    val decimals = when (unit) { 0 -> 0; 3 -> 2; else -> 1 }
     return String.format(Locale.US, "%." + decimals + "f %s", amount, units[unit])
 }
 
