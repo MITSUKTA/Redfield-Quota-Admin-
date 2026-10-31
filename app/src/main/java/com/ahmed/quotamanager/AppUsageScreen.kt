@@ -3,8 +3,6 @@ package com.ahmed.quotamanager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,14 +23,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.Locale
 
 /**
  * Native presentation for the server's /api/history/live response.
@@ -56,7 +52,6 @@ internal fun AppUsageScreen(
     val top = selectedDeviceData ?: live?.optJSONObject("top_consumer") ?: JSONObject()
     val appName = if (selectedDeviceData == null && live != null) "All managed devices"
         else selectedDeviceData?.optString("name")?.ifBlank { "Selected device" } ?: "Live traffic"
-    val appCategory = "Observed destinations"
     val totalDown = if (selectedDeviceData != null) top.optLong("down_bps", 0L).coerceAtLeast(0L)
         else live?.optLong("total_down_bps", 0L)?.coerceAtLeast(0L) ?: 0L
     val totalUp = if (selectedDeviceData != null) top.optLong("up_bps", 0L).coerceAtLeast(0L)
@@ -147,7 +142,7 @@ internal fun AppUsageScreen(
         UsageCard {
             Text("Current network activity", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             Text(appName, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 19.sp)
-            UsagePill(appCategory)
+            UsagePill("Observed destinations")
             Text(
                 top.optString("name").ifBlank { "No active top-consumer device" } +
                     top.optString("user_name").takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
@@ -243,7 +238,7 @@ private fun RateMetric(label: String, bps: Long) {
 
 private fun formatRate(value: Long): String {
     val mbps = value.coerceAtLeast(0L).toDouble() / 1_000_000.0
-    return String.format(Locale.US, "%.2f Mbps", mbps)
+    return String.format(java.util.Locale.US, "%.2f Mbps", mbps)
 }
 
 private fun JSONArray?.toObjects(): List<JSONObject> {
