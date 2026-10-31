@@ -63,9 +63,13 @@ internal fun AppUsageScreen(
     val totalUp = if (selectedDeviceData != null) top.optLong("up_bps", 0L).coerceAtLeast(0L)
         else live?.optLong("total_up_bps", 0L)?.coerceAtLeast(0L) ?: 0L
     val destinations = (top.optJSONArray("top_destinations") ?: top.optJSONArray("destinations")).toObjects()
-    val recentDomains = (top.optJSONArray("recent_domains") ?: top.optJSONArray("recent_sites")).toStrings()
-    val activityRows = destinations.ifEmpty {
-        recentDomains.map { JSONObject().put("domain", it).put("up_bps", 0L).put("down_bps", 0L) }
+    val recentSites = top.optJSONArray("recent_sites").toObjects()
+    val recentDomains = top.optJSONArray("recent_domains").toStrings()
+    val showDnsFallback = destinations.isEmpty() && (recentSites.isNotEmpty() || recentDomains.isNotEmpty())
+    val activityRows = when {
+        destinations.isNotEmpty() -> destinations
+        recentSites.isNotEmpty() -> recentSites
+        else -> recentDomains.map { JSONObject().put("domain", it).put("up_bps", 0L).put("down_bps", 0L) }
     }
     val maxRate = activityRows.maxOfOrNull {
         it.optLong("up_bps", 0L).coerceAtLeast(0L) + it.optLong("down_bps", 0L).coerceAtLeast(0L)
@@ -146,7 +150,6 @@ internal fun AppUsageScreen(
             Text(appName, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 19.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                 UsagePill(appCategory)
-                UsagePill(appIcon.replaceFirstChar { it.uppercase(Locale.US) })
             }
             Text(
                 top.optString("name").ifBlank { "No active top-consumer device" } +
@@ -167,7 +170,7 @@ internal fun AppUsageScreen(
         UsageCard {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(if (selectedDevice == null) "Top destinations" else "Device destinations", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text("Live sample", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
+                Text(if (showDnsFallback) "Last 5 min · DNS" else "Live sample", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
             }
             when {
                 loading && live == null -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -184,12 +187,26 @@ internal fun AppUsageScreen(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(label, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             Spacer(Modifier.width(8.dp))
-                            Text(formatRate(up + down), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                            Text(
+                                if (showDnsFallback) "${item.optLong("hits", 0L)} lookups" else formatRate(up + down),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 10.sp
+                            )
                         }
+                        val rowProgress = if (showDnsFallback) {
+                            val maxHits = activityRows.maxOfOrNull { it.optLong("hits", 0L) }?.coerceAtLeast(1L) ?: 1L
+                            (item.optLong("hits", 0L).toFloat() / maxHits.toFloat()).coerceIn(0f, 1f)
+                        } else share
                         Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                            Box(Modifier.fillMaxWidth(share).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                            if (rowProgress > 0f) {
+                                Box(Modifier.fillMaxWidth(rowProgress).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                            }
                         }
-                        Text("↓ ${formatRate(down)}   ↑ ${formatRate(up)}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
+                        Text(
+                            if (showDnsFallback) "Domain lookups · not measured traffic" else "↓ ${formatRate(down)}   ↑ ${formatRate(up)}",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 9.sp
+                        )
                     }
                     if (index != activityRows.take(12).lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .3f))
                 }
