@@ -51,15 +51,17 @@ internal fun AppUsageScreen(
 ) {
     var selectedDeviceId by remember { mutableStateOf<Int?>(null) }
     val selectedDevice = devices.firstOrNull { it.optInt("id") == selectedDeviceId }
-    val top = live?.optJSONObject("top_consumer") ?: JSONObject()
+    val topLevelDevices = live?.optJSONArray("devices").toObjects()
+    val selectedDeviceData = topLevelDevices.firstOrNull { it.optInt("id") == selectedDeviceId }
+    val top = selectedDeviceData ?: live?.optJSONObject("top_consumer") ?: JSONObject()
     val activeApp = top.optJSONObject("active_app") ?: JSONObject()
     val appName = activeApp.optString("name").ifBlank { "No classified app right now" }
     val appCategory = activeApp.optString("category").ifBlank { "Waiting for network activity" }
     val appIcon = activeApp.optString("icon").ifBlank { "activity" }
-    val totalDown = live?.optLong("total_down_bps", 0L)?.coerceAtLeast(0L) ?: 0L
-    val totalUp = live?.optLong("total_up_bps", 0L)?.coerceAtLeast(0L) ?: 0L
-    val deviceDown = top.optLong("down_bps", 0L).coerceAtLeast(0L)
-    val deviceUp = top.optLong("up_bps", 0L).coerceAtLeast(0L)
+    val totalDown = if (selectedDeviceData != null) top.optLong("down_bps", 0L).coerceAtLeast(0L)
+        else live?.optLong("total_down_bps", 0L)?.coerceAtLeast(0L) ?: 0L
+    val totalUp = if (selectedDeviceData != null) top.optLong("up_bps", 0L).coerceAtLeast(0L)
+        else live?.optLong("total_up_bps", 0L)?.coerceAtLeast(0L) ?: 0L
     val destinations = (top.optJSONArray("destinations") ?: top.optJSONArray("top_destinations")).toObjects()
     val recentDomains = top.optJSONArray("recent_domains").toStrings()
     val activityRows = destinations.ifEmpty {
