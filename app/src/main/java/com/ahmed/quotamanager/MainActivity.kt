@@ -97,6 +97,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
@@ -128,6 +131,7 @@ private val appDarkModeState = mutableStateOf(true)
 private val appPaletteIdState = mutableStateOf("cobalt")
 private val appBackgroundEffectIdState = mutableStateOf("mesh")
 private val appQuotaGaugeStyleState = mutableStateOf("digital")
+private val appArabicLanguageState = mutableStateOf(false)
 private val backgroundEffectIds = setOf("mesh", "dust", "rain", "orbs", "off")
 private val quotaGaugeStyleIds = setOf("needle", "digital", "horizon")
 
@@ -257,6 +261,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var api: ApiClient
 
     private var serverUrl by mutableStateOf(DEFAULT_SERVER_URL)
+    private var isArabic by mutableStateOf(false)
     private var checkingSession by mutableStateOf(true)
     private var authenticated by mutableStateOf(false)
     private var busy by mutableStateOf(false)
@@ -296,6 +301,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("quota_manager_native", Context.MODE_PRIVATE)
+        isArabic = prefs.getBoolean("language_ar", false)
+        appArabicLanguageState.value = isArabic
         appDarkModeState.value = prefs.getBoolean("dark_mode", true)
         appPaletteIdState.value = prefs.getString("theme_palette", "cobalt")
             ?.takeIf { id -> appPalettes.any { it.id == id } } ?: "cobalt"
@@ -311,6 +318,7 @@ class MainActivity : ComponentActivity() {
         activeApiForComposable = api
         setContent {
             NativeTheme(darkMode = appDarkModeState.value) {
+                CompositionLocalProvider(LocalLayoutDirection provides if (appArabicLanguageState.value) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 if (checkingSession) {
                     StartupScreen()
                 } else if (!authenticated) {
@@ -354,6 +362,12 @@ class MainActivity : ComponentActivity() {
                         selectedUserId = selectedUserId,
                         selectedDeviceId = selectedDeviceId,
                         darkMode = appDarkModeState.value,
+                        isArabic = appArabicLanguageState.value,
+                        onLanguageChange = { arabic ->
+                            isArabic = arabic
+                            appArabicLanguageState.value = arabic
+                            prefs.edit().putBoolean("language_ar", arabic).apply()
+                        },
                         themeId = appPaletteIdState.value,
                         onThemeChange = { id ->
                             if (appPalettes.any { it.id == id }) {
@@ -401,6 +415,7 @@ class MainActivity : ComponentActivity() {
                         onLogout = ::logout,
                         onClearMessage = { errorMessage = null; infoMessage = null }
                     )
+                }
                 }
             }
         }
@@ -1008,8 +1023,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 private enum class AppScreen(val label: String) {
-    Overview("Overview"), UserHistory("History"), DailyUsageHistory("Usage History"), Devices("Devices"), DeviceSettings("Device Settings"), Users("Users"), UserSettings("User Settings"), DNS("DNS"), PortalAccounts("Quota Accounts"), More("More"), Analytics("Monitoring & Analytics"), Themes("Themes & Appearance"),
-    Network("Network"), Firewall("Firewall"), Logs("System Logs"), Settings("Settings")
+    Overview(if (appArabicLanguageState.value) "الرئيسية" else "Overview"), UserHistory(if (appArabicLanguageState.value) "السجل" else "History"), DailyUsageHistory(if (appArabicLanguageState.value) "سجل الاستهلاك" else "Usage History"), Devices(if (appArabicLanguageState.value) "الأجهزة" else "Devices"), DeviceSettings(if (appArabicLanguageState.value) "إعدادات الجهاز" else "Device Settings"), Users(if (appArabicLanguageState.value) "المستخدمون" else "Users"), UserSettings(if (appArabicLanguageState.value) "إعدادات المستخدم" else "User Settings"), DNS(if (appArabicLanguageState.value) "DNS" else "DNS"), PortalAccounts(if (appArabicLanguageState.value) "حسابات Quota" else "Quota Accounts"), More(if (appArabicLanguageState.value) "المزيد" else "More"), Analytics(if (appArabicLanguageState.value) "المراقبة والتحليلات" else "Monitoring & Analytics"), Themes(if (appArabicLanguageState.value) "المظهر والألوان" else "Themes & Appearance"),
+    Network(if (appArabicLanguageState.value) "الشبكة" else "Network"), Firewall(if (appArabicLanguageState.value) "جدار الحماية" else "Firewall"), Logs(if (appArabicLanguageState.value) "سجلات النظام" else "System Logs"), Settings(if (appArabicLanguageState.value) "الإعدادات" else "Settings")
 }
 
 private class ApiException(val statusCode: Int, message: String) : IOException(message)
@@ -1346,6 +1361,8 @@ private fun MainShell(
     selectedUserId: Int?,
     selectedDeviceId: Int?,
     darkMode: Boolean,
+    isArabic: Boolean,
+    onLanguageChange: (Boolean) -> Unit,
     themeId: String,
     onThemeChange: (String) -> Unit,
     backgroundEffectId: String,
@@ -1496,7 +1513,7 @@ private fun MainShell(
                     AppScreen.PortalAccounts -> PortalAccountsScreen(portalAccounts, users, busy, onAction)
                     AppScreen.Firewall -> FirewallScreen(firewall, firewallLog, busy, onAction)
                     AppScreen.Logs -> LogsScreen(systemLogs)
-                    AppScreen.Settings -> SettingsScreen(serverUrl, busy, onSaveServer, darkMode, onDarkModeChange, onLogout)
+                    AppScreen.Settings -> SettingsScreen(serverUrl, busy, onSaveServer, darkMode, onDarkModeChange, isArabic, onLanguageChange, onLogout)
                 }
             }
             }
@@ -3473,26 +3490,94 @@ private fun LogsScreen(lines: List<String>) {
 }
 
 @Composable
-private fun SettingsScreen(serverUrl: String, busy: Boolean, onSaveServer: (String) -> Unit, darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit, onLogout: () -> Unit) {
+private fun SettingsScreen(
+    serverUrl: String,
+    busy: Boolean,
+    onSaveServer: (String) -> Unit,
+    darkMode: Boolean,
+    onDarkModeChange: (Boolean) -> Unit,
+    isArabic: Boolean,
+    onLanguageChange: (Boolean) -> Unit,
+    onLogout: () -> Unit
+) {
     var url by remember(serverUrl) { mutableStateOf(serverUrl) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        SettingsCard("Appearance", "Customize the app theme. Your choice is saved on this device.") {
-            SwitchRow("Dark mode", "Use a dark interface across the entire app.", darkMode, onDarkModeChange)
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        SettingsCard(if (isArabic) "المظهر واللغة" else "Appearance & language",
+            if (isArabic) "خصص شكل التطبيق واللغة المستخدمة في جميع الشاشات." else "Customize the app theme and language across all screens.") {
+            SwitchRow(
+                if (isArabic) "الوضع الداكن" else "Dark mode",
+                if (isArabic) "استخدم المظهر الداكن في التطبيق بالكامل." else "Use a dark interface across the entire app.",
+                darkMode, onDarkModeChange
+            )
+            HorizontalDivider(color = AppDivider)
+            Text(
+                if (isArabic) "لغة التطبيق" else "App language",
+                color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(false to "English", true to "العربية").forEach { (arabic, label) ->
+                    val selected = isArabic == arabic
+                    Surface(
+                        modifier = Modifier.weight(1f).clickable { onLanguageChange(arabic) },
+                        shape = RoundedCornerShape(13.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else AppSurfaceAlt,
+                        border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else AppDivider)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 13.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (selected) {
+                                Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(7.dp))
+                            }
+                            Text(label, color = if (selected) MaterialTheme.colorScheme.primary else Ink,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+            Text(
+                if (isArabic) "يتم حفظ اختيار اللغة على هذا الجهاز، مع ضبط اتجاه الواجهة والأرقام تلقائيًا." else "Your language choice is saved on this device. Layout direction and numeric fields are adjusted automatically.",
+                color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+            )
         }
-        SettingsCard("Server connection", "Change the API address used by this native app.") {
-            OutlinedTextField(url, { url = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Server URL") }, placeholder = { Text(DEFAULT_SERVER_URL) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-            Button(onClick = { onSaveServer(url) }, modifier = Modifier.fillMaxWidth(), enabled = !busy && url.isNotBlank()) { Text("Save server address") }
+        SettingsCard(if (isArabic) "اتصال الخادم" else "Server connection",
+            if (isArabic) "غيّر عنوان API المستخدم في هذا التطبيق." else "Change the API address used by this native app.") {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                OutlinedTextField(url, { url = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(if (isArabic) "عنوان الخادم" else "Server URL") },
+                    placeholder = { Text(DEFAULT_SERVER_URL) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+            }
+            Button(onClick = { onSaveServer(url) }, modifier = Modifier.fillMaxWidth(),
+                enabled = !busy && url.isNotBlank()) {
+                Text(if (isArabic) "حفظ عنوان الخادم" else "Save server address")
+            }
         }
-        SettingsCard("Session security", "The session token is encrypted with the Android Keystore and expires locally after the server cookie lifetime.") {
-            Text("The backend currently maintains one active administrator session token. A new login from another client may invalidate this app's session.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+        SettingsCard(if (isArabic) "أمان الجلسة" else "Session security",
+            if (isArabic) "يتم تشفير رمز الجلسة باستخدام Android Keystore." else "The session token is encrypted with the Android Keystore and expires locally after the server cookie lifetime.") {
+            Text(
+                if (isArabic) "يحتفظ الخادم حاليًا برمز جلسة مسؤول نشط واحد. قد يؤدي تسجيل الدخول من عميل آخر إلى إنهاء جلسة هذا التطبيق." else "The backend currently maintains one active administrator session token. A new login from another client may invalidate this app's session.",
+                color = Muted, fontSize = 12.sp, lineHeight = 17.sp
+            )
         }
-        SettingsCard("Connection security", "For LAN access, use a trusted private network. Use HTTPS when accessing the server remotely.") {
-            Text("HTTP connections do not encrypt passwords or session cookies in transit.", color = Muted, fontSize = 12.sp)
+        SettingsCard(if (isArabic) "أمان الاتصال" else "Connection security",
+            if (isArabic) "استخدم شبكة محلية موثوقة أو HTTPS عند الاتصال عن بُعد." else "For LAN access, use a trusted private network. Use HTTPS when accessing the server remotely.") {
+            Text(
+                if (isArabic) "اتصالات HTTP لا تشفّر كلمات المرور أو ملفات تعريف الارتباط الخاصة بالجلسة أثناء النقل." else "HTTP connections do not encrypt passwords or session cookies in transit.",
+                color = Muted, fontSize = 12.sp, lineHeight = 17.sp
+            )
         }
         OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
-            Icon(Icons.Filled.Logout, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Sign out")
+            Icon(Icons.Filled.Logout, contentDescription = null); Spacer(Modifier.width(8.dp))
+            Text(if (isArabic) "تسجيل الخروج" else "Sign out")
         }
-        Text("Redfield · Version 2.6.0", color = Muted, fontSize = 11.sp)
+        Text("Redfield · Version 2.9.1", color = Muted, fontSize = 11.sp)
     }
 }
 
