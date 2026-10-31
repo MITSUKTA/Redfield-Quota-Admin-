@@ -43,3 +43,13 @@ The Users cards show native download/upload arrow icons and compact Mbps values 
 - The server address is hidden from the app bar and from the More overview card; it remains editable in Settings.
 - Bottom navigation is now Overview, Users, Devices, More. DNS rules are available from More only.
 - DNS's nested screen has a back action to More, and the More tab remains selected for DNS and other administration pages.
+
+## Monitoring & Analytics
+
+The native **Monitoring & Analytics** screen is available from **More** and combines three read-only views:
+
+- **Smart quota prediction**: estimates average metered GB/day from the latest available daily usage records (up to 30 days), then projects whether the remaining bundle is likely to last until the configured renewal. It is a rolling-average estimate, not a guarantee; short or incomplete history lowers confidence.
+- **Device intelligence**: ranks managed devices by their metered usage in the current quota period, shows each device's share of its owning user's usage, and adds live down/up rates plus recently queried DNS domains where the gateway reports them.
+- **Browsing analytics**: shows recognized app/service categories, top apps, top websites, and DNS query totals for the whole network or a selected device. Supported look-back windows are 24 hours, 7 days, and 14 days.
+
+The screen uses the authenticated read-only APIs `/api/usage/daily`, `/api/history/live`, and `/api/history/{device_id}/analytics` (with `all` for the household view). App/site figures are **DNS query counts**, not MB/GB consumed by each app or website. Per-device usage figures are metered quota-period totals from the dashboard payload. No quota enforcement or accounting rules are changed by these analytics.
