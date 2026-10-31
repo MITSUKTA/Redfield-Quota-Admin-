@@ -53,10 +53,3 @@ The native **Monitoring & Analytics** screen is available from **More** and comb
 - **Daily usage trend**: displays a consistent seven-calendar-day view with a horizontal bar per day, including zero-usage days.
 
 The screen uses the authenticated read-only APIs `/api/dashboard` and `/api/usage/daily`. Per-device usage figures are metered quota-period totals from the dashboard payload. No quota enforcement or accounting rules are changed by these analytics.
-
-
-## App Usage
-
-The native **App Usage** page is available from **More**. It uses the authenticated `/api/history/live` endpoint to show current network rates, the busiest managed device, and its top conntrack destinations. When flow destinations are unavailable, the page can fall back to recent DNS lookups and labels them as lookups rather than traffic.
-
-This is intentionally a live activity view. The current Quota Manager API does not expose a historical per-application byte ledger with user/device/period filters, so the native client does not present DNS query counts or live flow rates as MB/GB consumed by each app. A true historical application breakdown like the web App Usage report requires the matching server-side API.
