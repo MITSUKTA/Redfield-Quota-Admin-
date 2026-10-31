@@ -437,9 +437,11 @@ class MainActivity : ComponentActivity() {
                 try {
                     val snapshot = api.getObject("/api/dashboard")
                     updateLiveMetrics(snapshot)
-                    // Use the same live-flow endpoint as the web monitor for owner, app and rates.
+                    // App Usage uses the same authenticated live-traffic endpoint while visible.
                     try {
-                        updateLiveTrafficAnalytics(api.getObject("/api/history/live"))
+                        val liveSnapshot = api.getObject("/api/history/live")
+                        updateLiveTrafficAnalytics(liveSnapshot)
+                        if (selectedScreen == AppScreen.AppUsage) appUsageLive = liveSnapshot
                     } catch (liveError: Exception) {
                         if (liveError is ApiException && liveError.statusCode == 401) {
                             handleAuthError(liveError)
