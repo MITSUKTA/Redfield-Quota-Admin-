@@ -1012,6 +1012,9 @@ class MainActivity : ComponentActivity() {
                 if (normalized != serverUrl) {
                     sessionStore.clearSession()
                     sessionStore.clearSavedPassword()
+                    canonicalTodayUsageGb = null
+                    dailyUsageHistory = emptyList()
+                    analyticsDailyUsage = emptyList()
                 }
                 sessionStore.setRememberPassword(rememberPassword)
                 serverUrl = normalized
@@ -4167,7 +4170,7 @@ internal fun JSONObject.dailyUsageGb(): Double {
     val downBytes = optLong("down_bytes", -1L)
     val upBytes = optLong("up_bytes", -1L)
     if (downBytes >= 0L || upBytes >= 0L) {
-        return (downBytes.coerceAtLeast(0L) + upBytes.coerceAtLeast(0L)).toDouble() / 1_000_000_000.0
+        return (downBytes.coerceAtLeast(0L).toDouble() + upBytes.coerceAtLeast(0L).toDouble()) / 1_000_000_000.0
     }
 
     return optDouble("used_gb", optDouble("usage_gb", 0.0)).coerceAtLeast(0.0)
