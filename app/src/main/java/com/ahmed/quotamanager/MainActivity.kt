@@ -625,6 +625,8 @@ class MainActivity : ComponentActivity() {
     private var firewallLog by mutableStateOf(JSONObject())
     private var systemLogs by mutableStateOf(emptyList<String>())
     private var liveTraffic by mutableStateOf(LiveTrafficMetrics())
+    // Daily totals from /api/usage/daily are the canonical GB source for every screen.
+    private var canonicalTodayUsageGb: Double? = null
     private var analyticsDailyUsage by mutableStateOf(emptyList<JSONObject>())
     private var analyticsDailySince by mutableStateOf("")
     private var analyticsDailyLoading by mutableStateOf(false)
@@ -853,7 +855,7 @@ class MainActivity : ComponentActivity() {
         liveTraffic = LiveTrafficMetrics(
             downloadMbps = downloadMbps,
             uploadMbps = uploadMbps,
-            todayUsageGb = todayUsageGb,
+            todayUsageGb = canonicalTodayUsageGb ?: todayUsageGb,
             topConsumerUserName = topUserName,
             topConsumerDeviceName = topDeviceName,
             topConsumerIp = topIp,
@@ -1010,6 +1012,9 @@ class MainActivity : ComponentActivity() {
                 if (normalized != serverUrl) {
                     sessionStore.clearSession()
                     sessionStore.clearSavedPassword()
+                    canonicalTodayUsageGb = null
+                    dailyUsageHistory = emptyList()
+                    analyticsDailyUsage = emptyList()
                 }
                 sessionStore.setRememberPassword(rememberPassword)
                 serverUrl = normalized
@@ -1056,6 +1061,12 @@ class MainActivity : ComponentActivity() {
                 users = d.optJSONArray("users").toObjectList()
                 dnsRules = api.getArray("/api/dns/rules?include_presets=false").toObjectList()
                 network = api.getObject("/api/network")
+                // Use the same metered daily rows in Overview, History and Analytics.
+                try {
+                    applyDailyUsagePayload(api.getObject("/api/usage/daily?days=30"))
+                } catch (usageError: Exception) {
+                    if (usageError is ApiException && usageError.statusCode == 401) handleAuthError(usageError)
+                }
                 if (selectedScreen == AppScreen.Users) {
                     portalAccounts = api.getArray("/api/portal/accounts").toObjectList()
                 }
@@ -1131,12 +1142,25 @@ class MainActivity : ComponentActivity() {
         infoMessage = null
     }
 
+    private fun applyDailyUsagePayload(payload: JSONObject) {
+        val rows = (payload.optJSONArray("items") ?: payload.optJSONArray("rows")).toObjectList()
+        dailyUsageHistory = rows
+        analyticsDailyUsage = rows
+        analyticsDailySince = payload.optString("since").ifBlank { payload.optString("start_date") }
+
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        // A missing row means no metered usage for today, matching the history's zero-day behavior.
+        val todayGb = rows.firstOrNull { it.optString("date") == today }?.dailyUsageGb() ?: 0.0
+        canonicalTodayUsageGb = todayGb
+        liveTraffic = liveTraffic.copy(todayUsageGb = todayGb)
+    }
+
     private fun loadDailyUsageHistory() {
         lifecycleScope.launch {
             dailyHistoryLoading = dailyUsageHistory.isEmpty()
             try {
                 val payload = api.getObject("/api/usage/daily?days=30")
-                dailyUsageHistory = payload.optJSONArray("items").toObjectList()
+                applyDailyUsagePayload(payload)
                 errorMessage = null
             } catch (e: Exception) {
                 handleAuthError(e)
@@ -1191,9 +1215,7 @@ class MainActivity : ComponentActivity() {
             analyticsDailyError = null
             try {
                 val payload = api.getObject("/api/usage/daily?days=30")
-                val rows = payload.optJSONArray("items") ?: payload.optJSONArray("rows")
-                analyticsDailyUsage = rows.toObjectList()
-                analyticsDailySince = payload.optString("since").ifBlank { payload.optString("start_date") }
+                applyDailyUsagePayload(payload)
             } catch (e: Exception) {
                 handleAuthError(e)
                 analyticsDailyError = e.message ?: "Could not load daily usage records."
@@ -1251,7 +1273,7 @@ class MainActivity : ComponentActivity() {
             AppScreen.UserHistory -> loadUserHistorySuspending()
             AppScreen.DailyUsageHistory -> {
                 val payload = api.getObject("/api/usage/daily?days=30")
-                dailyUsageHistory = payload.optJSONArray("items").toObjectList()
+                applyDailyUsagePayload(payload)
             }
             AppScreen.Firewall -> {
                 firewall = api.getObject("/api/firewall")
@@ -1276,6 +1298,7 @@ class MainActivity : ComponentActivity() {
                 dashboard = d
                 devices = d.optJSONArray("devices").toObjectList()
                 users = d.optJSONArray("users").toObjectList()
+                applyDailyUsagePayload(api.getObject("/api/usage/daily?days=30"))
             }
             AppScreen.More, AppScreen.Settings, AppScreen.Themes, AppScreen.Analytics -> Unit
         }
@@ -1294,6 +1317,9 @@ class MainActivity : ComponentActivity() {
             infoMessage = "Server address is unchanged."
             return
         }
+        canonicalTodayUsageGb = null
+        dailyUsageHistory = emptyList()
+        analyticsDailyUsage = emptyList()
         serverUrl = normalized
         api.baseUrl = normalized
         prefs.edit().putString("server_url", normalized).apply()
@@ -1313,6 +1339,9 @@ class MainActivity : ComponentActivity() {
             sessionStore.setNeedsTotpCode(false)
             authenticated = false
             requiresTotp = false
+            canonicalTodayUsageGb = null
+            dailyUsageHistory = emptyList()
+            analyticsDailyUsage = emptyList()
             passwordResetNotice()
             busy = false
         }
@@ -2267,8 +2296,8 @@ private fun DailyUsageHistoryScreen(
     onSelectDate: (String) -> Unit,
     onDismissDetails: () -> Unit
 ) {
-    val total30 = dailyItems.sumOf { it.optDouble("total_gb", 0.0).coerceAtLeast(0.0) }
-    val highest = dailyItems.maxOfOrNull { it.optDouble("total_gb", 0.0).coerceAtLeast(0.0) }?.coerceAtLeast(0.01) ?: 0.01
+    val total30 = dailyItems.sumOf { it.dailyUsageGb() }
+    val highest = dailyItems.maxOfOrNull { it.dailyUsageGb() }?.coerceAtLeast(0.01) ?: 0.01
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp)) {
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = HeroSurface)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2288,7 +2317,7 @@ private fun DailyUsageHistoryScreen(
                 } else {
                     Row(Modifier.fillMaxWidth().height(118.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
                         dailyItems.forEach { item ->
-                            val value = item.optDouble("total_gb", 0.0).coerceAtLeast(0.0)
+                            val value = item.dailyUsageGb()
                             val date = item.optString("date", "")
                             val barHeight = if (value <= 0.0) 2.dp else (8f + 92f * (value / highest).toFloat()).dp
                             Box(
@@ -2323,7 +2352,7 @@ private fun DailyUsageHistoryScreen(
                 val date = item.optString("date", "")
                 val down = item.optDouble("download_gb", 0.0)
                 val up = item.optDouble("upload_gb", 0.0)
-                val total = item.optDouble("total_gb", down + up)
+                val total = item.dailyUsageGb()
                 Card(
                     Modifier.fillMaxWidth().clickable { if (date.isNotBlank()) onSelectDate(date) },
                     shape = RoundedCornerShape(13.dp),
@@ -2373,7 +2402,7 @@ private fun DailyUsageHistoryScreen(
                             val name = user.optString("user_name").ifBlank { user.optString("name").ifBlank { "Unknown user" } }
                             val down = user.optDouble("download_gb", 0.0).coerceAtLeast(0.0)
                             val up = user.optDouble("upload_gb", 0.0).coerceAtLeast(0.0)
-                            val total = user.optDouble("total_gb", down + up).coerceAtLeast(0.0)
+                            val total = user.dailyUsageGb()
                             Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = AppSurfaceAlt)) {
                                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -4121,6 +4150,33 @@ private fun EmptyState(title: String, subtitle: String) {
         Text(uiText(subtitle), color = Muted, fontSize = 12.sp)
     }
 }
+
+// All API fields ending in _gb use decimal gigabytes (1 GB = 1,000,000,000 bytes).
+// Prefer the server's explicit GB totals; only convert raw byte counters as a fallback.
+internal fun JSONObject.dailyUsageGb(): Double {
+    val explicitTotal = optDouble("total_gb", Double.NaN)
+    if (explicitTotal.isFinite() && explicitTotal >= 0.0) return explicitTotal
+
+    val downloadGb = optDouble("download_gb", Double.NaN)
+    val uploadGb = optDouble("upload_gb", Double.NaN)
+    if (downloadGb.isFinite() || uploadGb.isFinite()) {
+        return downloadGb.takeIf { it.isFinite() && it >= 0.0 }.orZeroGb() +
+            uploadGb.takeIf { it.isFinite() && it >= 0.0 }.orZeroGb()
+    }
+
+    val totalBytes = optLong("total_bytes", -1L)
+    if (totalBytes >= 0L) return totalBytes.toDouble() / 1_000_000_000.0
+
+    val downBytes = optLong("down_bytes", -1L)
+    val upBytes = optLong("up_bytes", -1L)
+    if (downBytes >= 0L || upBytes >= 0L) {
+        return (downBytes.coerceAtLeast(0L).toDouble() + upBytes.coerceAtLeast(0L).toDouble()) / 1_000_000_000.0
+    }
+
+    return optDouble("used_gb", optDouble("usage_gb", 0.0)).coerceAtLeast(0.0)
+}
+
+private fun Double?.orZeroGb(): Double = this ?: 0.0
 
 private fun Double.fmt(): String = if (this.isFinite()) String.format(java.util.Locale.US, "%.1f", this) else "0.0"
 private fun Double.fmtMbps(): String = if (this.isFinite()) String.format(java.util.Locale.US, "%.2f", this.coerceAtLeast(0.0)) else "0.00"
