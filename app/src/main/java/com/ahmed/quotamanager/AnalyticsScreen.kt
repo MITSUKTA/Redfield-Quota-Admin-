@@ -39,8 +39,6 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.ceil
 
-private const val ANALYTICS_GB = 1024.0 * 1024.0 * 1024.0
-
 @Composable
 internal fun AnalyticsScreen(
     dashboard: JSONObject,
@@ -456,15 +454,6 @@ private fun calculateQuotaForecast(bundle: JSONObject, rows: List<JSONObject>, d
         depletionDays = if (depletion == 0 || depletion <= daysLeft) depletion else null,
         projectedUseAtReset = bundle.optDouble("used_gb", 0.0).coerceAtLeast(0.0) + average * daysLeft
     )
-}
-
-private fun JSONObject.dailyUsageGb(): Double {
-    val totalBytes = optLong("total_bytes", -1L)
-    if (totalBytes >= 0L) return totalBytes.toDouble() / ANALYTICS_GB
-    val up = optLong("up_bytes", -1L)
-    val down = optLong("down_bytes", -1L)
-    if (up >= 0L || down >= 0L) return (up.coerceAtLeast(0L) + down.coerceAtLeast(0L)).toDouble() / ANALYTICS_GB
-    return optDouble("used_gb", optDouble("usage_gb", optDouble("total_gb", 0.0))).coerceAtLeast(0.0)
 }
 
 private fun analyticsDateDifference(startText: String, endText: String): Int {
