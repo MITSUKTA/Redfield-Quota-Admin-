@@ -2293,8 +2293,8 @@ private fun DailyUsageHistoryScreen(
     onSelectDate: (String) -> Unit,
     onDismissDetails: () -> Unit
 ) {
-    val total30 = dailyItems.sumOf { it.optDouble("total_gb", 0.0).coerceAtLeast(0.0) }
-    val highest = dailyItems.maxOfOrNull { it.optDouble("total_gb", 0.0).coerceAtLeast(0.0) }?.coerceAtLeast(0.01) ?: 0.01
+    val total30 = dailyItems.sumOf { it.dailyUsageGb() }
+    val highest = dailyItems.maxOfOrNull { it.dailyUsageGb() }?.coerceAtLeast(0.01) ?: 0.01
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp)) {
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = HeroSurface)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2314,7 +2314,7 @@ private fun DailyUsageHistoryScreen(
                 } else {
                     Row(Modifier.fillMaxWidth().height(118.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
                         dailyItems.forEach { item ->
-                            val value = item.optDouble("total_gb", 0.0).coerceAtLeast(0.0)
+                            val value = item.dailyUsageGb()
                             val date = item.optString("date", "")
                             val barHeight = if (value <= 0.0) 2.dp else (8f + 92f * (value / highest).toFloat()).dp
                             Box(
@@ -2349,7 +2349,7 @@ private fun DailyUsageHistoryScreen(
                 val date = item.optString("date", "")
                 val down = item.optDouble("download_gb", 0.0)
                 val up = item.optDouble("upload_gb", 0.0)
-                val total = item.optDouble("total_gb", down + up)
+                val total = item.dailyUsageGb()
                 Card(
                     Modifier.fillMaxWidth().clickable { if (date.isNotBlank()) onSelectDate(date) },
                     shape = RoundedCornerShape(13.dp),
@@ -2399,7 +2399,7 @@ private fun DailyUsageHistoryScreen(
                             val name = user.optString("user_name").ifBlank { user.optString("name").ifBlank { "Unknown user" } }
                             val down = user.optDouble("download_gb", 0.0).coerceAtLeast(0.0)
                             val up = user.optDouble("upload_gb", 0.0).coerceAtLeast(0.0)
-                            val total = user.optDouble("total_gb", down + up).coerceAtLeast(0.0)
+                            val total = user.dailyUsageGb()
                             Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = AppSurfaceAlt)) {
                                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
