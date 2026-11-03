@@ -629,7 +629,6 @@ class MainActivity : ComponentActivity() {
     private var errorMessage by mutableStateOf<String?>(null)
     private var infoMessage by mutableStateOf<String?>(null)
     private var selectedScreen by mutableStateOf(AppScreen.Overview)
-    private var routerUrl by mutableStateOf("http://192.168.1.1")
     private var selectedUserId by mutableStateOf<Int?>(null)
     private var selectedDeviceId by mutableStateOf<Int?>(null)
     private var dashboard by mutableStateOf(JSONObject())
@@ -641,6 +640,13 @@ class MainActivity : ComponentActivity() {
     private var firewall by mutableStateOf(JSONObject())
     private var firewallLog by mutableStateOf(JSONObject())
     private var systemLogs by mutableStateOf(emptyList<String>())
+    private var wanStatus by mutableStateOf(JSONObject())
+    private var routerDslStatus by mutableStateOf(JSONObject())
+    private var wanLoading by mutableStateOf(false)
+    private var wanBusy by mutableStateOf(false)
+    private var wanMessage by mutableStateOf<String?>(null)
+    private var wanMessageIsError by mutableStateOf(false)
+    private var wanPppoeTest by mutableStateOf<JSONObject?>(null)
     private var liveTraffic by mutableStateOf(LiveTrafficMetrics())
     // Daily totals from /api/usage/daily are the canonical GB source for every screen.
     private var canonicalTodayUsageGb: Double? = null
@@ -667,7 +673,6 @@ class MainActivity : ComponentActivity() {
         isArabic = false
         appArabicLanguageState.value = false
         prefs.edit().putBoolean("language_ar", false).apply()
-        routerUrl = prefs.getString("router_url", "http://192.168.1.1") ?: "http://192.168.1.1"
         appDarkModeState.value = prefs.getBoolean("dark_mode", true)
         appPaletteIdState.value = prefs.getString("theme_palette", "cobalt")
             ?.takeIf { id -> appPalettes.any { it.id == id } } ?: "cobalt"
@@ -756,8 +761,22 @@ class MainActivity : ComponentActivity() {
                         firewallLog = firewallLog,
                         systemLogs = systemLogs,
                         serverUrl = serverUrl,
-                        routerUrl = routerUrl,
-                        onSaveRouterUrl = { url -> routerUrl = url; prefs.edit().putString("router_url", url).apply() },
+                        wanStatus = wanStatus,
+                        routerDslStatus = routerDslStatus,
+                        wanLoading = wanLoading,
+                        wanBusy = wanBusy,
+                        wanMessage = wanMessage,
+                        wanMessageIsError = wanMessageIsError,
+                        wanPppoeTest = wanPppoeTest,
+                        onRefreshWan = ::loadWan,
+                        onApplyWan = ::applyWan,
+                        onTestPppoe = ::testPppoe,
+                        onRenewWan = ::renewWanIp,
+                        onSaveWanRenew = ::saveWanRenew,
+                        onApplyWanMtu = ::applyWanMtu,
+                        onRebootRouter = ::rebootPhysicalRouter,
+                        onSaveRouterDsl = ::saveRouterDsl,
+                        onRefreshRouterDsl = ::refreshRouterDsl,
                         busy = busy,
                         errorMessage = errorMessage,
                         infoMessage = infoMessage,
@@ -1121,7 +1140,7 @@ class MainActivity : ComponentActivity() {
             AppScreen.UserHistory -> loadUserHistory()
             AppScreen.Analytics -> loadAnalytics()
             AppScreen.PortalAccounts -> loadPortalAccounts()
-            AppScreen.WAN -> Unit
+            AppScreen.WAN -> loadWan()
             AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> refreshData()
             AppScreen.Themes -> Unit
         }
@@ -1141,7 +1160,8 @@ class MainActivity : ComponentActivity() {
             AppScreen.Users -> loadPortalAccounts()
             AppScreen.UserHistory -> loadUserHistory()
             AppScreen.Analytics -> loadAnalytics()
-            AppScreen.WAN, AppScreen.Overview, AppScreen.Devices, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings, AppScreen.Themes -> Unit
+            AppScreen.WAN -> loadWan()
+            AppScreen.Overview, AppScreen.Devices, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings, AppScreen.Themes -> Unit
         }
     }
 
@@ -1318,7 +1338,16 @@ class MainActivity : ComponentActivity() {
                 users = d.optJSONArray("users").toObjectList()
                 applyDailyUsagePayload(api.getObject("/api/usage/daily?days=30"))
             }
-            AppScreen.WAN, AppScreen.More, AppScreen.Settings, AppScreen.Themes, AppScreen.Analytics -> Unit
+            AppScreen.WAN -> {
+                wanStatus = api.getObject("/api/wan")
+                routerDslStatus = try {
+                    api.getObject("/api/wan/router-dsl")
+                } catch (e: Exception) {
+                    if (e is ApiException && e.statusCode == 401) throw e
+                    JSONObject().put("enabled", false).put("configured", false).put("state", "unavailable")
+                }
+            }
+            AppScreen.More, AppScreen.Settings, AppScreen.Themes, AppScreen.Analytics -> Unit
         }
     }
 
