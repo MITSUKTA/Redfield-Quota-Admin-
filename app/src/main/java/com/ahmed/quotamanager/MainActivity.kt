@@ -1309,7 +1309,7 @@ class MainActivity : ComponentActivity() {
                 users = d.optJSONArray("users").toObjectList()
                 applyDailyUsagePayload(api.getObject("/api/usage/daily?days=30"))
             }
-            AppScreen.More, AppScreen.Settings, AppScreen.Themes, AppScreen.Analytics -> Unit
+            AppScreen.WAN, AppScreen.More, AppScreen.Settings, AppScreen.Themes, AppScreen.Analytics -> Unit
         }
     }
 
@@ -1423,6 +1423,7 @@ private enum class AppScreen {
             Analytics -> "المراقبة والتحليلات"
             Themes -> "المظهر والألوان"
             Network -> "الشبكة"
+            WAN -> "WAN"
             Firewall -> "جدار الحماية"
             Logs -> "سجلات النظام"
             Settings -> "الإعدادات"
