@@ -9,6 +9,11 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceError
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.ValueCallback
+import android.app.DownloadManager
+import android.content.Intent
+import android.os.Environment
+import android.widget.Toast
 import android.os.Bundle
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -16,6 +21,8 @@ import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -3993,6 +4000,12 @@ private fun WanScreen(initialUrl: String, onSaveUrl: (String) -> Unit) {
     var canBack by remember { mutableStateOf(false) }
     var canForward by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var uploadCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
+    val uploadPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val callback = uploadCallback
+        uploadCallback = null
+        callback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
+    }
     val browser = remember {
         WebView(context).apply {
             settings.javaScriptEnabled = true
@@ -4005,7 +4018,28 @@ private fun WanScreen(initialUrl: String, onSaveUrl: (String) -> Unit) {
             settings.builtInZoomControls = true
             settings.displayZoomControls = false
             CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    view: WebView?,
+                    filePathCallback: ValueCallback<Array<Uri>>?,
+                    fileChooserParams: WebChromeClient.FileChooserParams?
+                ): Boolean {
+                    uploadCallback?.onReceiveValue(null)
+                    uploadCallback = filePathCallback
+                    val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                    }
+                    return try {
+                        uploadPicker.launch(intent)
+                        true
+                    } catch (_: Exception) {
+                        uploadCallback?.onReceiveValue(null)
+                        uploadCallback = null
+                        false
+                    }
+                }
                 override fun onProgressChanged(view: WebView?, value: Int) {
                     progress = value
                     canBack = view?.canGoBack() == true
@@ -4024,15 +4058,35 @@ private fun WanScreen(initialUrl: String, onSaveUrl: (String) -> Unit) {
                     if (request?.isForMainFrame == true) error = issue?.description?.toString() ?: "Page load failed."
                 }
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                    val scheme = request?.url?.scheme?.lowercase()
-                    return scheme != "http" && scheme != "https"
+                    val uri = request?.url ?: return false
+                    val scheme = uri.scheme?.lowercase()
+                    if (scheme == "http" || scheme == "https") return false
+                    try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: Exception) { }
+                    return true
+                }
+            }
+            setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+                try {
+                    val fileName = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType)
+                    val download = DownloadManager.Request(Uri.parse(url)).apply {
+                        setMimeType(mimeType)
+                        addRequestHeader("User-Agent", userAgent)
+                        CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
+                        setTitle(fileName)
+                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
+                    }
+                    (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(download)
+                    Toast.makeText(context, "Download started", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Toast.makeText(context, e.message ?: "Download failed", Toast.LENGTH_LONG).show()
                 }
             }
             loadUrl(initialUrl)
         }
     }
     BackHandler(enabled = canBack) { browser.goBack() }
-    DisposableEffect(browser) { onDispose { browser.stopLoading(); browser.destroy() } }
+    DisposableEffect(browser) { onDispose { uploadCallback?.onReceiveValue(null); browser.stopLoading(); browser.destroy() } }
     fun go() {
         val raw = address.trim()
         val url = if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) raw else "http://$raw"
@@ -4044,6 +4098,7 @@ private fun WanScreen(initialUrl: String, onSaveUrl: (String) -> Unit) {
     }
     Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { address = initialUrl; browser.loadUrl(initialUrl) }) { Icon(Icons.Filled.Router, "Home") }
             IconButton(onClick = { browser.goBack() }, enabled = canBack) { Icon(Icons.Filled.ArrowBack, "Back") }
             IconButton(onClick = { browser.goForward() }, enabled = canForward) { Icon(Icons.Filled.ArrowForward, "Forward") }
             OutlinedTextField(
