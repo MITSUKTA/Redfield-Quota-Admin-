@@ -1953,8 +1953,22 @@ private fun MainShell(
     firewallLog: JSONObject,
     systemLogs: List<String>,
     serverUrl: String,
-    routerUrl: String,
-    onSaveRouterUrl: (String) -> Unit,
+    wanStatus: JSONObject,
+    routerDslStatus: JSONObject,
+    wanLoading: Boolean,
+    wanBusy: Boolean,
+    wanMessage: String?,
+    wanMessageIsError: Boolean,
+    wanPppoeTest: JSONObject?,
+    onRefreshWan: () -> Unit,
+    onApplyWan: (JSONObject) -> Unit,
+    onTestPppoe: (JSONObject) -> Unit,
+    onRenewWan: () -> Unit,
+    onSaveWanRenew: (Boolean, Int) -> Unit,
+    onApplyWanMtu: (Int) -> Unit,
+    onRebootRouter: () -> Unit,
+    onSaveRouterDsl: (Boolean, String, String, String) -> Unit,
+    onRefreshRouterDsl: () -> Unit,
     busy: Boolean,
     errorMessage: String?,
     infoMessage: String?,
@@ -2089,7 +2103,24 @@ private fun MainShell(
                     AppScreen.UserSettings -> if (selectedUser != null) UserSettingsScreen(selectedUser, busy, onAction, onNavigate, onOpenDeviceSettings) else EmptyState("User not found", "Refresh the user list and try again.")
                     AppScreen.DNS -> DnsScreen(dnsRules, busy, onAction)
                     AppScreen.Network -> NetworkScreen(network, busy, onSaveNetwork)
-                    AppScreen.WAN -> WanScreen(routerUrl, onSaveRouterUrl)
+                    AppScreen.WAN -> WanScreen(
+                        wanStatus = wanStatus,
+                        routerDslStatus = routerDslStatus,
+                        loading = wanLoading,
+                        busy = wanBusy,
+                        message = wanMessage,
+                        messageIsError = wanMessageIsError,
+                        pppoeTest = wanPppoeTest,
+                        onRefresh = onRefreshWan,
+                        onApplyWan = onApplyWan,
+                        onTestPppoe = onTestPppoe,
+                        onRenewWan = onRenewWan,
+                        onSaveRenew = onSaveWanRenew,
+                        onApplyMtu = onApplyWanMtu,
+                        onRebootRouter = onRebootRouter,
+                        onSaveRouterDsl = onSaveRouterDsl,
+                        onRefreshRouterDsl = onRefreshRouterDsl
+                    )
                     AppScreen.More -> MoreScreen(onNavigate, onLogout)
                     AppScreen.Themes -> ThemesScreen(themeId, onThemeChange, backgroundEffectId, onBackgroundEffectChange, quotaGaugeStyle, onQuotaGaugeStyleChange)
                     AppScreen.PortalAccounts -> PortalAccountsScreen(portalAccounts, users, busy, onAction)
@@ -4007,7 +4038,6 @@ private fun MoreScreen(onNavigate: (AppScreen) -> Unit, onLogout: () -> Unit) {
         QuickAction("User history", "View browsing and app activity by user", Icons.Filled.History) { onNavigate(AppScreen.UserHistory) }
         QuickAction("DNS rules", "Review and manage domain filters", Icons.Filled.Dns) { onNavigate(AppScreen.DNS) }
         QuickAction("Network configuration", "Bandwidth shaping and routing", Icons.Filled.Speed) { onNavigate(AppScreen.Network) }
-        QuickAction("WAN router", "Browse and manage the router web interface", Icons.Filled.Router) { onNavigate(AppScreen.WAN) }
         QuickAction("Firewall", "Status, recent events and temporary IP bans", Icons.Filled.Shield) { onNavigate(AppScreen.Firewall) }
         QuickAction("System logs", "Review recent server events", Icons.Filled.History) { onNavigate(AppScreen.Logs) }
         QuickAction("Quota accounts", "Create and manage read-only customer app logins", Icons.Filled.People) { onNavigate(AppScreen.PortalAccounts) }
