@@ -492,6 +492,61 @@ private val arabicUiText: Map<String, String> = mapOf(
 private fun uiText(value: String): String = if (appArabicLanguageState.value) arabicUiText[value] ?: value else value
 private fun ltrText(value: String): String = "\u2066" + value + "\u2069"
 
+/**
+ * Formats gateway timestamps as compact elapsed-time labels.
+ * Accepts ISO-8601 timestamps (including UTC offsets/fractional seconds)
+ * and epoch seconds/milliseconds. Invalid or missing values stay explicit.
+ */
+internal fun relativeTime(rawValue: String, nowMillis: Long = System.currentTimeMillis()): String {
+    val raw = rawValue.trim()
+    if (raw.isEmpty() || raw.equals("null", ignoreCase = true)) return "—"
+
+    val timestampMillis = parseTimestampMillis(raw) ?: return raw
+    val deltaMillis = (nowMillis - timestampMillis).coerceAtLeast(0L)
+    val seconds = deltaMillis / 1_000L
+
+    return when {
+        seconds < 45L -> "Just now"
+        seconds < 90L -> "1 minute ago"
+        seconds < 45L * 60L -> "${seconds / 60L} minutes ago"
+        seconds < 90L * 60L -> "1 hour ago"
+        seconds < 22L * 60L * 60L -> "${seconds / 3_600L} hours ago"
+        seconds < 36L * 60L * 60L -> "1 day ago"
+        seconds < 7L * 24L * 60L * 60L -> "${seconds / 86_400L} days ago"
+        seconds < 14L * 24L * 60L * 60L -> "1 week ago"
+        seconds < 30L * 24L * 60L * 60L -> "${seconds / 604_800L} weeks ago"
+        seconds < 60L * 24L * 60L * 60L -> "1 month ago"
+        seconds < 365L * 24L * 60L * 60L -> "${seconds / 2_592_000L} months ago"
+        seconds < 730L * 24L * 60L * 60L -> "1 year ago"
+        else -> "${seconds / 31_536_000L} years ago"
+    }
+}
+
+private fun parseTimestampMillis(raw: String): Long? {
+    raw.toLongOrNull()?.let { value ->
+        return when {
+            value >= 100_000_000_000L -> value
+            value >= 1_000_000_000L -> value * 1_000L
+            else -> null
+        }
+    }
+
+    val fractionMatch = Regex("(\\.\\d{3})\\d+(?=Z$|[+-]\\d{2}:?\\d{2}$)").find(raw)
+    val normalized = if (fractionMatch != null) {
+        raw.replaceRange(fractionMatch.range, fractionMatch.groupValues[1])
+    } else raw
+
+    return try {
+        java.time.Instant.parse(normalized).toEpochMilli()
+    } catch (_: Exception) {
+        try {
+            java.time.OffsetDateTime.parse(normalized).toInstant().toEpochMilli()
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
 private val backgroundEffectIds = setOf("mesh", "dust", "rain", "orbs", "off")
 private val quotaGaugeStyleIds = setOf("needle", "digital", "horizon")
 
@@ -2070,7 +2125,7 @@ private fun MainShell(
             NavigationBar(containerColor = AppSurface) {
                 listOf(AppScreen.Overview, AppScreen.Users, AppScreen.Devices, AppScreen.WAN, AppScreen.More).forEach { destination ->
                     NavigationBarItem(
-                        selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.WAN, AppScreen.UserHistory, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.PortalAccounts, AppScreen.Themes, AppScreen.Analytics) && destination == AppScreen.More),
+                        selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || (selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.UserHistory, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.PortalAccounts, AppScreen.Themes, AppScreen.Analytics) && destination == AppScreen.More),
                         onClick = { onNavigate(destination) },
                         icon = { Icon(destination.icon(), contentDescription = destination.label) },
                         label = { Text(destination.label, fontSize = 10.sp) },
@@ -4283,7 +4338,7 @@ private fun WanScreen(
                 WanMetric("PEER IP", wanStatus.optString("ppp_peer").ifBlank { "—" }, Modifier.weight(1f))
                 WanMetric("INTERNET", if (wanStatus.optBoolean("internet")) "Online" else "Offline", Modifier.weight(1f))
             }
-            WanPairRow("Last renewed", wanStatus.optString("renew_last").ifBlank { "—" })
+            WanPairRow("Last renewed", relativeTime(wanStatus.optString("renew_last")))
             OutlinedButton(
                 onClick = { confirm = "renew" },
                 modifier = Modifier.fillMaxWidth(),
@@ -4429,7 +4484,7 @@ private fun WanScreen(
                 WanPairRow("Data path", dslData.optString("data_path").ifBlank { "—" })
                 WanPairRow("Showtime", dslData.optString("showtime").ifBlank { "—" })
                 WanPairRow("Encapsulation", dslData.optString("link_encapsulation").ifBlank { "—" })
-                WanPairRow("Last updated", routerDslStatus.optString("last_success").ifBlank { "—" })
+                WanPairRow("Last updated", relativeTime(routerDslStatus.optString("last_success")))
                 if (dslState == "stale") MessagePanel("The router is unreachable. Values shown are the last successful DSL sample.", true)
             } else {
                 Text(
