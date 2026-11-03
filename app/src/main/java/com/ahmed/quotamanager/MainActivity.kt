@@ -56,6 +56,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Logout
@@ -4293,6 +4295,8 @@ private fun WanScreen(
     var routerUser by remember(routerDslStatus.optString("username")) { mutableStateOf(routerDslStatus.optString("username")) }
     var routerPass by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
+    var showWanModeDetails by remember { mutableStateOf(false) }
+    var showDslDetails by remember { mutableStateOf(false) }
 
     val pppUp = wanStatus.optString("ppp0") == "up"
     val activeWan = topology == "wan"
@@ -4348,63 +4352,10 @@ private fun WanScreen(
                 onClick = { confirm = "router" },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = routerDslStatus.optBoolean("configured") && !busy
-            ) { Text("Reboot physical router") }
+            ) { Text("Reboot router") }
             if (!routerDslStatus.optBoolean("configured")) {
-                Text("Configure router admin credentials in DSL settings below to enable physical-router reboot.", color = Muted, fontSize = 11.sp)
+                Text("Configure router admin credentials in DSL settings below to enable router reboot.", color = Muted, fontSize = 11.sp)
             }
-        }
-
-        WanSectionCard("WAN mode", "In strong WAN mode the gateway dials PPPoE itself. The ZTE router must be in Bridge/AP mode.") {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(if (wanEnabled) "WAN (strong) mode" else "LAN mode", color = Ink, fontWeight = FontWeight.SemiBold)
-                    Text(if (wanEnabled) "Gateway terminates the ISP PPPoE session." else "Router provides the upstream connection.", color = Muted, fontSize = 11.sp)
-                }
-                Switch(checked = wanEnabled, onCheckedChange = { wanEnabled = it }, enabled = !busy)
-            }
-            if (wanEnabled) {
-                OutlinedTextField(pppoeUser, { pppoeUser = it }, Modifier.fillMaxWidth(), label = { Text("PPPoE username") }, singleLine = true)
-                OutlinedTextField(
-                    pppoePassword, { pppoePassword = it }, Modifier.fillMaxWidth(),
-                    label = { Text("PPPoE password") },
-                    placeholder = { Text(if (wanStatus.optBoolean("pppoe_has_password")) "Stored — leave blank to keep" else "Enter ISP password") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    wanIf, { wanIf = it }, Modifier.fillMaxWidth(),
-                    label = { Text("WAN interface (optional · two-NIC only)") },
-                    placeholder = { Text("e.g. eth1") },
-                    singleLine = true
-                )
-                OutlinedButton(
-                    onClick = { onTestPppoe(pppoePayload()) },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy && pppoeUser.isNotBlank() && pppoePassword.isNotBlank()
-                ) { Text("Test PPPoE connection") }
-                if (pppoeTest != null) {
-                    val ok = pppoeTest.optBoolean("ok")
-                    MessagePanel(
-                        if (ok) {
-                            "Test passed · local " + pppoeTest.optString("local_ip", "—") +
-                                " · peer " + pppoeTest.optString("peer_ip", "—") +
-                                " · Internet " + if (pppoeTest.optBoolean("internet")) "reachable" else "unreachable"
-                        } else {
-                            "Test " + pppoeTest.optString("status", "failed") + ": " + pppoeTest.optString("detail", "No details")
-                        },
-                        !ok
-                    )
-                }
-                Button(onClick = { confirm = "apply-wan" }, modifier = Modifier.fillMaxWidth(), enabled = !busy && pppoeUser.isNotBlank()) {
-                    Text("Apply now")
-                }
-            } else {
-                Button(onClick = { confirm = "apply-lan" }, modifier = Modifier.fillMaxWidth(), enabled = activeWan && !busy) {
-                    Text("Revert to LAN")
-                }
-                Text("Return the router to routed/NAT mode before applying LAN mode.", color = Muted, fontSize = 11.sp)
-            }
-            Text("A topology change rewires the gateway and schedules a gateway restart. Internet may be interrupted until it reconnects.", color = Muted, fontSize = 11.sp)
         }
 
         WanSectionCard("Automatic public IP renewal", "Each scheduled PPPoE redial briefly interrupts Internet.") {
@@ -4464,28 +4415,9 @@ private fun WanScreen(
             if (dslData != null) {
                 val sync = dslData.optJSONObject("sync_rate_mbps") ?: JSONObject()
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WanMetric("DOWNLOAD SYNC", sync.opt("downstream")?.toString() ?: "—", Modifier.weight(1f), " Mbps")
-                    WanMetric("UPLOAD SYNC", sync.opt("upstream")?.toString() ?: "—", Modifier.weight(1f), " Mbps")
+                    WanMetric("DOWNLOAD RATE", sync.opt("downstream")?.toString() ?: "—", Modifier.weight(1f), " Mbps")
+                    WanMetric("UPLOAD RATE", sync.opt("upstream")?.toString() ?: "—", Modifier.weight(1f), " Mbps")
                 }
-                Text(
-                    dslData.optString("status", "Unknown") + " · " + dslData.optString("modulation", "DSL") +
-                        " · Profile " + dslData.optString("profile", "—"),
-                    color = Muted, fontSize = 11.sp
-                )
-                WanPairRow("Attainable rate", pair(dslData, "attainable_rate_mbps", " Mbps"))
-                WanPairRow("Noise margin", pair(dslData, "noise_margin_db", " dB"))
-                WanPairRow("Line attenuation", pair(dslData, "attenuation_db", " dB"))
-                WanPairRow("Output power", pair(dslData, "output_power_dbm", " dBm"))
-                WanPairRow("INP", pair(dslData, "inp_symbols", " symbols"))
-                WanPairRow("Interleave depth", pair(dslData, "interleave_depth"))
-                WanPairRow("Interleave delay", pair(dslData, "interleave_delay_ms", " ms"))
-                WanPairRow("CRC errors", pair(dslData, "crc_errors"))
-                WanPairRow("FEC errors", pair(dslData, "fec_errors"))
-                WanPairRow("Data path", dslData.optString("data_path").ifBlank { "—" })
-                WanPairRow("Showtime", dslData.optString("showtime").ifBlank { "—" })
-                WanPairRow("Encapsulation", dslData.optString("link_encapsulation").ifBlank { "—" })
-                WanPairRow("Last updated", relativeTime(routerDslStatus.optString("last_success")))
-                if (dslState == "stale") MessagePanel("The router is unreachable. Values shown are the last successful DSL sample.", true)
             } else {
                 Text(
                     if (dslState == "disabled") "Enable DSL monitoring to retrieve sync rates, SNR, attenuation and line errors."
@@ -4493,30 +4425,122 @@ private fun WanScreen(
                     color = Muted, fontSize = 11.sp
                 )
             }
-            HorizontalDivider(color = AppDivider)
-            Text("Router connection settings", color = Ink, fontWeight = FontWeight.SemiBold)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Enable DSL monitoring", color = Ink, modifier = Modifier.weight(1f))
-                Switch(dslEnabled, { dslEnabled = it }, enabled = !busy)
+            Row(
+                Modifier.fillMaxWidth().clickable { showDslDetails = !showDslDetails }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(if (showDslDetails) "Hide details" else "Show line details", color = Blue, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Icon(if (showDslDetails) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null, tint = Blue)
             }
-            OutlinedTextField(routerHost, { routerHost = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Router IP address") })
-            OutlinedTextField(routerUser, { routerUser = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Router username") })
-            OutlinedTextField(
-                routerPass, { routerPass = it }, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text("Router password") },
-                placeholder = { Text(if (routerDslStatus.optBoolean("has_password")) "Stored — leave blank to keep" else "Enter router admin password") },
-                visualTransformation = PasswordVisualTransformation()
-            )
-            Button(
-                onClick = {
-                    onSaveRouterDsl(dslEnabled, routerHost, routerUser, routerPass)
-                    routerPass = ""
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !busy && routerHost.isNotBlank() && (!dslEnabled || routerUser.isNotBlank())
-            ) { Text("Save router settings") }
-            Text("Router credentials stay on the Redfield gateway; the app receives only status and line readings.", color = Muted, fontSize = 11.sp)
+            if (showDslDetails) {
+                if (dslData != null) {
+                    Text(
+                        dslData.optString("status", "Unknown") + " · " + dslData.optString("modulation", "DSL") +
+                            " · Profile " + dslData.optString("profile", "—"),
+                        color = Muted, fontSize = 11.sp
+                    )
+                    WanPairRow("Attainable rate", pair(dslData, "attainable_rate_mbps", " Mbps"))
+                    WanPairRow("Noise margin", pair(dslData, "noise_margin_db", " dB"))
+                    WanPairRow("Line attenuation", pair(dslData, "attenuation_db", " dB"))
+                    WanPairRow("Output power", pair(dslData, "output_power_dbm", " dBm"))
+                    WanPairRow("INP", pair(dslData, "inp_symbols", " symbols"))
+                    WanPairRow("Interleave depth", pair(dslData, "interleave_depth"))
+                    WanPairRow("Interleave delay", pair(dslData, "interleave_delay_ms", " ms"))
+                    WanPairRow("CRC errors", pair(dslData, "crc_errors"))
+                    WanPairRow("FEC errors", pair(dslData, "fec_errors"))
+                    WanPairRow("Data path", dslData.optString("data_path").ifBlank { "—" })
+                    WanPairRow("Showtime", dslData.optString("showtime").ifBlank { "—" })
+                    WanPairRow("Encapsulation", dslData.optString("link_encapsulation").ifBlank { "—" })
+                    WanPairRow("Last updated", relativeTime(routerDslStatus.optString("last_success")))
+                    if (dslState == "stale") MessagePanel("The router is unreachable. Values shown are the last successful DSL sample.", true)
+                }
+                HorizontalDivider(color = AppDivider)
+                Text("Router connection settings", color = Ink, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Enable DSL monitoring", color = Ink, modifier = Modifier.weight(1f))
+                    Switch(dslEnabled, { dslEnabled = it }, enabled = !busy)
+                }
+                OutlinedTextField(routerHost, { routerHost = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Router IP address") })
+                OutlinedTextField(routerUser, { routerUser = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Router username") })
+                OutlinedTextField(
+                    routerPass, { routerPass = it }, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("Router password") },
+                    placeholder = { Text(if (routerDslStatus.optBoolean("has_password")) "Stored — leave blank to keep" else "Enter router admin password") },
+                    visualTransformation = PasswordVisualTransformation()
+                )
+                Button(
+                    onClick = {
+                        onSaveRouterDsl(dslEnabled, routerHost, routerUser, routerPass)
+                        routerPass = ""
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy && routerHost.isNotBlank() && (!dslEnabled || routerUser.isNotBlank())
+                ) { Text("Save router settings") }
+                Text("Router credentials stay on the Redfield gateway; the app receives only status and line readings.", color = Muted, fontSize = 11.sp)
+            }
         }
+
+        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("WAN mode", color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(if (wanEnabled) "WAN (strong) mode enabled" else "LAN mode enabled", color = Muted, fontSize = 11.sp)
+                    }
+                    Switch(checked = wanEnabled, onCheckedChange = { wanEnabled = it }, enabled = !busy)
+                    IconButton(onClick = { showWanModeDetails = !showWanModeDetails }) {
+                        Icon(if (showWanModeDetails) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = if (showWanModeDetails) "Hide WAN settings" else "Show WAN settings", tint = Muted)
+                    }
+                }
+                if (showWanModeDetails) {
+                    Text("In strong WAN mode the gateway dials PPPoE itself. The ZTE router must be in Bridge/AP mode.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            if (wanEnabled) {
+                OutlinedTextField(pppoeUser, { pppoeUser = it }, Modifier.fillMaxWidth(), label = { Text("PPPoE username") }, singleLine = true)
+                OutlinedTextField(
+                    pppoePassword, { pppoePassword = it }, Modifier.fillMaxWidth(),
+                    label = { Text("PPPoE password") },
+                    placeholder = { Text(if (wanStatus.optBoolean("pppoe_has_password")) "Stored — leave blank to keep" else "Enter ISP password") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    wanIf, { wanIf = it }, Modifier.fillMaxWidth(),
+                    label = { Text("WAN interface (optional · two-NIC only)") },
+                    placeholder = { Text("e.g. eth1") },
+                    singleLine = true
+                )
+                OutlinedButton(
+                    onClick = { onTestPppoe(pppoePayload()) },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy && pppoeUser.isNotBlank() && pppoePassword.isNotBlank()
+                ) { Text("Test PPPoE connection") }
+                if (pppoeTest != null) {
+                    val ok = pppoeTest.optBoolean("ok")
+                    MessagePanel(
+                        if (ok) {
+                            "Test passed · local " + pppoeTest.optString("local_ip", "—") +
+                                " · peer " + pppoeTest.optString("peer_ip", "—") +
+                                " · Internet " + if (pppoeTest.optBoolean("internet")) "reachable" else "unreachable"
+                        } else {
+                            "Test " + pppoeTest.optString("status", "failed") + ": " + pppoeTest.optString("detail", "No details")
+                        },
+                        !ok
+                    )
+                }
+                Button(onClick = { confirm = "apply-wan" }, modifier = Modifier.fillMaxWidth(), enabled = !busy && pppoeUser.isNotBlank()) {
+                    Text("Apply now")
+                }
+            } else {
+                Button(onClick = { confirm = "apply-lan" }, modifier = Modifier.fillMaxWidth(), enabled = activeWan && !busy) {
+                    Text("Revert to LAN")
+                }
+                Text("Return the router to routed/NAT mode before applying LAN mode.", color = Muted, fontSize = 11.sp)
+            }
+            Text("A topology change rewires the gateway and schedules a gateway restart. Internet may be interrupted until it reconnects.", color = Muted, fontSize = 11.sp)
+                }
+            }
+        }
+
     }
 
     if (confirm.isNotBlank()) {
@@ -4525,14 +4549,14 @@ private fun WanScreen(
             "apply-lan" -> "Revert to LAN mode?"
             "mtu" -> "Apply PPPoE MTU/MRU?"
             "renew" -> "Renew the public IP?"
-            else -> "Reboot physical ZTE router?"
+            else -> "Reboot router?"
         }
         val warning = when (confirm) {
             "apply-wan" -> "The gateway will reconfigure interfaces and DNS/DHCP, dial PPPoE and schedule its own restart. The router must already be in Bridge/AP mode."
             "apply-lan" -> "The gateway will restore LAN topology and schedule a restart. Put the router back into routed/NAT mode first."
             "mtu" -> "MTU and MRU will both be set to " + mtuValue + ". Only the PPPoE service will restart; Internet may pause briefly."
             "renew" -> "The gateway will restart the PPPoE dial to request a new public IP. Internet will pause briefly during reconnection."
-            else -> "This restarts the physical ZTE router, not the Redfield gateway. DSL, Wi-Fi and Internet will be unavailable for several minutes."
+            else -> "This restarts the router. DSL, Wi-Fi and Internet will be unavailable for several minutes."
         }
         AlertDialog(
             onDismissRequest = { confirm = "" },
