@@ -749,6 +749,8 @@ class MainActivity : ComponentActivity() {
                         firewallLog = firewallLog,
                         systemLogs = systemLogs,
                         serverUrl = serverUrl,
+                        routerUrl = routerUrl,
+                        onSaveRouterUrl = { url -> routerUrl = url; prefs.edit().putString("router_url", url).apply() },
                         busy = busy,
                         errorMessage = errorMessage,
                         infoMessage = infoMessage,
@@ -1795,6 +1797,8 @@ private fun MainShell(
     firewallLog: JSONObject,
     systemLogs: List<String>,
     serverUrl: String,
+    routerUrl: String,
+    onSaveRouterUrl: (String) -> Unit,
     busy: Boolean,
     errorMessage: String?,
     infoMessage: String?,
@@ -1929,7 +1933,7 @@ private fun MainShell(
                     AppScreen.UserSettings -> if (selectedUser != null) UserSettingsScreen(selectedUser, busy, onAction, onNavigate, onOpenDeviceSettings) else EmptyState("User not found", "Refresh the user list and try again.")
                     AppScreen.DNS -> DnsScreen(dnsRules, busy, onAction)
                     AppScreen.Network -> NetworkScreen(network, busy, onSaveNetwork)
-                    AppScreen.WAN -> WanScreen(routerUrl, { url -> routerUrl = url; prefs.edit().putString("router_url", url).apply() })
+                    AppScreen.WAN -> WanScreen(routerUrl, onSaveRouterUrl)
                     AppScreen.More -> MoreScreen(onNavigate, onLogout)
                     AppScreen.Themes -> ThemesScreen(themeId, onThemeChange, backgroundEffectId, onBackgroundEffectChange, quotaGaugeStyle, onQuotaGaugeStyleChange)
                     AppScreen.PortalAccounts -> PortalAccountsScreen(portalAccounts, users, busy, onAction)
