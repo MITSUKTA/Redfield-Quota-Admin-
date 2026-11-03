@@ -4199,129 +4199,332 @@ private fun SettingsScreen(
 }
 
 
+
 @Composable
-private fun WanScreen(initialUrl: String, onSaveUrl: (String) -> Unit) {
-    val context = LocalContext.current
-    var address by remember(initialUrl) { mutableStateOf(initialUrl) }
-    var title by remember { mutableStateOf("WAN Router") }
-    var progress by remember { mutableStateOf(0) }
-    var canBack by remember { mutableStateOf(false) }
-    var canForward by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var uploadCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
-    val uploadPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val callback = uploadCallback
-        uploadCallback = null
-        callback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
+private fun WanScreen(
+    wanStatus: JSONObject,
+    routerDslStatus: JSONObject,
+    loading: Boolean,
+    busy: Boolean,
+    message: String?,
+    messageIsError: Boolean,
+    pppoeTest: JSONObject?,
+    onRefresh: () -> Unit,
+    onApplyWan: (JSONObject) -> Unit,
+    onTestPppoe: (JSONObject) -> Unit,
+    onRenewWan: () -> Unit,
+    onSaveRenew: (Boolean, Int) -> Unit,
+    onApplyMtu: (Int) -> Unit,
+    onRebootRouter: () -> Unit,
+    onSaveRouterDsl: (Boolean, String, String, String) -> Unit,
+    onRefreshRouterDsl: () -> Unit
+) {
+    val topology = wanStatus.optString("topology", "lan")
+    val configured = wanStatus.optString("configured").ifBlank { topology }
+    var wanEnabled by remember(topology, configured) { mutableStateOf(configured == "wan") }
+    var pppoeUser by remember(wanStatus.optString("pppoe_user")) { mutableStateOf(wanStatus.optString("pppoe_user")) }
+    var pppoePassword by remember { mutableStateOf("") }
+    var wanIf by remember(wanStatus.optString("wan_if")) { mutableStateOf(wanStatus.optString("wan_if")) }
+    var renewEnabled by remember(wanStatus.optBoolean("renew_enabled")) { mutableStateOf(wanStatus.optBoolean("renew_enabled")) }
+    var renewMinutes by remember(wanStatus.optInt("renew_minutes")) { mutableStateOf(wanStatus.optInt("renew_minutes", 480).toString()) }
+    val mtu = wanStatus.optJSONObject("mtu") ?: JSONObject()
+    var mtuValue by remember(mtu.optInt("current_mtu"), mtu.optInt("configured_mtu")) {
+        mutableStateOf(mtu.optInt("current_mtu", mtu.optInt("configured_mtu", 1492)).toString())
     }
-    val browser = remember {
-        WebView(context).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            settings.loadsImagesAutomatically = true
-            settings.useWideViewPort = true
-            settings.loadWithOverviewMode = true
-            settings.setSupportZoom(true)
-            settings.builtInZoomControls = true
-            settings.displayZoomControls = false
-            CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-            webChromeClient = object : WebChromeClient() {
-                override fun onShowFileChooser(
-                    view: WebView?,
-                    filePathCallback: ValueCallback<Array<Uri>>?,
-                    fileChooserParams: WebChromeClient.FileChooserParams?
-                ): Boolean {
-                    uploadCallback?.onReceiveValue(null)
-                    uploadCallback = filePathCallback
-                    val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "*/*"
-                    }
-                    return try {
-                        uploadPicker.launch(intent)
-                        true
-                    } catch (_: Exception) {
-                        uploadCallback?.onReceiveValue(null)
-                        uploadCallback = null
-                        false
-                    }
-                }
-                override fun onProgressChanged(view: WebView?, value: Int) {
-                    progress = value
-                    canBack = view?.canGoBack() == true
-                    canForward = view?.canGoForward() == true
-                }
-                override fun onReceivedTitle(view: WebView?, value: String?) { title = value ?: "WAN Router" }
-            }
-            webViewClient = object : WebViewClient() {
-                override fun onPageStarted(view: WebView?, url: String?, icon: android.graphics.Bitmap?) { error = null }
-                override fun onPageFinished(view: WebView?, url: String?) {
-                    if (!url.isNullOrBlank()) { address = url; onSaveUrl(url) }
-                    canBack = view?.canGoBack() == true
-                    canForward = view?.canGoForward() == true
-                }
-                override fun onReceivedError(view: WebView?, request: WebResourceRequest?, issue: WebResourceError?) {
-                    if (request?.isForMainFrame == true) error = issue?.description?.toString() ?: "Page load failed."
-                }
-                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                    val uri = request?.url ?: return false
-                    val scheme = uri.scheme?.lowercase()
-                    if (scheme == "http" || scheme == "https") return false
-                    try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: Exception) { }
-                    return true
-                }
-            }
-            setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-                try {
-                    val fileName = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType)
-                    val download = DownloadManager.Request(Uri.parse(url)).apply {
-                        setMimeType(mimeType)
-                        addRequestHeader("User-Agent", userAgent)
-                        CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
-                        setTitle(fileName)
-                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                        setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
-                    }
-                    (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(download)
-                    Toast.makeText(context, "Download started", Toast.LENGTH_SHORT).show()
-                } catch (e: Exception) {
-                    Toast.makeText(context, e.message ?: "Download failed", Toast.LENGTH_LONG).show()
-                }
-            }
-            loadUrl(initialUrl)
-        }
+    var dslEnabled by remember(routerDslStatus.optBoolean("enabled")) { mutableStateOf(routerDslStatus.optBoolean("enabled")) }
+    var routerHost by remember(routerDslStatus.optString("host")) {
+        mutableStateOf(routerDslStatus.optString("host").ifBlank { "192.168.1.1" })
     }
-    BackHandler(enabled = canBack) { browser.goBack() }
-    DisposableEffect(browser) { onDispose { uploadCallback?.onReceiveValue(null); browser.stopLoading(); browser.destroy() } }
-    fun go() {
-        val raw = address.trim()
-        val url = if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) raw else "http://$raw"
-        val uri = Uri.parse(url)
-        if (uri.host.isNullOrBlank() || uri.userInfo != null) { error = "Enter a valid router URL or IP."; return }
-        address = url
-        onSaveUrl(url)
-        browser.loadUrl(url)
+    var routerUser by remember(routerDslStatus.optString("username")) { mutableStateOf(routerDslStatus.optString("username")) }
+    var routerPass by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+
+    val pppUp = wanStatus.optString("ppp0") == "up"
+    val activeWan = topology == "wan"
+    val dslState = routerDslStatus.optString("state", "not_configured")
+    val dslData = routerDslStatus.optJSONObject("data")
+
+    fun pppoePayload() = JSONObject()
+        .put("pppoe_user", pppoeUser.trim())
+        .put("pppoe_password", pppoePassword)
+        .put("wan_if", wanIf.trim())
+
+    fun pair(data: JSONObject?, key: String, unit: String = ""): String {
+        val p = data?.optJSONObject(key) ?: return "—"
+        val up = p.opt("upstream")?.toString()?.takeIf { it != "null" } ?: "—"
+        val down = p.opt("downstream")?.toString()?.takeIf { it != "null" } ?: "—"
+        return "Up " + up + unit + " · Down " + down + unit
     }
-    Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { address = initialUrl; browser.loadUrl(initialUrl) }) { Icon(Icons.Filled.Router, "Home") }
-            IconButton(onClick = { browser.goBack() }, enabled = canBack) { Icon(Icons.Filled.ArrowBack, "Back") }
-            IconButton(onClick = { browser.goForward() }, enabled = canForward) { Icon(Icons.Filled.ArrowForward, "Forward") }
-            OutlinedTextField(
-                value = address, onValueChange = { address = it }, modifier = Modifier.weight(1f),
-                singleLine = true, label = { Text("Address") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { go() })
-            )
-            IconButton(onClick = { go() }) { Icon(Icons.Filled.ArrowForward, "Go") }
-            IconButton(onClick = { browser.reload() }) { Icon(Icons.Filled.Refresh, "Refresh") }
+            Column(Modifier.weight(1f)) {
+                Text("WAN controls", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Gateway WAN, PPPoE and DSL line management", color = Muted, fontSize = 12.sp)
+            }
+            IconButton(onClick = onRefresh, enabled = !loading && !busy) {
+                Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
+            }
         }
-        if (progress in 1..99) androidx.compose.material3.LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
-        if (!error.isNullOrBlank()) MessagePanel(error!!, true)
-        Text(title, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        AndroidView(factory = { browser }, modifier = Modifier.fillMaxSize())
+        if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+        if (!message.isNullOrBlank()) MessagePanel(message, messageIsError)
+
+        WanSectionCard("WAN status", "Live information from the gateway.") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WanMetric("TOPOLOGY", topology.uppercase(), Modifier.weight(1f))
+                WanMetric("SOURCE", wanStatus.optString("source").ifBlank { "—" }, Modifier.weight(1f))
+                WanMetric("PPPOE", wanStatus.optString("ppp0").ifBlank { "—" }.uppercase(), Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WanMetric("PUBLIC IP", wanStatus.optString("ppp_ip").ifBlank { "—" }, Modifier.weight(1f))
+                WanMetric("PEER IP", wanStatus.optString("ppp_peer").ifBlank { "—" }, Modifier.weight(1f))
+                WanMetric("INTERNET", if (wanStatus.optBoolean("internet")) "Online" else "Offline", Modifier.weight(1f))
+            }
+            WanPairRow("Last renewed", wanStatus.optString("renew_last").ifBlank { "—" })
+            OutlinedButton(
+                onClick = { confirm = "renew" },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = activeWan && pppUp && !busy
+            ) { Text("Restart PPPoE — renew public IP") }
+            Button(
+                onClick = { confirm = "router" },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = routerDslStatus.optBoolean("configured") && !busy
+            ) { Text("Reboot physical router") }
+            if (!routerDslStatus.optBoolean("configured")) {
+                Text("Configure router admin credentials in DSL settings below to enable physical-router reboot.", color = Muted, fontSize = 11.sp)
+            }
+        }
+
+        WanSectionCard("WAN mode", "In strong WAN mode the gateway dials PPPoE itself. The ZTE router must be in Bridge/AP mode.") {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (wanEnabled) "WAN (strong) mode" else "LAN mode", color = Ink, fontWeight = FontWeight.SemiBold)
+                    Text(if (wanEnabled) "Gateway terminates the ISP PPPoE session." else "Router provides the upstream connection.", color = Muted, fontSize = 11.sp)
+                }
+                Switch(checked = wanEnabled, onCheckedChange = { wanEnabled = it }, enabled = !busy)
+            }
+            if (wanEnabled) {
+                OutlinedTextField(pppoeUser, { pppoeUser = it }, Modifier.fillMaxWidth(), label = { Text("PPPoE username") }, singleLine = true)
+                OutlinedTextField(
+                    pppoePassword, { pppoePassword = it }, Modifier.fillMaxWidth(),
+                    label = { Text("PPPoE password") },
+                    placeholder = { Text(if (wanStatus.optBoolean("pppoe_has_password")) "Stored — leave blank to keep" else "Enter ISP password") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    wanIf, { wanIf = it }, Modifier.fillMaxWidth(),
+                    label = { Text("WAN interface (optional · two-NIC only)") },
+                    placeholder = { Text("e.g. eth1") },
+                    singleLine = true
+                )
+                OutlinedButton(
+                    onClick = { onTestPppoe(pppoePayload()) },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy && pppoeUser.isNotBlank() && pppoePassword.isNotBlank()
+                ) { Text("Test PPPoE connection") }
+                if (pppoeTest != null) {
+                    val ok = pppoeTest.optBoolean("ok")
+                    MessagePanel(
+                        if (ok) {
+                            "Test passed · local " + pppoeTest.optString("local_ip", "—") +
+                                " · peer " + pppoeTest.optString("peer_ip", "—") +
+                                " · Internet " + if (pppoeTest.optBoolean("internet")) "reachable" else "unreachable"
+                        } else {
+                            "Test " + pppoeTest.optString("status", "failed") + ": " + pppoeTest.optString("detail", "No details")
+                        },
+                        !ok
+                    )
+                }
+                Button(onClick = { confirm = "apply-wan" }, modifier = Modifier.fillMaxWidth(), enabled = !busy && pppoeUser.isNotBlank()) {
+                    Text("Apply now")
+                }
+            } else {
+                Button(onClick = { confirm = "apply-lan" }, modifier = Modifier.fillMaxWidth(), enabled = activeWan && !busy) {
+                    Text("Revert to LAN")
+                }
+                Text("Return the router to routed/NAT mode before applying LAN mode.", color = Muted, fontSize = 11.sp)
+            }
+            Text("A topology change rewires the gateway and schedules a gateway restart. Internet may be interrupted until it reconnects.", color = Muted, fontSize = 11.sp)
+        }
+
+        WanSectionCard("Automatic public IP renewal", "Each scheduled PPPoE redial briefly interrupts Internet.") {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Auto-renew", color = Ink, modifier = Modifier.weight(1f))
+                Switch(renewEnabled, { renewEnabled = it }, enabled = activeWan && !busy)
+            }
+            OutlinedTextField(
+                value = renewMinutes,
+                onValueChange = { renewMinutes = it.filter(Char::isDigit).take(6) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Renew every (minutes · min 5)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+            )
+            Button(
+                onClick = { onSaveRenew(renewEnabled, renewMinutes.toIntOrNull()?.coerceAtLeast(5) ?: 480) },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = activeWan && !busy && renewMinutes.toIntOrNull() != null
+            ) { Text("Save auto-renew") }
+        }
+
+        WanSectionCard("PPPoE MTU / MRU", "MTU and MRU are changed together. Applying the value restarts quota-wan-ppp and briefly disconnects Internet.") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WanMetric("CURRENT MTU", mtu.opt("current_mtu")?.toString() ?: "—", Modifier.weight(1f))
+                WanMetric("SAVED MTU", mtu.opt("configured_mtu")?.toString() ?: "—", Modifier.weight(1f))
+                WanMetric("SAVED MRU", mtu.opt("configured_mru")?.toString() ?: "—", Modifier.weight(1f))
+            }
+            OutlinedTextField(
+                value = mtuValue,
+                onValueChange = { mtuValue = it.filter(Char::isDigit).take(4) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("New MTU (1280–1492)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+            )
+            Button(
+                onClick = { confirm = "mtu" },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = activeWan && pppUp && !busy && (mtuValue.toIntOrNull()?.let { it in 1280..1492 } == true) && mtu.optBoolean("available", pppUp)
+            ) { Text("Apply MTU") }
+        }
+
+        WanSectionCard("DSL line statistics", "Read-only sync and line-health data from the bridged ZTE router.") {
+            val stateLabel = when (dslState) {
+                "connected" -> "Router reachable"
+                "stale" -> "Stale · last successful reading"
+                "disabled" -> "Monitoring disabled"
+                "not_configured" -> "Not configured"
+                "unavailable" -> "Monitor unavailable"
+                else -> dslState
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stateLabel, color = if (dslState == "connected") Mint else Amber, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                OutlinedButton(onClick = onRefreshRouterDsl, enabled = dslEnabled && !busy) { Text("Refresh data") }
+            }
+            if (dslData != null) {
+                val sync = dslData.optJSONObject("sync_rate_mbps") ?: JSONObject()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WanMetric("DOWNLOAD SYNC", sync.opt("downstream")?.toString() ?: "—", Modifier.weight(1f), " Mbps")
+                    WanMetric("UPLOAD SYNC", sync.opt("upstream")?.toString() ?: "—", Modifier.weight(1f), " Mbps")
+                }
+                Text(
+                    dslData.optString("status", "Unknown") + " · " + dslData.optString("modulation", "DSL") +
+                        " · Profile " + dslData.optString("profile", "—"),
+                    color = Muted, fontSize = 11.sp
+                )
+                WanPairRow("Attainable rate", pair(dslData, "attainable_rate_mbps", " Mbps"))
+                WanPairRow("Noise margin", pair(dslData, "noise_margin_db", " dB"))
+                WanPairRow("Line attenuation", pair(dslData, "attenuation_db", " dB"))
+                WanPairRow("Output power", pair(dslData, "output_power_dbm", " dBm"))
+                WanPairRow("INP", pair(dslData, "inp_symbols", " symbols"))
+                WanPairRow("Interleave depth", pair(dslData, "interleave_depth"))
+                WanPairRow("Interleave delay", pair(dslData, "interleave_delay_ms", " ms"))
+                WanPairRow("CRC errors", pair(dslData, "crc_errors"))
+                WanPairRow("FEC errors", pair(dslData, "fec_errors"))
+                WanPairRow("Data path", dslData.optString("data_path").ifBlank { "—" })
+                WanPairRow("Showtime", dslData.optString("showtime").ifBlank { "—" })
+                WanPairRow("Encapsulation", dslData.optString("link_encapsulation").ifBlank { "—" })
+                WanPairRow("Last updated", routerDslStatus.optString("last_success").ifBlank { "—" })
+                if (dslState == "stale") MessagePanel("The router is unreachable. Values shown are the last successful DSL sample.", true)
+            } else {
+                Text(
+                    if (dslState == "disabled") "Enable DSL monitoring to retrieve sync rates, SNR, attenuation and line errors."
+                    else "Configure the ZTE router admin account below and enable monitoring to retrieve DSL statistics.",
+                    color = Muted, fontSize = 11.sp
+                )
+            }
+            HorizontalDivider(color = AppDivider)
+            Text("Router connection settings", color = Ink, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Enable DSL monitoring", color = Ink, modifier = Modifier.weight(1f))
+                Switch(dslEnabled, { dslEnabled = it }, enabled = !busy)
+            }
+            OutlinedTextField(routerHost, { routerHost = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Router IP address") })
+            OutlinedTextField(routerUser, { routerUser = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Router username") })
+            OutlinedTextField(
+                routerPass, { routerPass = it }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text("Router password") },
+                placeholder = { Text(if (routerDslStatus.optBoolean("has_password")) "Stored — leave blank to keep" else "Enter router admin password") },
+                visualTransformation = PasswordVisualTransformation()
+            )
+            Button(
+                onClick = {
+                    onSaveRouterDsl(dslEnabled, routerHost, routerUser, routerPass)
+                    routerPass = ""
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !busy && routerHost.isNotBlank() && (!dslEnabled || routerUser.isNotBlank())
+            ) { Text("Save router settings") }
+            Text("Router credentials stay on the Redfield gateway; the app receives only status and line readings.", color = Muted, fontSize = 11.sp)
+        }
+    }
+
+    if (confirm.isNotBlank()) {
+        val title = when (confirm) {
+            "apply-wan" -> "Apply WAN (strong) mode?"
+            "apply-lan" -> "Revert to LAN mode?"
+            "mtu" -> "Apply PPPoE MTU/MRU?"
+            "renew" -> "Renew the public IP?"
+            else -> "Reboot physical ZTE router?"
+        }
+        val warning = when (confirm) {
+            "apply-wan" -> "The gateway will reconfigure interfaces and DNS/DHCP, dial PPPoE and schedule its own restart. The router must already be in Bridge/AP mode."
+            "apply-lan" -> "The gateway will restore LAN topology and schedule a restart. Put the router back into routed/NAT mode first."
+            "mtu" -> "MTU and MRU will both be set to " + mtuValue + ". Only the PPPoE service will restart; Internet may pause briefly."
+            "renew" -> "The gateway will restart the PPPoE dial to request a new public IP. Internet will pause briefly during reconnection."
+            else -> "This restarts the physical ZTE router, not the Redfield gateway. DSL, Wi-Fi and Internet will be unavailable for several minutes."
+        }
+        AlertDialog(
+            onDismissRequest = { confirm = "" },
+            title = { Text(title) },
+            text = { Text(warning) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val action = confirm
+                    confirm = ""
+                    when (action) {
+                        "apply-wan" -> onApplyWan(pppoePayload().put("topology", "wan"))
+                        "apply-lan" -> onApplyWan(JSONObject().put("topology", "lan"))
+                        "mtu" -> mtuValue.toIntOrNull()?.let(onApplyMtu)
+                        "renew" -> onRenewWan()
+                        "router" -> onRebootRouter()
+                    }
+                }) { Text("Confirm", color = if (confirm == "router") Danger else MaterialTheme.colorScheme.primary) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = "" }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun WanSectionCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
+    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(subtitle, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun WanMetric(label: String, value: String, modifier: Modifier = Modifier, suffix: String = "") {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+        Text(value + suffix, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun WanPairRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+        Text(value, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1.35f))
     }
 }
 
