@@ -60,3 +60,12 @@ The native **Monitoring & Analytics** screen is available from **More** and comb
 - **Daily usage trend**: displays a consistent seven-calendar-day view with a horizontal bar per day, including zero-usage days.
 
 The screen uses the authenticated read-only APIs `/api/dashboard` and `/api/usage/daily`. Per-device usage figures are metered quota-period totals from the dashboard payload. No quota enforcement or accounting rules are changed by these analytics.
+
+
+## WAN browser and navigation (2.9.3)
+
+- Bottom navigation: Overview, Users, Devices, WAN, and More. User History is available from More.
+- WAN embeds the router's own web interface in Android WebView and supports address navigation, back/forward, reload, JavaScript, DOM storage, cookies, zoom, file selection for uploads, downloads, and external links such as mailto/tel.
+- Router authentication is handled by the router page itself; the app does not reuse the Redfield Quota API session.
+- Default router address: `http://192.168.1.1`. It is saved on this device and can be changed from the WAN address field.
+- The app interface is English-only. A previously stored Arabic selection is reset to English at startup.

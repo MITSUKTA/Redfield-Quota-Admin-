@@ -3,6 +3,17 @@ package com.ahmed.quotamanager
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceError
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.ValueCallback
+import android.app.DownloadManager
+import android.content.Intent
+import android.os.Environment
+import android.widget.Toast
 import android.os.Bundle
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -10,6 +21,8 @@ import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -37,6 +50,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Dashboard
@@ -82,6 +96,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -97,6 +112,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
@@ -613,6 +629,7 @@ class MainActivity : ComponentActivity() {
     private var errorMessage by mutableStateOf<String?>(null)
     private var infoMessage by mutableStateOf<String?>(null)
     private var selectedScreen by mutableStateOf(AppScreen.Overview)
+    private var routerUrl by mutableStateOf("http://192.168.1.1")
     private var selectedUserId by mutableStateOf<Int?>(null)
     private var selectedDeviceId by mutableStateOf<Int?>(null)
     private var dashboard by mutableStateOf(JSONObject())
@@ -647,8 +664,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("quota_manager_native", Context.MODE_PRIVATE)
-        isArabic = prefs.getBoolean("language_ar", false)
-        appArabicLanguageState.value = isArabic
+        isArabic = false
+        appArabicLanguageState.value = false
+        prefs.edit().putBoolean("language_ar", false).apply()
+        routerUrl = prefs.getString("router_url", "http://192.168.1.1") ?: "http://192.168.1.1"
         appDarkModeState.value = prefs.getBoolean("dark_mode", true)
         appPaletteIdState.value = prefs.getString("theme_palette", "cobalt")
             ?.takeIf { id -> appPalettes.any { it.id == id } } ?: "cobalt"
@@ -664,7 +683,7 @@ class MainActivity : ComponentActivity() {
         activeApiForComposable = api
         setContent {
             NativeTheme(darkMode = appDarkModeState.value) {
-                CompositionLocalProvider(LocalLayoutDirection provides if (appArabicLanguageState.value) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 if (checkingSession) {
                     StartupScreen()
                 } else if (!authenticated) {
@@ -708,12 +727,8 @@ class MainActivity : ComponentActivity() {
                         selectedUserId = selectedUserId,
                         selectedDeviceId = selectedDeviceId,
                         darkMode = appDarkModeState.value,
-                        isArabic = appArabicLanguageState.value,
-                        onLanguageChange = { arabic ->
-                            isArabic = arabic
-                            appArabicLanguageState.value = arabic
-                            prefs.edit().putBoolean("language_ar", arabic).apply()
-                        },
+                        isArabic = false,
+                        onLanguageChange = { },
                         themeId = appPaletteIdState.value,
                         onThemeChange = { id ->
                             if (appPalettes.any { it.id == id }) {
@@ -741,6 +756,8 @@ class MainActivity : ComponentActivity() {
                         firewallLog = firewallLog,
                         systemLogs = systemLogs,
                         serverUrl = serverUrl,
+                        routerUrl = routerUrl,
+                        onSaveRouterUrl = { url -> routerUrl = url; prefs.edit().putString("router_url", url).apply() },
                         busy = busy,
                         errorMessage = errorMessage,
                         infoMessage = infoMessage,
@@ -1104,6 +1121,7 @@ class MainActivity : ComponentActivity() {
             AppScreen.UserHistory -> loadUserHistory()
             AppScreen.Analytics -> loadAnalytics()
             AppScreen.PortalAccounts -> loadPortalAccounts()
+            AppScreen.WAN -> Unit
             AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> refreshData()
             AppScreen.Themes -> Unit
         }
@@ -1123,7 +1141,7 @@ class MainActivity : ComponentActivity() {
             AppScreen.Users -> loadPortalAccounts()
             AppScreen.UserHistory -> loadUserHistory()
             AppScreen.Analytics -> loadAnalytics()
-            AppScreen.Overview, AppScreen.Devices, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings, AppScreen.Themes -> Unit
+            AppScreen.WAN, AppScreen.Overview, AppScreen.Devices, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings, AppScreen.Themes -> Unit
         }
     }
 
@@ -1300,7 +1318,7 @@ class MainActivity : ComponentActivity() {
                 users = d.optJSONArray("users").toObjectList()
                 applyDailyUsagePayload(api.getObject("/api/usage/daily?days=30"))
             }
-            AppScreen.More, AppScreen.Settings, AppScreen.Themes, AppScreen.Analytics -> Unit
+            AppScreen.WAN, AppScreen.More, AppScreen.Settings, AppScreen.Themes, AppScreen.Analytics -> Unit
         }
     }
 
@@ -1397,7 +1415,7 @@ class MainActivity : ComponentActivity() {
 }
 private enum class AppScreen {
     Overview, UserHistory, DailyUsageHistory, Devices, DeviceSettings, Users, UserSettings,
-    DNS, PortalAccounts, More, Analytics, Themes, Network, Firewall, Logs, Settings;
+    DNS, PortalAccounts, More, Analytics, Themes, Network, WAN, Firewall, Logs, Settings;
 
     val label: String
         get() = if (appArabicLanguageState.value) when (this) {
@@ -1414,6 +1432,7 @@ private enum class AppScreen {
             Analytics -> "المراقبة والتحليلات"
             Themes -> "المظهر والألوان"
             Network -> "الشبكة"
+            WAN -> "WAN"
             Firewall -> "جدار الحماية"
             Logs -> "سجلات النظام"
             Settings -> "الإعدادات"
@@ -1431,6 +1450,7 @@ private enum class AppScreen {
             Analytics -> "Monitoring & Analytics"
             Themes -> "Themes & Appearance"
             Network -> "Network"
+            WAN -> "WAN"
             Firewall -> "Firewall"
             Logs -> "System Logs"
             Settings -> "Settings"
@@ -1784,6 +1804,8 @@ private fun MainShell(
     firewallLog: JSONObject,
     systemLogs: List<String>,
     serverUrl: String,
+    routerUrl: String,
+    onSaveRouterUrl: (String) -> Unit,
     busy: Boolean,
     errorMessage: String?,
     infoMessage: String?,
@@ -1802,9 +1824,9 @@ private fun MainShell(
 ) {
     val selectedUser = users.firstOrNull { it.optInt("id") == selectedUserId }
     val selectedDevice = devices.firstOrNull { it.optInt("id") == selectedDeviceId }
-    BackHandler(enabled = selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.Analytics, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
+    BackHandler(enabled = selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.Analytics, AppScreen.DNS, AppScreen.Network, AppScreen.WAN, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
         onNavigate(when (selected) {
-            AppScreen.UserHistory -> AppScreen.Overview
+            AppScreen.UserHistory -> AppScreen.More
             AppScreen.DailyUsageHistory -> AppScreen.Overview
             AppScreen.UserSettings -> AppScreen.Users
             AppScreen.DeviceSettings -> AppScreen.Devices
@@ -1836,9 +1858,9 @@ private fun MainShell(
                     }
                 },
                 navigationIcon = {
-                    if (selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.Analytics, AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
+                    if (selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.Analytics, AppScreen.DNS, AppScreen.Network, AppScreen.WAN, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
                         IconButton(onClick = { onNavigate(when (selected) {
-                            AppScreen.UserHistory -> AppScreen.Overview
+                            AppScreen.UserHistory -> AppScreen.More
                             AppScreen.DailyUsageHistory -> AppScreen.Overview
                             AppScreen.UserSettings -> AppScreen.Users
                             AppScreen.DeviceSettings -> AppScreen.Devices
@@ -1854,9 +1876,9 @@ private fun MainShell(
         },
         bottomBar = {
             NavigationBar(containerColor = AppSurface) {
-                listOf(AppScreen.Overview, AppScreen.Users, AppScreen.Devices, AppScreen.UserHistory, AppScreen.More).forEach { destination ->
+                listOf(AppScreen.Overview, AppScreen.Users, AppScreen.Devices, AppScreen.WAN, AppScreen.More).forEach { destination ->
                     NavigationBarItem(
-                        selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.PortalAccounts, AppScreen.Themes, AppScreen.Analytics) && destination == AppScreen.More),
+                        selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || ((selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices)) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.WAN, AppScreen.UserHistory, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.PortalAccounts, AppScreen.Themes, AppScreen.Analytics) && destination == AppScreen.More),
                         onClick = { onNavigate(destination) },
                         icon = { Icon(destination.icon(), contentDescription = destination.label) },
                         label = { Text(destination.label, fontSize = 10.sp) },
@@ -1918,6 +1940,7 @@ private fun MainShell(
                     AppScreen.UserSettings -> if (selectedUser != null) UserSettingsScreen(selectedUser, busy, onAction, onNavigate, onOpenDeviceSettings) else EmptyState("User not found", "Refresh the user list and try again.")
                     AppScreen.DNS -> DnsScreen(dnsRules, busy, onAction)
                     AppScreen.Network -> NetworkScreen(network, busy, onSaveNetwork)
+                    AppScreen.WAN -> WanScreen(routerUrl, onSaveRouterUrl)
                     AppScreen.More -> MoreScreen(onNavigate, onLogout)
                     AppScreen.Themes -> ThemesScreen(themeId, onThemeChange, backgroundEffectId, onBackgroundEffectChange, quotaGaugeStyle, onQuotaGaugeStyleChange)
                     AppScreen.PortalAccounts -> PortalAccountsScreen(portalAccounts, users, busy, onAction)
@@ -1942,6 +1965,7 @@ private fun AppScreen.icon() = when (this) {
     AppScreen.More -> Icons.Filled.MoreHoriz
     AppScreen.Themes -> Icons.Filled.Palette
     AppScreen.Network -> Icons.Filled.Speed
+    AppScreen.WAN -> Icons.Filled.Router
     AppScreen.Firewall -> Icons.Filled.Shield
     AppScreen.Logs -> Icons.Filled.History
     AppScreen.Settings -> Icons.Filled.Settings
@@ -3831,8 +3855,10 @@ private fun MoreScreen(onNavigate: (AppScreen) -> Unit, onLogout: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(uiText("Administration"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Ink)
         Text(uiText("Advanced tools and application settings"), color = Muted, fontSize = 13.sp)
+        QuickAction("User history", "View browsing and app activity by user", Icons.Filled.History) { onNavigate(AppScreen.UserHistory) }
         QuickAction("DNS rules", "Review and manage domain filters", Icons.Filled.Dns) { onNavigate(AppScreen.DNS) }
         QuickAction("Network configuration", "Bandwidth shaping and routing", Icons.Filled.Speed) { onNavigate(AppScreen.Network) }
+        QuickAction("WAN router", "Browse and manage the router web interface", Icons.Filled.Router) { onNavigate(AppScreen.WAN) }
         QuickAction("Firewall", "Status, recent events and temporary IP bans", Icons.Filled.Shield) { onNavigate(AppScreen.Firewall) }
         QuickAction("System logs", "Review recent server events", Icons.Filled.History) { onNavigate(AppScreen.Logs) }
         QuickAction("Quota accounts", "Create and manage read-only customer app logins", Icons.Filled.People) { onNavigate(AppScreen.PortalAccounts) }
@@ -3926,46 +3952,8 @@ private fun SettingsScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
-        SettingsCard(if (isArabic) "المظهر واللغة" else "Appearance & language",
-            if (isArabic) "خصص شكل التطبيق واللغة المستخدمة في جميع الشاشات." else "Customize the app theme and language across all screens.") {
-            SwitchRow(
-                if (isArabic) "الوضع الداكن" else "Dark mode",
-                if (isArabic) "استخدم المظهر الداكن في التطبيق بالكامل." else "Use a dark interface across the entire app.",
-                darkMode, onDarkModeChange
-            )
-            HorizontalDivider(color = AppDivider)
-            Text(
-                if (isArabic) "لغة التطبيق" else "App language",
-                color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(false to "English", true to "العربية").forEach { (arabic, label) ->
-                    val selected = isArabic == arabic
-                    Surface(
-                        modifier = Modifier.weight(1f).clickable { onLanguageChange(arabic) },
-                        shape = RoundedCornerShape(13.dp),
-                        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else AppSurfaceAlt,
-                        border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else AppDivider)
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 13.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (selected) {
-                                Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(7.dp))
-                            }
-                            Text(uiText(label), color = if (selected) MaterialTheme.colorScheme.primary else Ink,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 13.sp)
-                        }
-                    }
-                }
-            }
-            Text(
-                if (isArabic) "يتم حفظ اختيار اللغة على هذا الجهاز، مع ضبط اتجاه الواجهة والأرقام تلقائيًا." else "Your language choice is saved on this device. Layout direction and numeric fields are adjusted automatically.",
-                color = Muted, fontSize = 11.sp, lineHeight = 16.sp
-            )
+        SettingsCard("Appearance", "Customize the app theme.") {
+            SwitchRow("Dark mode", "Use a dark interface across the entire app.", darkMode, onDarkModeChange)
         }
         SettingsCard(if (isArabic) "اتصال الخادم" else "Server connection",
             if (isArabic) "غيّر عنوان API المستخدم في هذا التطبيق." else "Change the API address used by this native app.") {
@@ -3999,6 +3987,133 @@ private fun SettingsScreen(
             Text(if (isArabic) "تسجيل الخروج" else "Sign out")
         }
         Text(uiText("Redfield · Version 2.9.2"), color = Muted, fontSize = 11.sp)
+    }
+}
+
+
+@Composable
+private fun WanScreen(initialUrl: String, onSaveUrl: (String) -> Unit) {
+    val context = LocalContext.current
+    var address by remember(initialUrl) { mutableStateOf(initialUrl) }
+    var title by remember { mutableStateOf("WAN Router") }
+    var progress by remember { mutableStateOf(0) }
+    var canBack by remember { mutableStateOf(false) }
+    var canForward by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var uploadCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
+    val uploadPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val callback = uploadCallback
+        uploadCallback = null
+        callback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
+    }
+    val browser = remember {
+        WebView(context).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.databaseEnabled = true
+            settings.loadsImagesAutomatically = true
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.setSupportZoom(true)
+            settings.builtInZoomControls = true
+            settings.displayZoomControls = false
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    view: WebView?,
+                    filePathCallback: ValueCallback<Array<Uri>>?,
+                    fileChooserParams: WebChromeClient.FileChooserParams?
+                ): Boolean {
+                    uploadCallback?.onReceiveValue(null)
+                    uploadCallback = filePathCallback
+                    val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                    }
+                    return try {
+                        uploadPicker.launch(intent)
+                        true
+                    } catch (_: Exception) {
+                        uploadCallback?.onReceiveValue(null)
+                        uploadCallback = null
+                        false
+                    }
+                }
+                override fun onProgressChanged(view: WebView?, value: Int) {
+                    progress = value
+                    canBack = view?.canGoBack() == true
+                    canForward = view?.canGoForward() == true
+                }
+                override fun onReceivedTitle(view: WebView?, value: String?) { title = value ?: "WAN Router" }
+            }
+            webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, icon: android.graphics.Bitmap?) { error = null }
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    if (!url.isNullOrBlank()) { address = url; onSaveUrl(url) }
+                    canBack = view?.canGoBack() == true
+                    canForward = view?.canGoForward() == true
+                }
+                override fun onReceivedError(view: WebView?, request: WebResourceRequest?, issue: WebResourceError?) {
+                    if (request?.isForMainFrame == true) error = issue?.description?.toString() ?: "Page load failed."
+                }
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val uri = request?.url ?: return false
+                    val scheme = uri.scheme?.lowercase()
+                    if (scheme == "http" || scheme == "https") return false
+                    try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: Exception) { }
+                    return true
+                }
+            }
+            setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+                try {
+                    val fileName = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType)
+                    val download = DownloadManager.Request(Uri.parse(url)).apply {
+                        setMimeType(mimeType)
+                        addRequestHeader("User-Agent", userAgent)
+                        CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
+                        setTitle(fileName)
+                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
+                    }
+                    (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(download)
+                    Toast.makeText(context, "Download started", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Toast.makeText(context, e.message ?: "Download failed", Toast.LENGTH_LONG).show()
+                }
+            }
+            loadUrl(initialUrl)
+        }
+    }
+    BackHandler(enabled = canBack) { browser.goBack() }
+    DisposableEffect(browser) { onDispose { uploadCallback?.onReceiveValue(null); browser.stopLoading(); browser.destroy() } }
+    fun go() {
+        val raw = address.trim()
+        val url = if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) raw else "http://$raw"
+        val uri = Uri.parse(url)
+        if (uri.host.isNullOrBlank() || uri.userInfo != null) { error = "Enter a valid router URL or IP."; return }
+        address = url
+        onSaveUrl(url)
+        browser.loadUrl(url)
+    }
+    Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { address = initialUrl; browser.loadUrl(initialUrl) }) { Icon(Icons.Filled.Router, "Home") }
+            IconButton(onClick = { browser.goBack() }, enabled = canBack) { Icon(Icons.Filled.ArrowBack, "Back") }
+            IconButton(onClick = { browser.goForward() }, enabled = canForward) { Icon(Icons.Filled.ArrowForward, "Forward") }
+            OutlinedTextField(
+                value = address, onValueChange = { address = it }, modifier = Modifier.weight(1f),
+                singleLine = true, label = { Text("Address") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { go() })
+            )
+            IconButton(onClick = { go() }) { Icon(Icons.Filled.ArrowForward, "Go") }
+            IconButton(onClick = { browser.reload() }) { Icon(Icons.Filled.Refresh, "Refresh") }
+        }
+        if (progress in 1..99) androidx.compose.material3.LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
+        if (!error.isNullOrBlank()) MessagePanel(error!!, true)
+        Text(title, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        AndroidView(factory = { browser }, modifier = Modifier.fillMaxSize())
     }
 }
 
