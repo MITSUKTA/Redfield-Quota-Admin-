@@ -1326,6 +1326,155 @@ class MainActivity : ComponentActivity() {
         runAction("Network settings saved.") { api.postObject("/api/network", body) }
     }
 
+    private fun loadWan() {
+        lifecycleScope.launch {
+            wanLoading = true
+            wanMessage = null
+            wanMessageIsError = false
+            try {
+                wanStatus = api.getObject("/api/wan")
+                routerDslStatus = try {
+                    api.getObject("/api/wan/router-dsl")
+                } catch (e: Exception) {
+                    if (e is ApiException && e.statusCode == 401) throw e
+                    JSONObject().put("enabled", false).put("configured", false).put("state", "unavailable")
+                }
+            } catch (e: Exception) {
+                handleAuthError(e)
+                wanMessage = e.message ?: "Could not load WAN status."
+                wanMessageIsError = true
+            } finally {
+                wanLoading = false
+            }
+        }
+    }
+
+    private fun runWanAction(action: suspend () -> String) {
+        lifecycleScope.launch {
+            wanBusy = true
+            wanMessage = null
+            wanMessageIsError = false
+            try {
+                wanMessage = action()
+            } catch (e: Exception) {
+                handleAuthError(e)
+                wanMessage = e.message ?: "WAN action failed."
+                wanMessageIsError = true
+            } finally {
+                wanBusy = false
+            }
+        }
+    }
+
+    private fun applyWan(body: JSONObject) {
+        runWanAction {
+            val result = api.postObject("/api/wan", body)
+            wanStatus = result
+            wanPppoeTest = null
+            if (result.optBoolean("restart_scheduled")) {
+                "WAN topology submitted. The gateway is scheduling its restart; access returns when the new topology is active."
+            } else {
+                "WAN configuration saved. " + result.optString("script_output")
+            }
+        }
+    }
+
+    private fun testPppoe(body: JSONObject) {
+        runWanAction {
+            val result = api.postObject("/api/wan/test", body)
+            wanPppoeTest = result
+            if (result.optBoolean("ok")) {
+                "PPPoE test succeeded. Local IP: " + result.optString("local_ip", "—") +
+                    " · Peer: " + result.optString("peer_ip", "—") +
+                    " · Internet: " + if (result.optBoolean("internet")) "reachable" else "not reachable"
+            } else {
+                "PPPoE test failed (" + result.optString("status", "error") + "): " +
+                    result.optString("detail", "No further details.")
+            }
+        }
+    }
+
+    private fun renewWanIp() {
+        runWanAction {
+            val result = api.postObject("/api/wan/renew", JSONObject())
+            delay(3500)
+            try { wanStatus = api.getObject("/api/wan") } catch (_: Exception) { }
+            if (result.optBoolean("restarted")) {
+                "PPPoE redial requested. The public IP will update after reconnection. " + result.optString("detail")
+            } else {
+                "PPPoE renewal was not confirmed: " + result.optString("detail", "Unknown status.")
+            }
+        }
+    }
+
+    private fun saveWanRenew(enabled: Boolean, minutes: Int) {
+        runWanAction {
+            val result = api.postObject(
+                "/api/wan/renew-config",
+                JSONObject().put("enabled", enabled).put("minutes", minutes)
+            )
+            wanStatus = JSONObject(wanStatus.toString())
+                .put("renew_enabled", result.optBoolean("enabled"))
+                .put("renew_minutes", result.optInt("minutes"))
+                .put("renew_last", result.optString("last"))
+            if (result.optBoolean("enabled")) {
+                "Auto-renew saved: every " + result.optInt("minutes") + " minutes. Each redial briefly interrupts Internet."
+            } else {
+                "Automatic public-IP renewal disabled."
+            }
+        }
+    }
+
+    private fun applyWanMtu(mtu: Int) {
+        runWanAction {
+            val result = api.postObject("/api/wan/mtu", JSONObject().put("mtu", mtu))
+            delay(3500)
+            try { wanStatus = api.getObject("/api/wan") } catch (_: Exception) { }
+            result.optString("detail").ifBlank {
+                "PPPoE MTU/MRU " + mtu + " applied. PPPoE was restarted to activate it."
+            }
+        }
+    }
+
+    private fun rebootPhysicalRouter() {
+        runWanAction {
+            val result = api.postObject("/api/wan/router/reboot", JSONObject())
+            if (result.optBoolean("submitted")) {
+                "Physical ZTE router reboot request submitted. DSL, Wi-Fi and Internet will be unavailable for several minutes."
+            } else {
+                result.optString("detail").ifBlank { "The router did not confirm the reboot request." }
+            }
+        }
+    }
+
+    private fun saveRouterDsl(enabled: Boolean, host: String, username: String, password: String) {
+        runWanAction {
+            val body = JSONObject()
+                .put("enabled", enabled)
+                .put("host", host.trim())
+                .put("username", username.trim())
+                .put("password", if (password.isBlank()) JSONObject.NULL else password)
+            routerDslStatus = api.postObject("/api/wan/router-dsl/config", body)
+            if (enabled) {
+                routerDslStatus = api.postObject("/api/wan/router-dsl/refresh", JSONObject())
+                "Router connection settings saved. DSL line statistics refreshed."
+            } else {
+                "DSL monitoring disabled. Stored router credentials remain on the gateway."
+            }
+        }
+    }
+
+    private fun refreshRouterDsl() {
+        runWanAction {
+            routerDslStatus = api.postObject("/api/wan/router-dsl/refresh", JSONObject())
+            if (routerDslStatus.optString("state") == "connected") {
+                "DSL line statistics refreshed."
+            } else {
+                "DSL state: " + routerDslStatus.optString("state") + " · " + routerDslStatus.optString("error")
+            }
+        }
+    }
+
     private fun saveServerUrl(value: String) {
         val normalized = try { normalizeServerUrl(value) } catch (e: Exception) {
             errorMessage = e.message ?: "Invalid server URL."
