@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Delete
@@ -3071,7 +3072,9 @@ private fun UserCard(
     val used = liveMetrics?.usedGb ?: user.optDouble("used_gb", 0.0)
     val progress = if (allowance > 0) (used / allowance).toFloat().coerceIn(0f, 1f) else 0f
     val adminBlocked = user.optString("block_state") == "admin_off"
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
+    val linkedDevices = user.optJSONArray("devices").toObjectList()
+    val onlineDevices = linkedDevices.count { it.optBoolean("connected", false) }
+    Card(Modifier.fillMaxWidth().border(1.dp, AppDivider.copy(alpha = 0.75f), RoundedCornerShape(20.dp)), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(shape = CircleShape, color = IconSurface, modifier = Modifier.size(42.dp)) {
@@ -3099,6 +3102,43 @@ private fun UserCard(
                 }
                 if (user.optBoolean("protected", false)) StatusPill("SYSTEM", Blue)
                 else if (user.optBoolean("guest", false)) StatusPill("GUEST", Amber)
+            }
+            if (linkedDevices.isNotEmpty()) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(AppSurfaceAlt.copy(alpha = 0.72f)).padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (appArabicLanguageState.value) "حالة الأجهزة" else "DEVICE STATUS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                        Spacer(Modifier.weight(1f))
+                        Surface(shape = RoundedCornerShape(20.dp), color = if (onlineDevices > 0) OnlineSurface else AppTrack) {
+                            Text(
+                                if (appArabicLanguageState.value) "$onlineDevices / ${linkedDevices.size} متصل" else "$onlineDevices / ${linkedDevices.size} online",
+                                Modifier.padding(horizontal = 9.dp, vertical = 4.dp), color = if (onlineDevices > 0) Mint else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    linkedDevices.forEach { device ->
+                        val isOnline = device.optBoolean("connected", false)
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onOpenSettings() }.padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(if (isOnline) OnlineSurface else AppTrack), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.Devices, contentDescription = null, tint = if (isOnline) Mint else Muted, modifier = Modifier.size(16.dp))
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(device.optString("name").ifBlank { device.optString("vendor").ifBlank { if (appArabicLanguageState.value) "جهاز" else "Unnamed device" } }, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(ltrText(device.optString("ip").ifBlank { if (appArabicLanguageState.value) "لا يوجد IP" else "No current IP" }), color = Muted, fontSize = 9.sp, maxLines = 1)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Box(Modifier.size(7.dp).clip(CircleShape).background(if (isOnline) Color(0xFF22C55E) else Muted))
+                                Text(if (isOnline) "ONLINE" else "OFFLINE", color = if (isOnline) Color(0xFF22C55E) else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(uiText("${used.fmt()} GB used"), fontSize = 12.sp, color = Ink, fontWeight = FontWeight.SemiBold)
@@ -4300,6 +4340,13 @@ private fun WanScreen(
 
     val pppUp = wanStatus.optString("ppp0") == "up"
     val activeWan = topology == "wan"
+    var countdownNow by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(activeWan, renewEnabled, wanStatus.optString("renew_last"), wanStatus.optInt("renew_minutes")) {
+        while (isActive) {
+            countdownNow = System.currentTimeMillis()
+            delay(1_000L)
+        }
+    }
     val dslState = routerDslStatus.optString("state", "not_configured")
     val dslData = routerDslStatus.optJSONObject("data")
 
@@ -4340,9 +4387,16 @@ private fun WanScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WanMetric("PUBLIC IP", wanStatus.optString("ppp_ip").ifBlank { "—" }, Modifier.weight(1f))
                 WanMetric("PEER IP", wanStatus.optString("ppp_peer").ifBlank { "—" }, Modifier.weight(1f))
-                WanMetric("INTERNET", if (wanStatus.optBoolean("internet")) "Online" else "Offline", Modifier.weight(1f))
+                WanMetric("INTERNET", if (wanStatus.optBoolean("internet")) "Online" else "Offline", Modifier.weight(1f), valueColor = if (wanStatus.optBoolean("internet")) Color(0xFF22C55E) else Danger)
             }
             WanPairRow("Last renewed", relativeTime(wanStatus.optString("renew_last")))
+            WanRenewCountdown(
+                enabled = renewEnabled && activeWan,
+                linkUp = pppUp,
+                lastRenewed = wanStatus.optString("renew_last"),
+                intervalMinutes = wanStatus.optInt("renew_minutes", 480),
+                nowMillis = countdownNow
+            )
             OutlinedButton(
                 onClick = { confirm = "renew" },
                 modifier = Modifier.fillMaxWidth(),
@@ -4592,10 +4646,70 @@ private fun WanSectionCard(title: String, subtitle: String, content: @Composable
 }
 
 @Composable
-private fun WanMetric(label: String, value: String, modifier: Modifier = Modifier, suffix: String = "") {
+private fun WanMetric(label: String, value: String, modifier: Modifier = Modifier, suffix: String = "", valueColor: Color = Ink) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-        Text(value + suffix, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(value + suffix, color = valueColor, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+
+@Composable
+private fun WanRenewCountdown(
+    enabled: Boolean,
+    linkUp: Boolean,
+    lastRenewed: String,
+    intervalMinutes: Int,
+    nowMillis: Long
+) {
+    val lastMillis = remember(lastRenewed) { parseTimestampMillis(lastRenewed) }
+    val intervalMs = intervalMinutes.coerceAtLeast(5).toLong() * 60_000L
+    val remainingMs = lastMillis?.let { (it + intervalMs - nowMillis).coerceAtLeast(0L) }
+    val isDue = enabled && linkUp && remainingMs == 0L
+    val label = when {
+        !enabled -> "Auto-renew disabled"
+        !linkUp -> "Paused · PPPoE offline"
+        lastMillis == null -> "Waiting for first renewal timestamp"
+        isDue -> "Renewal due · waiting for gateway"
+        else -> "Next automatic renewal"
+    }
+    val value = when {
+        !enabled -> "OFF"
+        !linkUp -> "PAUSED"
+        lastMillis == null -> "—"
+        else -> {
+            val totalSeconds = (remainingMs ?: 0L) / 1_000L
+            val hours = totalSeconds / 3_600L
+            val minutes = (totalSeconds % 3_600L) / 60L
+            val seconds = totalSeconds % 60L
+            String.format(java.util.Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
+        }
+    }
+    val tint = when {
+        !enabled || !linkUp -> Muted
+        isDue -> Color(0xFFF59E0B)
+        else -> Color(0xFF22C55E)
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = if (isDue) Color(0x1AF59E0B) else AppSurfaceAlt.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.28f))
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(tint.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Refresh, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("AUTO-RENEW COUNTDOWN", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                Text(label, color = Muted, fontSize = 10.sp)
+            }
+            Text(value, color = tint, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        }
     }
 }
 
