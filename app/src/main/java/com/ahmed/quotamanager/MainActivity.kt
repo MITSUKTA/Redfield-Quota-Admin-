@@ -4340,6 +4340,7 @@ private fun WanScreen(
 
     val pppUp = wanStatus.optString("ppp0") == "up"
     val activeWan = topology == "wan"
+    // Display-only clock based on the gateway renewal schedule; it never initiates a PPPoE redial.
     var countdownNow by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(activeWan, renewEnabled, wanStatus.optString("renew_last"), wanStatus.optInt("renew_minutes")) {
         while (isActive) {
