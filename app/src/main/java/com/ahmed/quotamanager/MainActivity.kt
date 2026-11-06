@@ -821,6 +821,7 @@ class MainActivity : ComponentActivity() {
                         systemLogs = systemLogs,
                         serverUrl = serverUrl,
                         wanStatus = wanStatus,
+                        autoRebootStatus = autoRebootStatus,
                         routerDslStatus = routerDslStatus,
                         wanLoading = wanLoading,
                         wanBusy = wanBusy,
@@ -832,6 +833,7 @@ class MainActivity : ComponentActivity() {
                         onTestPppoe = ::testPppoe,
                         onRenewWan = ::renewWanIp,
                         onSaveWanRenew = ::saveWanRenew,
+                        onSaveWanAutoReboot = ::saveWanAutoReboot,
                         onApplyWanMtu = ::applyWanMtu,
                         onRebootRouter = ::rebootPhysicalRouter,
                         onSaveRouterDsl = ::saveRouterDsl,
@@ -1422,7 +1424,8 @@ class MainActivity : ComponentActivity() {
             try {
                 wanStatus = api.getObject("/api/wan")
                 autoRebootStatus = try {
-                    api.getObject("/api/wan/router/auto-reboot")
+                    JSONObject(api.getObject("/api/wan/router/auto-reboot").toString())
+                        .put("available", true)
                 } catch (e: Exception) {
                     if (e is ApiException && e.statusCode == 401) throw e
                     JSONObject().put("enabled", false).put("available", false)
@@ -1506,11 +1509,11 @@ class MainActivity : ComponentActivity() {
         runWanAction {
             val result = api.postObject(
                 "/api/wan/router/auto-reboot",
-                JSONObject().put("enabled", enabled).put("minutes", minutes)
+                JSONObject().put("enabled", enabled).put("interval_minutes", minutes)
             )
             autoRebootStatus = JSONObject(result.toString()).put("available", true)
             if (result.optBoolean("enabled")) {
-                "Auto reboot saved: router will restart every " + result.optInt("minutes") +
+                "Auto reboot saved: router will restart every " + result.optInt("interval_minutes") +
                     " minutes. Internet and Wi-Fi will be interrupted during each reboot."
             } else {
                 "Automatic router reboot disabled."
@@ -2065,6 +2068,7 @@ private fun MainShell(
     systemLogs: List<String>,
     serverUrl: String,
     wanStatus: JSONObject,
+    autoRebootStatus: JSONObject,
     routerDslStatus: JSONObject,
     wanLoading: Boolean,
     wanBusy: Boolean,
@@ -2076,6 +2080,7 @@ private fun MainShell(
     onTestPppoe: (JSONObject) -> Unit,
     onRenewWan: () -> Unit,
     onSaveWanRenew: (Boolean, Int) -> Unit,
+    onSaveWanAutoReboot: (Boolean, Int) -> Unit,
     onApplyWanMtu: (Int) -> Unit,
     onRebootRouter: () -> Unit,
     onSaveRouterDsl: (Boolean, String, String, String) -> Unit,
@@ -2228,7 +2233,7 @@ private fun MainShell(
                         onRenewWan = onRenewWan,
                         onSaveRenew = onSaveWanRenew,
                         autoRebootStatus = autoRebootStatus,
-                        onSaveAutoReboot = ::saveWanAutoReboot,
+                        onSaveAutoReboot = onSaveWanAutoReboot,
                         onApplyMtu = onApplyWanMtu,
                         onRebootRouter = onRebootRouter,
                         onSaveRouterDsl = onSaveRouterDsl,
@@ -4353,7 +4358,7 @@ private fun WanScreen(
     var renewEnabled by remember(wanStatus.optBoolean("renew_enabled")) { mutableStateOf(wanStatus.optBoolean("renew_enabled")) }
     var renewMinutes by remember(wanStatus.optInt("renew_minutes")) { mutableStateOf(wanStatus.optInt("renew_minutes", 480).toString()) }
     var autoRebootEnabled by remember(autoRebootStatus.optBoolean("enabled")) { mutableStateOf(autoRebootStatus.optBoolean("enabled")) }
-    var autoRebootMinutes by remember(autoRebootStatus.optInt("minutes")) { mutableStateOf(autoRebootStatus.optInt("minutes", 480).toString()) }
+    var autoRebootMinutes by remember(autoRebootStatus.optInt("interval_minutes")) { mutableStateOf(autoRebootStatus.optInt("interval_minutes", 480).toString()) }
     val mtu = wanStatus.optJSONObject("mtu") ?: JSONObject()
     var mtuValue by remember(mtu.optInt("current_mtu"), mtu.optInt("configured_mtu")) {
         mutableStateOf(mtu.optInt("current_mtu", mtu.optInt("configured_mtu", 1492)).toString())
@@ -4432,7 +4437,7 @@ private fun WanScreen(
             WanAutoRebootCountdown(
                 enabled = autoRebootEnabled && activeWan,
                 linkUp = pppUp,
-                nextRun = autoRebootStatus.optString("next_run"),
+                nextAtSeconds = autoRebootStatus.optDouble("next_at", Double.NaN),
                 nowMillis = countdownNow,
                 available = autoRebootStatus.optBoolean("available", false)
             )
@@ -4781,11 +4786,12 @@ private fun WanRenewCountdown(
 private fun WanAutoRebootCountdown(
     enabled: Boolean,
     linkUp: Boolean,
-    nextRun: String,
+    nextAtSeconds: Double,
     nowMillis: Long,
     available: Boolean
 ) {
-    val nextMillis = remember(nextRun) { parseTimestampMillis(nextRun) }
+    val nextMillis = if (nextAtSeconds.isFinite() && nextAtSeconds > 0.0)
+        (nextAtSeconds * 1_000.0).toLong() else null
     val remaining = nextMillis?.let { (it - nowMillis).coerceAtLeast(0L) }
     val due = enabled && linkUp && remaining == 0L
     val label = when {
