@@ -1,7 +1,6 @@
 package com.ahmed.quotamanager
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -35,13 +34,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
-import kotlin.math.ceil
+import kotlin.math.max
 
 @Composable
 internal fun AnalyticsScreen(
     dashboard: JSONObject,
+    monitoringPayload: JSONObject,
     dailyUsageRows: List<JSONObject>,
     dailyUsageSince: String,
     dailyUsageLoading: Boolean,
@@ -49,426 +48,243 @@ internal fun AnalyticsScreen(
     onRefresh: () -> Unit,
     isArabic: Boolean
 ) {
-    val layoutDirection = if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
     val devices = dashboard.optJSONArray("devices").toAnalyticsObjects()
     val users = dashboard.optJSONArray("users").toAnalyticsObjects().associateBy { it.optInt("id") }
-    val bundle = dashboard.optJSONObject("bundle") ?: JSONObject()
+    val forecast = monitoringPayload.optJSONObject("forecast") ?: JSONObject()
+    val rows = monitoringPayload.optJSONArray("daily_usage")?.toAnalyticsObjects() ?: dailyUsageRows
+    val direction = if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
 
-    CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(13.dp)
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(if (isArabic) "المراقبة والتحليلات" else "Monitoring & Analytics", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                Text(if (isArabic) "توقع استهلاك الباقة وتحليل الأجهزة" else "Quota forecasts and device usage insights", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(if (isArabic) "المراقبة والتحليلات" else "Monitoring & Analytics",
+                        color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                    Text(if (isArabic) "توقعات واستهلاك محسوب من خادم Redfield" else "Server-powered quota forecasts and usage insights",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                }
+                Surface(onClick = onRefresh, enabled = !dailyUsageLoading, shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(44.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (dailyUsageLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Filled.Refresh, contentDescription = if (isArabic) "تحديث" else "Refresh", tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
             }
-            Surface(Modifier.size(38.dp).clickable(onClick = onRefresh), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Refresh, contentDescription = if (isArabic) "تحديث التحليلات" else "Refresh analytics", tint = MaterialTheme.colorScheme.primary)
+            when {
+                dailyUsageLoading && monitoringPayload.length() == 0 -> {
+                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        Row(Modifier.fillMaxWidth().padding(28.dp), horizontalArrangement = Arrangement.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                }
+                !dailyUsageError.isNullOrBlank() && monitoringPayload.length() == 0 ->
+                    ServerStateCard(dailyUsageError, isArabic)
+                else -> {
+                    ServerForecastCard(forecast, isArabic)
+                    ServerDailyTrendCard(rows, isArabic)
+                    SectionHeading(if (isArabic) "تحليل الأجهزة" else "Device intelligence",
+                        if (isArabic) "الاستهلاك المقاس بواسطة الخادم خلال دورة الباقة" else "Metered usage reported by the server for this quota period")
+                    ServerDeviceRanking(devices, users, isArabic)
+                    if (!dailyUsageError.isNullOrBlank()) {
+                        Text(dailyUsageError, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                    }
                 }
             }
         }
-
-        QuotaForecastCard(bundle, dailyUsageRows, dailyUsageSince, isArabic)
-        DailyUsageTrendCard(dailyUsageRows, dailyUsageLoading, dailyUsageError, isArabic)
-
-        AnalyticsSectionTitle(if (isArabic) "تحليل الأجهزة" else "Device intelligence", if (isArabic) "ترتيب الأجهزة حسب الاستهلاك المقاس خلال دورة الباقة الحالية" else "Ranked by metered usage in the current quota period")
-        DeviceRankingCard(devices, users, isArabic)
-
-        Spacer(Modifier.height(4.dp))
-    }
     }
 }
 
 @Composable
-private fun QuotaForecastCard(bundle: JSONObject, dailyRows: List<JSONObject>, dailySince: String, isArabic: Boolean) {
-    val used = bundle.optDouble("used_gb", 0.0).coerceAtLeast(0.0)
-    val total = bundle.optDouble("total_gb", 0.0).coerceAtLeast(0.0)
-    val remaining = bundle.optDouble("remaining_gb", (total - used).coerceAtLeast(0.0)).coerceAtLeast(0.0)
-    val daysLeft = bundle.optInt("days_left", -1)
-    val forecast = calculateQuotaForecast(bundle, dailyRows, dailySince)
-    val progress = if (total > 0.0) (used / total).toFloat().coerceIn(0f, 1f) else 0f
-    val danger = forecast != null && forecast.daysLeft > 0 && forecast.projectedUseAtReset > total && total > 0.0
-    val accent = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+private fun ServerForecastCard(data: JSONObject, isArabic: Boolean) {
+    val used = data.optDouble("used_gb", 0.0).coerceAtLeast(0.0)
+    val total = data.optDouble("total_gb", 0.0).coerceAtLeast(0.0)
+    val remaining = data.optDouble("remaining_gb", 0.0).coerceAtLeast(0.0)
+    val percent = data.optDouble("used_percent", if (total > 0.0) used / total * 100.0 else 0.0).coerceIn(0.0, 100.0)
+    val daysLeft = data.optInt("days_left", 0).coerceAtLeast(0)
+    val average = data.optDouble("average_daily_gb", 0.0).coerceAtLeast(0.0)
+    val depletion = if (data.isNull("depletion_days")) null else data.optInt("depletion_days", -1).takeIf { it >= 0 }
+    val risk = data.optString("risk", "unknown")
+    val highRisk = risk == "high" || (depletion != null && depletion < daysLeft)
+    val accent = if (highRisk) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
 
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(19.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(25.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.TrendingUp, null, tint = accent, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
+                Surface(shape = RoundedCornerShape(13.dp), color = accent.copy(alpha = .13f), modifier = Modifier.size(42.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.TrendingUp, null, tint = accent, modifier = Modifier.size(23.dp))
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(if (isArabic) "التوقع الذكي للباقة" else "Smart quota prediction", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text(if (isArabic) "دورة الفاتورة الحالية" else "Current billing period", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                    Text(if (isArabic) "التوقع الذكي للباقة" else "Smart quota prediction",
+                        color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text(if (isArabic) "دورة الفاتورة الحالية" else "Current billing period",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 }
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Text((progress * 100).toInt().toString() + "%", color = accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                }
+                Text(String.format(Locale.US, "%.0f%%", percent), color = accent, fontWeight = FontWeight.Bold, fontSize = 19.sp)
             }
-            Box(Modifier.fillMaxWidth().height(9.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                Box(Modifier.fillMaxWidth(progress).height(9.dp).clip(CircleShape).background(accent))
+            Box(Modifier.fillMaxWidth().height(11.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                Box(Modifier.fillMaxWidth((percent / 100.0).toFloat()).height(11.dp).clip(CircleShape).background(accent))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ForecastMetric(if (isArabic) "المستخدم" else "Used", used.fmtAnalytics() + " GB")
-                ForecastMetric(if (isArabic) "المتبقي" else "Remaining", remaining.fmtAnalytics() + " GB")
-                ForecastMetric(if (isArabic) "أيام حتى التجديد" else "Days to reset", if (daysLeft >= 0) daysLeft.toString() else "—")
+                ForecastValue(if (isArabic) "المستخدم" else "Used", used.gbLabel())
+                ForecastValue(if (isArabic) "المتبقي" else "Remaining", remaining.gbLabel())
+                ForecastValue(if (isArabic) "أيام للتجديد" else "Days to reset", daysLeft.toString())
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-            if (forecast == null || forecast.averageDailyGb <= 0.0) {
-                Text(
-                    if (isArabic) "لا تتوفر بيانات يومية كافية لإعداد توقع موثوق حتى الآن. سيظهر التقدير بعد أن يسجل الخادم الاستهلاك اليومي." else "Not enough daily usage history to make a reliable forecast yet. The estimate will appear after the server records metered usage.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, lineHeight = 17.sp
-                )
-            } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(if (isArabic) "متوسط الاستهلاك اليومي" else "Average per day", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Text(forecast.averageDailyGb.fmtAnalytics() + " GB", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 17.sp) }
-                    }
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(if (isArabic) "موعد النفاد المتوقع" else "Estimated depletion", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-                        val label = when (forecast.depletionDays) {
-                            0 -> if (isArabic) "انتهت الباقة" else "Already exhausted"
-                            null -> if (isArabic) "بعد التجديد" else "After renewal"
-                            else -> if (isArabic) "خلال ${forecast.depletionDays} يومًا" else "In " + forecast.depletionDays + " days"
-                        }
-                        Text(label, color = accent, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(if (isArabic) "متوسط الاستهلاك اليومي" else "Average per day",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    Text(average.gbLabel(), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 23.sp)
                 }
-                val message = when {
-                    total <= 0.0 -> if (isArabic) "حدد حجم الباقة لمقارنة التوقع بحد البيانات." else "Set a bundle size to compare the forecast with your quota."
-                    forecast.daysLeft <= 0 -> if (isArabic) "فترة الباقة الحالية قاربت على التجديد." else "The current quota period is at or near renewal."
-                    danger -> if (isArabic) "وفقًا لمعدل الاستهلاك الحالي، قد تنفد الباقة قبل موعد التجديد." else "At the current pace, the bundle may run out before the renewal date."
-                    else -> if (isArabic) "وفقًا لمعدل الاستهلاك الحالي، من المتوقع أن تكفيك البيانات المتبقية حتى التجديد." else "At the current pace, the remaining allowance is expected to last through renewal."
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(if (isArabic) "النفاد المتوقع" else "Estimated depletion",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    Text(depletion?.let { if (isArabic) "خلال $it يوم" else "In $it days" }
+                        ?: if (isArabic) "بعد التجديد" else "After renewal",
+                        color = accent, fontWeight = FontWeight.Bold, fontSize = 19.sp)
                 }
-                Text(message, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, lineHeight = 15.sp)
-                Text(if (isArabic) "المتوسط محسوب على آخر 30 يومًا تقويميًا، بما فيها أيام عدم الاستخدام." else "Average calculated from the last 30 calendar days, including zero-usage days.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, lineHeight = 14.sp)
             }
+            val note = data.optString("message").ifBlank {
+                when (risk) {
+                    "high" -> if (isArabic) "معدل الاستهلاك الحالي قد يؤدي إلى نفاد الباقة قبل التجديد." else "At this pace, the bundle may run out before renewal."
+                    "low" -> if (isArabic) "المتبقي متوقع أن يكفي حتى موعد التجديد." else "The remaining bundle is expected to last through renewal."
+                    else -> if (isArabic) "لا توجد بيانات كافية لتوقع موثوق." else "Not enough history for a reliable forecast."
+                }
+            }
+            Text(note, color = if (highRisk) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp, lineHeight = 18.sp)
+            val windowDays = data.optInt("window_days", 30)
+            Text(if (isArabic) "الحساب من متوسط آخر $windowDays يومًا، بما فيها أيام عدم الاستخدام." else "Server-calculated from the last $windowDays calendar days, including zero-usage days.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 15.sp)
         }
     }
 }
 
 @Composable
-private fun ForecastMetric(label: String, value: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Text(value, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-        }
+private fun ForecastValue(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+        Text(value, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
     }
 }
 
 @Composable
-private fun DailyUsageTrendCard(rows: List<JSONObject>, loading: Boolean, error: String?, isArabic: Boolean) {
-    // Build seven consecutive calendar-day rows. The API omits zero-usage dates,
-    // so add explicit zeroes instead of showing fewer than seven bars.
-    val rowsByDate = rows.associateBy { it.optString("date") }
+private fun ServerDailyTrendCard(rows: List<JSONObject>, isArabic: Boolean) {
     val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
     val calendar = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, 12)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
+        set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         add(Calendar.DAY_OF_YEAR, -6)
     }
-    val recent = (0 until 7).map {
-        val date = dateFormat.format(calendar.time)
-        calendar.add(Calendar.DAY_OF_YEAR, 1)
+    val rowsByDate = rows.associateBy { it.optString("date") }
+    val days = (0 until 7).map {
+        val date = dateFormat.format(calendar.time); calendar.add(Calendar.DAY_OF_YEAR, 1)
         rowsByDate[date] ?: JSONObject().put("date", date).put("total_bytes", 0L)
     }
-    val amounts = recent.map { it.dailyUsageGb() }
-    val maxGb = amounts.maxOrNull()?.coerceAtLeast(0.01) ?: 0.01
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(17.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(11.dp)
-        ) {
+    val values = days.map { it.dailyUsageGb() }
+    val maxValue = max(.01, values.maxOrNull() ?: 0.0)
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(23.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(7.dp))
-                Text(
-                    if (isArabic) "اتجاه الاستهلاك اليومي" else "Daily usage trend",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp
-                )
+                Icon(Icons.Filled.History, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp))
+                Spacer(Modifier.width(9.dp))
+                Text(if (isArabic) "اتجاه الاستهلاك اليومي" else "Daily usage trend",
+                    color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Spacer(Modifier.weight(1f))
-                Text(
-                    if (isArabic) "آخر 7 أيام" else "Last 7 days",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 9.sp
-                )
+                Text(if (isArabic) "آخر 7 أيام" else "Last 7 days",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
-
-            when {
-                loading && rows.isEmpty() -> {
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 14.dp),
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            days.forEachIndexed { index, row ->
+                val amount = values[index]
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(row.optString("date").takeLast(5), modifier = Modifier.width(42.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                    Box(Modifier.weight(1f).height(9.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                        if (amount > 0.0) Box(Modifier.fillMaxWidth((amount / maxValue).toFloat()).fillMaxHeight()
+                            .clip(CircleShape).background(MaterialTheme.colorScheme.primary))
                     }
+                    Text(amount.gbLabel(), modifier = Modifier.width(66.dp), textAlign = TextAlign.End,
+                        color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
-                !error.isNullOrBlank() && rows.isEmpty() -> {
-                    Text(error, color = MaterialTheme.colorScheme.error, fontSize = 11.sp, lineHeight = 15.sp)
-                }
-                rows.isEmpty() -> {
-                    Text(
-                        if (isArabic) "لا توجد سجلات استهلاك يومية متاحة حتى الآن." else "No daily usage records are available yet.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp
-                    )
-                }
-                else -> {
-                    recent.forEachIndexed { index, item ->
-                        val amount = amounts[index]
-                        val fraction = (amount / maxGb).toFloat().coerceIn(0f, 1f)
+            }
+        }
+    }
+}
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(9.dp)
-                        ) {
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                Text(
-                                    item.optString("date").takeLast(5),
-                                    modifier = Modifier.width(43.dp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 10.sp,
-                                    maxLines = 1
-                                )
-                            }
+@Composable
+private fun SectionHeading(title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+    }
+}
 
-                            Box(
-                                modifier = Modifier.weight(1f).height(8.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                            ) {
-                                if (fraction > 0f) {
-                                    Box(
-                                        modifier = Modifier.fillMaxWidth(fraction).height(8.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary)
-                                    )
-                                }
-                            }
-
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                Text(
-                                    amount.fmtAnalytics() + " GB",
-                                    modifier = Modifier.width(60.dp),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    textAlign = TextAlign.End,
-                                    maxLines = 1
-                                )
+@Composable
+private fun ServerDeviceRanking(devices: List<JSONObject>, users: Map<Int, JSONObject>, isArabic: Boolean) {
+    val sorted = devices.sortedByDescending { it.optDouble("device_used_gb", 0.0) }
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(23.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        if (sorted.isEmpty()) {
+            Text(if (isArabic) "لا توجد أجهزة مُدارة حاليًا." else "No managed devices available.",
+                Modifier.padding(18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        } else {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 7.dp)) {
+                sorted.take(12).forEachIndexed { index, device ->
+                    val owner = users[device.optInt("user_id")]
+                    val name = device.optString("name").ifBlank { device.optString("vendor").ifBlank { "Device " + device.optInt("id") } }
+                    val used = device.optDouble("device_used_gb", 0.0).coerceAtLeast(0.0)
+                    val ownerUsed = owner?.optDouble("used_gb", used) ?: used
+                    val share = if (ownerUsed > 0.0) (used / ownerUsed * 100.0).coerceIn(0.0, 100.0) else 0.0
+                    Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .12f),
+                            modifier = Modifier.size(38.dp)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text("#" + (index + 1), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
-                    }
-                    val total = amounts.sum()
-                    val average = if (amounts.isNotEmpty()) total / amounts.size else 0.0
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(
-                            if (isArabic) "الإجمالي: " + total.fmtAnalytics() + " GB" else "Total: " + total.fmtAnalytics() + " GB",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 10.sp
-                        )
-                        Text(
-                            if (isArabic) "المتوسط اليومي: " + average.fmtAnalytics() + " GB" else "Daily average: " + average.fmtAnalytics() + " GB",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 10.sp
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeviceRankingCard(
-    devices: List<JSONObject>,
-    users: Map<Int, JSONObject>,
-    isArabic: Boolean
-) {
-    val ranked = devices.sortedByDescending { it.optDouble("device_used_gb", 0.0) }
-    if (ranked.isEmpty()) {
-        EmptyAnalyticsCard(if (isArabic) "لم يُرجع الخادم أي أجهزة مُدارة." else "No managed devices were returned by the server.")
-        return
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(17.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 7.dp)
-        ) {
-            ranked.take(12).forEachIndexed { index, device ->
-                val id = device.optInt("id")
-                val user = users[device.optInt("user_id")]
-                val name = device.optString("name")
-                    .ifBlank { device.optString("vendor").ifBlank { (if (isArabic) "جهاز " else "Device ") + id } }
-                val used = device.optDouble("device_used_gb", 0.0).coerceAtLeast(0.0)
-                val userUsed = user?.optDouble("used_gb", device.optDouble("used_gb", 0.0))
-                    ?: device.optDouble("used_gb", 0.0)
-                val share = if (userUsed > 0.0) {
-                    (used / userUsed * 100.0).coerceIn(0.0, 100.0)
-                } else 0.0
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        "#" + (index + 1),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
-                    )
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            name,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            user?.optString("name").orEmpty()
-                                .ifBlank { device.optString("user_name").ifBlank { if (isArabic) "غير منسوب لمستخدم" else "Unassigned user" } },
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Column(
-                        horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            Text(
-                                used.fmtAnalytics() + " GB",
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                maxLines = 1
-                            )
-                            Text(
-                                share.fmtAnalytics() + (if (isArabic) "% من استهلاك المستخدم" else "% of user usage"),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 9.sp,
-                                maxLines = 1
-                            )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(owner?.optString("name").orEmpty().ifBlank { if (isArabic) "غير منسوب" else "Unassigned" },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                        }
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(used.gbLabel(), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(String.format(Locale.US, "%.1f%%", share), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                         }
                     }
-                }
-                if (index != ranked.take(12).lastIndex) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    if (index != sorted.take(12).lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .35f))
                 }
             }
-            Text(
-                if (isArabic) "مرتبة حسب استهلاك الإنترنت المسجل لكل جهاز خلال دورة الباقة الحالية." else "Ranked by each device's metered internet usage during the current quota period.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 9.sp,
-                lineHeight = 13.sp,
-                modifier = Modifier.padding(horizontal = 7.dp, vertical = 9.dp)
-            )
         }
     }
 }
 
 @Composable
-private fun AnalyticsSectionTitle(title: String, subtitle: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-    }
-}
-
-@Composable
-private fun EmptyAnalyticsCard(message: String) {
-    Card(shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Text(message, Modifier.fillMaxWidth().padding(14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-    }
-}
-
-private data class QuotaForecast(
-    val averageDailyGb: Double,
-    val observedDays: Int,
-    val daysLeft: Int,
-    val depletionDays: Int?,
-    val projectedUseAtReset: Double
-)
-
-private fun calculateQuotaForecast(bundle: JSONObject, rows: List<JSONObject>, dailySince: String): QuotaForecast? {
-    val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-    // The API supplies a 30-calendar-day window; an omitted date has zero metered use.
-    val calendar = Calendar.getInstance().apply {
-        time = Date()
-        set(Calendar.HOUR_OF_DAY, 12)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-        add(Calendar.DAY_OF_YEAR, -29)
-    }
-    val windowStart = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
-    val windowRows = rows.filter {
-        val date = it.optString("date")
-        date >= windowStart && date <= today
-    }
-    if (windowRows.isEmpty()) return null
-
-    val observedUsage = windowRows.sumOf { it.dailyUsageGb() }
-    if (observedUsage <= 0.0) return null
-    val average = observedUsage / 30.0
-    if (average <= 0.0) return null
-
-    val daysLeft = bundle.optInt("days_left", -1).let { configured ->
-        if (configured >= 0) configured else {
-            val endDate = bundle.optString("period_end")
-            if (endDate.isBlank()) 0 else analyticsDateDifference(today, endDate).coerceAtLeast(0)
+private fun ServerStateCard(message: String?, isArabic: Boolean) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(if (isArabic) "تعذر جلب بيانات المراقبة" else "Monitoring data unavailable",
+                color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+            Text(message ?: if (isArabic) "تأكد من أن خادم Redfield يدعم واجهة Monitoring API." else "The Redfield server does not expose the Monitoring API yet.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         }
     }
-    val remaining = bundle.optDouble("remaining_gb", 0.0).coerceAtLeast(0.0)
-    val depletion = if (remaining <= 0.0) 0 else ceil(remaining / average).toInt().coerceAtLeast(1)
-    return QuotaForecast(
-        averageDailyGb = average,
-        observedDays = 30,
-        daysLeft = daysLeft,
-        depletionDays = if (depletion == 0 || depletion <= daysLeft) depletion else null,
-        projectedUseAtReset = bundle.optDouble("used_gb", 0.0).coerceAtLeast(0.0) + average * daysLeft
-    )
 }
 
-private fun analyticsDateDifference(startText: String, endText: String): Int {
-    val parser = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
-    val start = runCatching { parser.parse(startText) }.getOrNull() ?: return 0
-    val end = runCatching { parser.parse(endText) }.getOrNull() ?: return 0
-    val first = Calendar.getInstance().apply { time = start; set(Calendar.HOUR_OF_DAY, 12) }
-    val last = Calendar.getInstance().apply { time = end; set(Calendar.HOUR_OF_DAY, 12) }
-    return ((last.timeInMillis - first.timeInMillis) / 86_400_000L).toInt()
-}
-
-private fun Double.fmtAnalytics(): String = String.format(Locale.US, "%.1f", this)
-
-private fun JSONArray?.toAnalyticsObjects(): List<JSONObject> {
-    if (this == null) return emptyList()
-    return (0 until length()).mapNotNull { optJSONObject(it) }
-}
-
+private fun Double.gbLabel(): String = String.format(Locale.US, "%.1f GB", this.coerceAtLeast(0.0))
+private fun JSONObject.dailyUsageGb(): Double = optDouble("total_bytes", (optDouble("up_bytes", 0.0) + optDouble("down_bytes", 0.0))).coerceAtLeast(0.0) / (1024.0 * 1024.0 * 1024.0)
+private fun JSONArray?.toAnalyticsObjects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
