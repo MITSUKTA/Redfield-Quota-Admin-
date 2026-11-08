@@ -190,8 +190,12 @@ private fun ServerDailyTrendCard(rows: List<JSONObject>, isArabic: Boolean) {
         val date = dateFormat.format(calendar.time); calendar.add(Calendar.DAY_OF_YEAR, 1)
         rowsByDate[date] ?: JSONObject().put("date", date).put("total_bytes", 0L)
     }
-    val values = days.map { it.dailyUsageGb() }
-    val maxValue = max(.01, values.maxOrNull() ?: 0.0)
+    val values: List<Double> = days.map { row: JSONObject ->
+        row.optDouble("total_bytes",
+            row.optDouble("up_bytes", 0.0) + row.optDouble("down_bytes", 0.0)
+        ).coerceAtLeast(0.0) / (1024.0 * 1024.0 * 1024.0)
+    }
+    val maxValue: Double = max(0.01, values.maxOrNull() ?: 0.0)
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(23.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
@@ -286,5 +290,4 @@ private fun ServerStateCard(message: String?, isArabic: Boolean) {
 }
 
 private fun Double.gbLabel(): String = String.format(Locale.US, "%.1f GB", this.coerceAtLeast(0.0))
-private fun JSONObject.dailyUsageGb(): Double = optDouble("total_bytes", (optDouble("up_bytes", 0.0) + optDouble("down_bytes", 0.0))).coerceAtLeast(0.0) / (1024.0 * 1024.0 * 1024.0)
 private fun JSONArray?.toAnalyticsObjects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
