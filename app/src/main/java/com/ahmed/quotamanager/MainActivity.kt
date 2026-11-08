@@ -2164,14 +2164,14 @@ private fun MainShell(
                 actions = {
                     if (busy) CircularProgressIndicator(Modifier.padding(14.dp).size(18.dp), strokeWidth = 2.dp)
                     else IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh") }
-                }
-            ),
-            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
-                containerColor = AppSurface,
-                scrolledContainerColor = AppSurface,
-                titleContentColor = Ink,
-                navigationIconContentColor = Ink,
-                actionIconContentColor = Muted
+                },
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = AppSurface,
+                    scrolledContainerColor = AppSurface,
+                    titleContentColor = Ink,
+                    navigationIconContentColor = Ink,
+                    actionIconContentColor = Muted
+                )
             )
         },
         bottomBar = {
