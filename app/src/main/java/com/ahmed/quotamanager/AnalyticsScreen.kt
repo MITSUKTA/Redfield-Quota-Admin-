@@ -295,14 +295,4 @@ private fun Double.serverNumber(): String = String.format(Locale.US, "%.1f", thi
 private fun Double.gbNumber(): String = serverNumber()
 private fun Double.gbLabel(): String = "${serverNumber()} GB"
 
-// Prefer the server's explicit decimal-GB total; raw bytes are fallback only.
-private fun JSONObject.dailyUsageGb(): Double {
-    val explicit = optDouble("total_gb", Double.NaN)
-    if (explicit.isFinite() && explicit >= 0.0) return explicit
-    val totalBytes = optLong("total_bytes", -1L)
-    if (totalBytes >= 0L) return totalBytes.toDouble() / 1_000_000_000.0
-    val upBytes = optLong("up_bytes", 0L).coerceAtLeast(0L)
-    val downBytes = optLong("down_bytes", 0L).coerceAtLeast(0L)
-    return (upBytes + downBytes).toDouble() / 1_000_000_000.0
-}
 private fun JSONArray?.toAnalyticsObjects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
