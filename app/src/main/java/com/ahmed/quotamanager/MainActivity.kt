@@ -1168,6 +1168,9 @@ class MainActivity : ComponentActivity() {
                 if (selectedScreen == AppScreen.Users) {
                     portalAccounts = api.getArray("/api/portal/accounts").toObjectList()
                 }
+                if (selectedScreen == AppScreen.Analytics) {
+                    loadAnalytics()
+                }
             } catch (e: Exception) {
                 handleAuthError(e)
                 if (!(e is ApiException && e.statusCode == 401)) {
