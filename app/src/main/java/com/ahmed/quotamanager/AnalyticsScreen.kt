@@ -149,12 +149,18 @@ private fun ServerForecastCard(data: JSONObject, isArabic: Boolean) {
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(if (isArabic) "النفاد المتوقع" else "Estimated depletion",
                         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                    Text(depletion?.let { if (isArabic) "خلال $it يوم" else "In $it days" }
-                        ?: if (isArabic) "بعد التجديد" else "After renewal",
-                        color = accent, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                    val depletionLabel = when {
+                        depletion == 0 -> if (isArabic) "انتهت الباقة" else "Already exhausted"
+                        depletion != null -> if (isArabic) "خلال $depletion يوم" else "In $depletion days"
+                        risk == "unknown" -> if (isArabic) "غير متاح" else "Not available"
+                        else -> if (isArabic) "بعد التجديد" else "After renewal"
+                    }
+                    Text(depletionLabel, color = accent, fontWeight = FontWeight.Bold, fontSize = 19.sp)
                 }
             }
-            val note = data.optString("message").ifBlank {
+            val note = (if (isArabic) data.optString("message_ar") else data.optString("message_en"))
+                .ifBlank { data.optString("message") }
+                .ifBlank {
                 when (risk) {
                     "high" -> if (isArabic) "معدل الاستهلاك الحالي قد يؤدي إلى نفاد الباقة قبل التجديد." else "At this pace, the bundle may run out before renewal."
                     "low" -> if (isArabic) "المتبقي متوقع أن يكفي حتى موعد التجديد." else "The remaining bundle is expected to last through renewal."
