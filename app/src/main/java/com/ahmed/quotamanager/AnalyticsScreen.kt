@@ -154,7 +154,9 @@ private fun ServerForecastCard(data: JSONObject, isArabic: Boolean) {
                         color = accent, fontWeight = FontWeight.Bold, fontSize = 19.sp)
                 }
             }
-            val note = data.optString("message").ifBlank {
+            val note = (if (isArabic) data.optString("message_ar") else data.optString("message_en"))
+                .ifBlank { data.optString("message") }
+                .ifBlank {
                 when (risk) {
                     "high" -> if (isArabic) "معدل الاستهلاك الحالي قد يؤدي إلى نفاد الباقة قبل التجديد." else "At this pace, the bundle may run out before renewal."
                     "low" -> if (isArabic) "المتبقي متوقع أن يكفي حتى موعد التجديد." else "The remaining bundle is expected to last through renewal."
