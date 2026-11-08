@@ -100,6 +100,7 @@ internal fun AnalyticsScreen(
 
 @Composable
 private fun ServerForecastCard(data: JSONObject, isArabic: Boolean) {
+    // Keep every value server-owned: this composable only presents the API response.
     val used = data.optDouble("used_gb", 0.0).coerceAtLeast(0.0)
     val total = data.optDouble("total_gb", 0.0).coerceAtLeast(0.0)
     val remaining = data.optDouble("remaining_gb", 0.0).coerceAtLeast(0.0)
@@ -115,80 +116,171 @@ private fun ServerForecastCard(data: JSONObject, isArabic: Boolean) {
     val overQuota = data.optBoolean("over_quota", false)
     val highRisk = overQuota || risk == "high" || (depletion != null && depletion < daysLeft)
     val accent = if (highRisk) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val warningText = when {
+        overQuota -> if (isArabic) "الباقة انتهت. أضف رصيدًا لاستعادة الاتصال." else "The bundle is exhausted. Top up to restore access."
+        risk == "high" -> if (isArabic) "معدل الاستهلاك الحالي قد ينهي الباقة قبل موعد التجديد." else "At the current pace, the bundle may run out before renewal."
+        risk == "low" -> (if (isArabic) data.optString("message_ar") else data.optString("message_en"))
+            .ifBlank { data.optString("message") }
+        else -> (if (isArabic) data.optString("message_ar") else data.optString("message_en"))
+            .ifBlank { data.optString("message") }
+    }
 
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(25.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = RoundedCornerShape(13.dp), color = accent.copy(alpha = .13f), modifier = Modifier.size(42.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.TrendingUp, null, tint = accent, modifier = Modifier.size(23.dp))
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(if (isArabic) "التوقع الذكي للباقة" else "Smart quota prediction",
-                        color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Text(if (isArabic) "دورة الفاتورة الحالية" else "Current billing period",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                }
-                Text(percent.serverNumber() + "%", color = accent, fontWeight = FontWeight.Bold, fontSize = 19.sp)
-            }
-            Box(Modifier.fillMaxWidth().height(11.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                Box(Modifier.fillMaxWidth((percent / 100.0).toFloat()).height(11.dp).clip(CircleShape).background(accent))
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ForecastValue(if (isArabic) "المستخدم" else "Used", used.gbLabel())
-                ForecastValue(if (isArabic) "المتبقي" else "Remaining", remaining.gbLabel())
-                ForecastValue(if (isArabic) "أيام للتجديد" else "Days to reset", daysLeft.toString())
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(21.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 17.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp)
+        ) {
+            // Quiet, compact heading: no oversized icon tile or competing typography.
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(if (isArabic) "المتوسط اليومي" else "Daily average",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                    Text(average.gbLabel(), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 23.sp)
+                Box(
+                    Modifier.size(34.dp).clip(CircleShape)
+                        .background(accent.copy(alpha = .10f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.TrendingUp, null, tint = accent, modifier = Modifier.size(19.dp))
                 }
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(if (isArabic) "المتوقع عند التجديد" else "Projected at renewal",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                    Text(if (projectedRemaining.isFinite()) projectedRemaining.gbLabel() else "—",
-                        color = accent, fontWeight = FontWeight.Bold, fontSize = 23.sp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        if (isArabic) "توقع استهلاك الباقة" else "Quota forecast",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp
+                    )
+                    Text(
+                        if (isArabic) "دورة الفاتورة الحالية" else "Current billing period",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp
+                    )
+                }
+                Text(
+                    percent.serverNumber() + "%",
+                    color = accent,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 17.sp
+                )
+            }
+
+            Box(
+                Modifier.fillMaxWidth().height(8.dp).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Box(
+                    Modifier.fillMaxWidth((percent / 100.0).toFloat()).height(8.dp)
+                        .clip(CircleShape).background(accent)
+                )
+            }
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ForecastValue(if (isArabic) "المستخدم" else "Used", used.gbLabel(), Modifier.weight(1f))
+                ForecastValue(if (isArabic) "المتبقي" else "Remaining", remaining.gbLabel(), Modifier.weight(1f))
+                ForecastValue(if (isArabic) "للتجديد" else "To reset", daysLeft.toString() + if (isArabic) " يوم" else " days", Modifier.weight(1f))
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        if (isArabic) "المتوسط اليومي" else "Daily average",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp
+                    )
+                    Text(
+                        average.gbLabel(),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 21.sp
+                    )
+                }
+                Column(
+                    Modifier.weight(1f),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        if (isArabic) "المتبقي عند التجديد" else "Left at renewal",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp
+                    )
+                    Text(
+                        if (projectedRemaining.isFinite()) projectedRemaining.gbLabel() else "—",
+                        color = if (highRisk) accent else MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 21.sp
+                    )
                 }
             }
-            val note = when {
-                overQuota -> if (isArabic) "اشحن عشان الكل يرجع أونلاين فورًا." else "Top up to bring everyone back online right away."
-                risk == "high" -> {
-                    val d = depletion?.toString() ?: "—"
-                    val l = depletionBeforeReset?.toString() ?: "—"
-                    val target = targetDaily.gbNumber()
-                    val current = average.gbNumber()
-                    if (isArabic) {
-                        "بالمعدل ده الباقة هتخلص بعد حوالي $d يوم، يعني قبل التجديد بـ $l يوم. حاول تخلي الاستهلاك حوالي $target جيجا/يوم (دلوقتي $current)."
-                    } else {
-                        "At this pace the bundle ends in about $d days, $l days before renewal. Aim for about $target GB/day (now $current)."
+
+            if (warningText.isNotBlank()) {
+                Surface(
+                    color = if (highRisk) accent.copy(alpha = .07f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f),
+                    shape = RoundedCornerShape(13.dp)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            warningText,
+                            color = if (highRisk) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        if (risk == "high" && !overQuota) {
+                            val depletionText = when {
+                                depletion == null -> ""
+                                depletionBeforeReset != null && depletionBeforeReset > 0 ->
+                                    if (isArabic) "النفاد خلال $depletion يوم · قبل التجديد بـ $depletionBeforeReset يوم"
+                                    else "Runs out in $depletion days · $depletion days before renewal"
+                                else -> if (isArabic) "النفاد خلال $depletion يوم تقريبًا" else "Estimated depletion: $depletion days"
+                            }
+                            if (depletionText.isNotBlank()) {
+                                Text(depletionText, color = accent.copy(alpha = .88f), fontSize = 10.sp)
+                            }
+                            if (targetDaily > 0.0) {
+                                Text(
+                                    (if (isArabic) "الهدف اليومي " else "Daily target ") + targetDaily.gbLabel(),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
                     }
                 }
-                risk == "low" && projectedRemaining.isFinite() ->
-                    if (isArabic) "المفروض يفضل حوالي ${projectedRemaining.gbNumber()} جيجا عند التجديد."
-                    else "About ${projectedRemaining.gbNumber()} GB should be left at renewal."
-                else -> (if (isArabic) data.optString("message_ar") else data.optString("message_en"))
-                    .ifBlank { data.optString("message") }
             }
-            Text(note, color = if (highRisk) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp, lineHeight = 18.sp)
+
             val windowDays = data.optInt("window_days", 30)
-            Text(if (isArabic) "الحساب من متوسط آخر $windowDays يومًا، بما فيها أيام عدم الاستخدام." else "Server-calculated from the last $windowDays calendar days, including zero-usage days.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 15.sp)
+            Text(
+                if (isArabic) "المتوسط محسوب من آخر $windowDays يومًا، بما فيها أيام عدم الاستخدام."
+                else "Average over the last $windowDays days, including zero-use days.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 10.sp,
+                lineHeight = 14.sp
+            )
         }
     }
 }
 
 @Composable
-private fun ForecastValue(label: String, value: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-        Text(value, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+private fun ForecastValue(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 1)
+        Text(
+            value,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
