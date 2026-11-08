@@ -32,8 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Locale
 import kotlin.math.max
 
@@ -109,8 +107,13 @@ private fun ServerForecastCard(data: JSONObject, isArabic: Boolean) {
     val daysLeft = data.optInt("days_left", 0).coerceAtLeast(0)
     val average = data.optDouble("average_daily_gb", 0.0).coerceAtLeast(0.0)
     val depletion = if (data.isNull("depletion_days")) null else data.optInt("depletion_days", -1).takeIf { it >= 0 }
+    val targetDaily = data.optDouble("target_daily_gb", 0.0).coerceAtLeast(0.0)
+    val projectedRemaining = data.optDouble("projected_remaining_gb", Double.NaN)
+    val depletionBeforeReset = if (data.isNull("depletion_before_reset_days")) null
+        else data.optInt("depletion_before_reset_days", -1).takeIf { it >= 0 }
     val risk = data.optString("risk", "unknown")
-    val highRisk = risk == "high" || (depletion != null && depletion < daysLeft)
+    val overQuota = data.optBoolean("over_quota", false)
+    val highRisk = overQuota || risk == "high" || (depletion != null && depletion < daysLeft)
     val accent = if (highRisk) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
 
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(25.dp),
@@ -129,7 +132,7 @@ private fun ServerForecastCard(data: JSONObject, isArabic: Boolean) {
                     Text(if (isArabic) "دورة الفاتورة الحالية" else "Current billing period",
                         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 }
-                Text(String.format(Locale.US, "%.0f%%", percent), color = accent, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                Text(percent.serverNumber() + "%", color = accent, fontWeight = FontWeight.Bold, fontSize = 19.sp)
             }
             Box(Modifier.fillMaxWidth().height(11.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
                 Box(Modifier.fillMaxWidth((percent / 100.0).toFloat()).height(11.dp).clip(CircleShape).background(accent))
@@ -142,30 +145,35 @@ private fun ServerForecastCard(data: JSONObject, isArabic: Boolean) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(if (isArabic) "متوسط الاستهلاك اليومي" else "Average per day",
+                    Text(if (isArabic) "المتوسط اليومي" else "Daily average",
                         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     Text(average.gbLabel(), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 23.sp)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(if (isArabic) "النفاد المتوقع" else "Estimated depletion",
+                    Text(if (isArabic) "المتوقع عند التجديد" else "Projected at renewal",
                         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                    val depletionLabel = when {
-                        depletion == 0 -> if (isArabic) "انتهت الباقة" else "Already exhausted"
-                        depletion != null -> if (isArabic) "خلال $depletion يوم" else "In $depletion days"
-                        risk == "unknown" -> if (isArabic) "غير متاح" else "Not available"
-                        else -> if (isArabic) "بعد التجديد" else "After renewal"
-                    }
-                    Text(depletionLabel, color = accent, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                    Text(if (projectedRemaining.isFinite()) projectedRemaining.gbLabel() else "—",
+                        color = accent, fontWeight = FontWeight.Bold, fontSize = 23.sp)
                 }
             }
-            val note = (if (isArabic) data.optString("message_ar") else data.optString("message_en"))
-                .ifBlank { data.optString("message") }
-                .ifBlank {
-                when (risk) {
-                    "high" -> if (isArabic) "معدل الاستهلاك الحالي قد يؤدي إلى نفاد الباقة قبل التجديد." else "At this pace, the bundle may run out before renewal."
-                    "low" -> if (isArabic) "المتبقي متوقع أن يكفي حتى موعد التجديد." else "The remaining bundle is expected to last through renewal."
-                    else -> if (isArabic) "لا توجد بيانات كافية لتوقع موثوق." else "Not enough history for a reliable forecast."
+            val note = when {
+                overQuota -> if (isArabic) "اشحن عشان الكل يرجع أونلاين فورًا." else "Top up to bring everyone back online right away."
+                risk == "high" -> {
+                    val d = depletion?.toString() ?: "—"
+                    val l = depletionBeforeReset?.toString() ?: "—"
+                    val target = targetDaily.gbNumber()
+                    val current = average.gbNumber()
+                    if (isArabic) {
+                        "بالمعدل ده الباقة هتخلص بعد حوالي $d يوم، يعني قبل التجديد بـ $l يوم. حاول تخلي الاستهلاك حوالي $target جيجا/يوم (دلوقتي $current)."
+                    } else {
+                        "At this pace the bundle ends in about $d days, $l days before renewal. Aim for about $target GB/day (now $current)."
+                    }
                 }
+                risk == "low" && projectedRemaining.isFinite() ->
+                    if (isArabic) "المفروض يفضل حوالي ${projectedRemaining.gbNumber()} جيجا عند التجديد."
+                    else "About ${projectedRemaining.gbNumber()} GB should be left at renewal."
+                else -> (if (isArabic) data.optString("message_ar") else data.optString("message_en"))
+                    .ifBlank { data.optString("message") }
             }
             Text(note, color = if (highRisk) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp, lineHeight = 18.sp)
@@ -186,21 +194,9 @@ private fun ForecastValue(label: String, value: String) {
 
 @Composable
 private fun ServerDailyTrendCard(rows: List<JSONObject>, isArabic: Boolean) {
-    val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    val calendar = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        add(Calendar.DAY_OF_YEAR, -6)
-    }
-    val rowsByDate = rows.associateBy { it.optString("date") }
-    val days = (0 until 7).map {
-        val date = dateFormat.format(calendar.time); calendar.add(Calendar.DAY_OF_YEAR, 1)
-        rowsByDate[date] ?: JSONObject().put("date", date).put("total_bytes", 0L)
-    }
-    val values: List<Double> = days.map { row: JSONObject ->
-        row.optDouble("total_bytes",
-            row.optDouble("up_bytes", 0.0) + row.optDouble("down_bytes", 0.0)
-        ).coerceAtLeast(0.0) / (1024.0 * 1024.0 * 1024.0)
-    }
+    // Use server-provided calendar dates and decimal-GB totals without local recalculation.
+    val days = rows.sortedBy { it.optString("date") }.takeLast(7)
+    val values: List<Double> = days.map { it.dailyUsageGb() }
     val maxValue: Double = max(0.01, values.maxOrNull() ?: 0.0)
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(23.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -295,5 +291,8 @@ private fun ServerStateCard(message: String?, isArabic: Boolean) {
     }
 }
 
-private fun Double.gbLabel(): String = String.format(Locale.US, "%.1f GB", this.coerceAtLeast(0.0))
+private fun Double.serverNumber(): String = String.format(Locale.US, "%.1f", this.coerceAtLeast(0.0)).removeSuffix(".0")
+private fun Double.gbNumber(): String = serverNumber()
+private fun Double.gbLabel(): String = "${serverNumber()} GB"
+
 private fun JSONArray?.toAnalyticsObjects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
