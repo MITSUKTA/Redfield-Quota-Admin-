@@ -51,6 +51,12 @@ The Users cards show native download/upload arrow icons and compact Mbps values 
 - Bottom navigation is now Overview, Users, Devices, More. DNS rules are available from More only.
 - DNS's nested screen has a back action to More, and the More tab remains selected for DNS and other administration pages.
 
+## Redfield 3.1 native refresh
+
+The native app restores the saved English/Arabic language selector in Settings. Arabic mode applies the Android Compose RTL layout direction across the app. The app shell, app bar, navigation bar, Overview hero, shared cards, user cards and device cards use the refreshed Redfield design system.
+
+The Monitoring & Analytics screen requires the authenticated server endpoint `GET /api/analytics/monitoring`. Install the companion server API hotfix before using this screen with older gateway packages. The endpoint calculates the 30-calendar-day forecast on the server from metered household usage; Android renders the server result and does not calculate a replacement forecast locally. A missing endpoint is reported clearly rather than displaying fabricated numbers.
+
 ## Monitoring & Analytics
 
 The native **Monitoring & Analytics** screen is available from **More** and uses authenticated server-owned monitoring data. It calls `GET /api/analytics/monitoring`, which must return `{ forecast: {...}, daily_usage: [...] }`; Android renders these values and does not calculate the forecast locally. If the endpoint is unavailable, the screen reports that state rather than showing a client-generated estimate.
