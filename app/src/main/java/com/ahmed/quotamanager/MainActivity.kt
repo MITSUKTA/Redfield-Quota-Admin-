@@ -713,6 +713,7 @@ class MainActivity : ComponentActivity() {
     private var analyticsDailySince by mutableStateOf("")
     private var analyticsDailyLoading by mutableStateOf(false)
     private var analyticsDailyError by mutableStateOf<String?>(null)
+    private var monitoringPayload by mutableStateOf(JSONObject())
     private var dailyUsageHistory by mutableStateOf(emptyList<JSONObject>())
     private var dailyHistoryLoading by mutableStateOf(false)
     private var selectedHistoryDate by mutableStateOf<String?>(null)
@@ -1297,9 +1298,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadAnalytics() {
-        // Refresh quota totals, per-device usage and the daily metered history.
         lifecycleScope.launch {
+            analyticsDailyLoading = analyticsDailyUsage.isEmpty()
+            analyticsDailyError = null
             try {
+                // Server-owned forecast is the source of truth. The app only renders it.
+                val payload = api.getObject("/api/analytics/monitoring")
+                monitoringPayload = payload
+                analyticsDailySince = payload.optString("daily_since")
+                val rows = payload.optJSONArray("daily_usage")?.toObjectList().orEmpty()
+                analyticsDailyUsage = rows
+                dailyUsageHistory = rows
+                val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+                val todayGb = rows.firstOrNull { it.optString("date") == today }?.dailyUsageGb() ?: 0.0
+                canonicalTodayUsageGb = todayGb
+                liveTraffic = liveTraffic.copy(todayUsageGb = todayGb)
                 val snapshot = api.getObject("/api/dashboard")
                 dashboard = snapshot
                 devices = snapshot.optJSONArray("devices").toObjectList()
@@ -1307,17 +1320,7 @@ class MainActivity : ComponentActivity() {
                 updateLiveMetrics(snapshot)
             } catch (e: Exception) {
                 handleAuthError(e)
-            }
-        }
-        lifecycleScope.launch {
-            analyticsDailyLoading = analyticsDailyUsage.isEmpty()
-            analyticsDailyError = null
-            try {
-                val payload = api.getObject("/api/usage/daily?days=30")
-                applyDailyUsagePayload(payload)
-            } catch (e: Exception) {
-                handleAuthError(e)
-                analyticsDailyError = e.message ?: "Could not load daily usage records."
+                analyticsDailyError = e.message ?: "Could not load monitoring data from the server."
             } finally {
                 analyticsDailyLoading = false
             }
@@ -2187,6 +2190,7 @@ private fun MainShell(
                 when (screen) {
                     AppScreen.Analytics -> AnalyticsScreen(
                         dashboard = dashboard,
+                        monitoringPayload = monitoringPayload,
                         dailyUsageRows = analyticsDailyUsage,
                         dailyUsageSince = analyticsDailySince,
                         dailyUsageLoading = analyticsDailyLoading,
