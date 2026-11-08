@@ -10,11 +10,13 @@ Native Kotlin + Jetpack Compose client for the existing Quota Manager gateway AP
 - The server exposes `live_up` and `live_down` as byte deltas collected by its approximately 15-second maintenance sample. The app converts these deltas to **average Mbps over that latest sample window**, not an instantaneous physical-interface bitrate. Values normally change when the server publishes a new counter sample. Data is only for managed devices surfaced by the API; unregistered/static-IP bypass devices are not included.
 
 
-## Arabic language and 30-day forecast
+## Arabic language and server-canonical 30-day forecast
 
 - Settings includes a saved English/Arabic language choice; Arabic enables native Compose RTL direction and Android RTL support.
-- Analytics localizes forecast and trend labels while keeping dates, percentages, and GB values LTR for readability.
-- Smart quota prediction uses total metered usage from the last 30 calendar dates divided by 30; missing daily rows are treated as zero-use days. The app requests the server's existing `/api/usage/daily?days=30` endpoint.
+- Monitoring & Analytics reads the authenticated `GET /api/analytics/monitoring` endpoint. The gateway calculates all forecast fields once; the app does not calculate a separate average, depletion estimate, target pace, or renewal projection.
+- The native card renders the same server fields as the web Overview: used, remaining, days left, 30-day average, projected remaining at renewal, risk, depletion timing, and recommended daily target.
+- Daily usage bars use the server's own `date` and `total_gb` values, including zero-use days. Raw byte conversion is only a fallback and uses decimal GB (`1 GB = 1,000,000,000 bytes`).
+- This requires the Redfield server Forecast API v2 fields: `target_daily_gb`, `projected_remaining_gb`, and `depletion_before_reset_days`, in addition to the core `forecast` and `daily_usage` values.
 
 ## Build with GitHub Actions
 
