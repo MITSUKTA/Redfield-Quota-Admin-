@@ -112,7 +112,8 @@ private fun ServerForecastCard(data: JSONObject, isArabic: Boolean) {
     val depletionBeforeReset = if (data.isNull("depletion_before_reset_days")) null
         else data.optInt("depletion_before_reset_days", -1).takeIf { it >= 0 }
     val risk = data.optString("risk", "unknown")
-    val highRisk = risk == "high" || (depletion != null && depletion < daysLeft)
+    val overQuota = data.optBoolean("over_quota", false)
+    val highRisk = overQuota || risk == "high" || (depletion != null && depletion < daysLeft)
     val accent = if (highRisk) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
 
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(25.dp),
@@ -155,18 +156,23 @@ private fun ServerForecastCard(data: JSONObject, isArabic: Boolean) {
                         color = accent, fontWeight = FontWeight.Bold, fontSize = 23.sp)
                 }
             }
-            val note = if (risk == "high") {
-                val d = depletion?.toString() ?: "—"
-                val l = depletionBeforeReset?.toString() ?: "—"
-                val target = targetDaily.gbNumber()
-                val current = average.gbNumber()
-                if (isArabic) {
-                    "بالمعدل ده الباقة هتخلص بعد حوالي $d يوم، يعني قبل التجديد بـ $l يوم. حاول تخلي الاستهلاك حوالي $target جيجا/يوم (دلوقتي $current)."
-                } else {
-                    "At this pace the bundle ends in about $d days, $l days before renewal. Aim for about $target GB/day (now $current)."
+            val note = when {
+                overQuota -> if (isArabic) "اشحن عشان الكل يرجع أونلاين فورًا." else "Top up to bring everyone back online right away."
+                risk == "high" -> {
+                    val d = depletion?.toString() ?: "—"
+                    val l = depletionBeforeReset?.toString() ?: "—"
+                    val target = targetDaily.gbNumber()
+                    val current = average.gbNumber()
+                    if (isArabic) {
+                        "بالمعدل ده الباقة هتخلص بعد حوالي $d يوم، يعني قبل التجديد بـ $l يوم. حاول تخلي الاستهلاك حوالي $target جيجا/يوم (دلوقتي $current)."
+                    } else {
+                        "At this pace the bundle ends in about $d days, $l days before renewal. Aim for about $target GB/day (now $current)."
+                    }
                 }
-            } else {
-                (if (isArabic) data.optString("message_ar") else data.optString("message_en"))
+                risk == "low" && projectedRemaining.isFinite() ->
+                    if (isArabic) "المفروض يفضل حوالي ${projectedRemaining.gbNumber()} جيجا عند التجديد."
+                    else "About ${projectedRemaining.gbNumber()} GB should be left at renewal."
+                else -> (if (isArabic) data.optString("message_ar") else data.optString("message_en"))
                     .ifBlank { data.optString("message") }
             }
             Text(note, color = if (highRisk) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
