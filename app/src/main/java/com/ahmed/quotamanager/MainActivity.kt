@@ -2899,8 +2899,15 @@ private fun DeviceCard(device: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: 
     val used = device.optDouble("device_used_gb", 0.0)
     val allowance = device.optDouble("allowance_gb", 0.0)
     val percent = if (allowance > 0) (used / allowance).toFloat().coerceIn(0f, 1f) else 0f
-    Card(Modifier.fillMaxWidth().clickable(onClick = onOpenSettings), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Card(
+        Modifier.fillMaxWidth()
+            .clickable(onClick = onOpenSettings)
+            .border(1.dp, AppDivider.copy(alpha = .62f), RoundedCornerShape(22.dp)),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = AppSurface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 Surface(shape = RoundedCornerShape(12.dp), color = if (online) OnlineSurface else AppSurfaceAlt, modifier = Modifier.size(42.dp)) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Devices, null, tint = if (online) Mint else Muted) }
@@ -3151,8 +3158,13 @@ private fun UserCard(
     val adminBlocked = user.optString("block_state") == "admin_off"
     val linkedDevices = user.optJSONArray("devices").toObjectList()
     val onlineDevices = linkedDevices.count { it.optBoolean("connected", false) }
-    Card(Modifier.fillMaxWidth().border(1.dp, AppDivider.copy(alpha = 0.75f), RoundedCornerShape(20.dp)), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Card(
+        Modifier.fillMaxWidth().border(1.dp, AppDivider.copy(alpha = .62f), RoundedCornerShape(22.dp)),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = AppSurface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(shape = CircleShape, color = IconSurface, modifier = Modifier.size(42.dp)) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.People, null, tint = Blue) }
