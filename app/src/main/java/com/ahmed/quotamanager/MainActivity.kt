@@ -730,9 +730,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("quota_manager_native", Context.MODE_PRIVATE)
-        isArabic = false
-        appArabicLanguageState.value = false
-        prefs.edit().putBoolean("language_ar", false).apply()
+        isArabic = prefs.getBoolean("language_ar", false)
+        appArabicLanguageState.value = isArabic
         appDarkModeState.value = prefs.getBoolean("dark_mode", true)
         appPaletteIdState.value = prefs.getString("theme_palette", "cobalt")
             ?.takeIf { id -> appPalettes.any { it.id == id } } ?: "cobalt"
@@ -748,7 +747,7 @@ class MainActivity : ComponentActivity() {
         activeApiForComposable = api
         setContent {
             NativeTheme(darkMode = appDarkModeState.value) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                CompositionLocalProvider(LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 if (checkingSession) {
                     StartupScreen()
                 } else if (!authenticated) {
@@ -793,8 +792,12 @@ class MainActivity : ComponentActivity() {
                         selectedUserId = selectedUserId,
                         selectedDeviceId = selectedDeviceId,
                         darkMode = appDarkModeState.value,
-                        isArabic = false,
-                        onLanguageChange = { },
+                        isArabic = isArabic,
+                        onLanguageChange = { enabled ->
+                            isArabic = enabled
+                            appArabicLanguageState.value = enabled
+                            prefs.edit().putBoolean("language_ar", enabled).apply()
+                        },
                         themeId = appPaletteIdState.value,
                         onThemeChange = { id ->
                             if (appPalettes.any { it.id == id }) {
@@ -1307,7 +1310,7 @@ class MainActivity : ComponentActivity() {
             analyticsDailyError = null
             try {
                 // Server-owned forecast is the source of truth. The app only renders it.
-                val payload = api.getObject("/api/analytics/monitoring")
+                val payload = api.getObject("/api/analytics/monitoring?lang=" + if (isArabic) "ar" else "en")
                 monitoringPayload = payload
                 analyticsDailySince = payload.optString("daily_since")
                 val rows = payload.optJSONArray("daily_usage")?.toObjectList().orEmpty()
@@ -1969,9 +1972,9 @@ private fun StartupScreen() {
 
 @Composable
 private fun BrandMark(modifier: Modifier = Modifier) {
-    Surface(modifier, shape = RoundedCornerShape(22.dp), color = Blue, shadowElevation = 5.dp) {
+    Surface(modifier.border(2.dp, Color(0xFF7B1D2D), CircleShape), shape = CircleShape, color = AppSurface, shadowElevation = 6.dp) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Router, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+            Image(painter = painterResource(id = R.drawable.ic_launcher_custom), contentDescription = "Redfield", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape))
         }
     }
 }
@@ -2125,23 +2128,26 @@ private fun MainShell(
         topBar = {
             TopAppBar(
                 title = {
-                    if (selected == AppScreen.Overview) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_launcher_custom),
-                                contentDescription = "Redfield app icon",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .border(2.dp, Color(0xFF7B1D2D), CircleShape)
-                                    .padding(3.dp)
-                                    .clip(CircleShape)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_launcher_custom),
+                            contentDescription = "Redfield app icon",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .border(2.dp, Color(0xFF7B1D2D), CircleShape)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                            Text("Redfield", fontWeight = FontWeight.ExtraBold, color = Ink, fontSize = 17.sp, lineHeight = 19.sp)
+                            Text(
+                                if (selected == AppScreen.Overview) {
+                                    if (isArabic) "مركز التحكم بالشبكة" else "Network command center"
+                                } else selected.label,
+                                color = Muted, fontSize = 11.sp, lineHeight = 14.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
-                            Spacer(Modifier.width(10.dp))
-                            Text(uiText("Redfield"), fontWeight = FontWeight.Bold, color = Ink, fontSize = 20.sp)
                         }
-                    } else {
-                        Text(selected.label, fontWeight = FontWeight.Bold, color = Ink, fontSize = 20.sp)
                     }
                 },
                 navigationIcon = {
@@ -2159,17 +2165,38 @@ private fun MainShell(
                     if (busy) CircularProgressIndicator(Modifier.padding(14.dp).size(18.dp), strokeWidth = 2.dp)
                     else IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh") }
                 }
+            ),
+            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                containerColor = AppSurface,
+                scrolledContainerColor = AppSurface,
+                titleContentColor = Ink,
+                navigationIconContentColor = Ink,
+                actionIconContentColor = Muted
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = AppSurface) {
+            NavigationBar(
+                modifier = Modifier
+                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .border(1.dp, AppDivider.copy(alpha = .7f), RoundedCornerShape(22.dp)),
+                containerColor = AppSurface,
+                tonalElevation = 0.dp
+            ) {
                 listOf(AppScreen.Overview, AppScreen.Users, AppScreen.Devices, AppScreen.WAN, AppScreen.More).forEach { destination ->
                     NavigationBarItem(
                         selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || (selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.UserHistory, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.PortalAccounts, AppScreen.Themes, AppScreen.Analytics) && destination == AppScreen.More),
                         onClick = { onNavigate(destination) },
                         icon = { Icon(destination.icon(), contentDescription = destination.label) },
-                        label = { Text(destination.label, fontSize = 10.sp) },
-                        alwaysShowLabel = true
+                        label = { Text(destination.label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                        alwaysShowLabel = true,
+                        colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                            selectedIconColor = Blue,
+                            selectedTextColor = Ink,
+                            indicatorColor = Blue.copy(alpha = .13f),
+                            unselectedIconColor = Muted,
+                            unselectedTextColor = Muted
+                        )
                     )
                 }
             }
@@ -2289,8 +2316,13 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
     val blocked = devices.count { it.optBoolean("blocked", false) }
     val internet = if (dashboard.isNull("internet")) null else dashboard.optBoolean("internet")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = HeroSurface)) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(
+            modifier = Modifier.fillMaxWidth().border(1.dp, Blue.copy(alpha = .24f), RoundedCornerShape(26.dp)),
+            shape = RoundedCornerShape(26.dp),
+            colors = CardDefaults.cardColors(containerColor = HeroSurface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(HeroSurface, HeroSurface.copy(alpha = .78f), AppSurfaceAlt.copy(alpha = .35f)))).padding(20.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(uiText("Network overview"), color = Color(0xFFB8C5E2), fontSize = 13.sp)
@@ -4297,8 +4329,15 @@ private fun SettingsScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
-        SettingsCard("Appearance", "Customize the app theme.") {
-            SwitchRow("Dark mode", "Use a dark interface across the entire app.", darkMode, onDarkModeChange)
+        SettingsCard(if (isArabic) "المظهر واللغة" else "Appearance & language",
+            if (isArabic) "خصص طريقة عرض Redfield." else "Personalize the Redfield interface.") {
+            SwitchRow(if (isArabic) "الوضع الداكن" else "Dark mode",
+                if (isArabic) "استخدم الواجهة الداكنة في جميع الصفحات." else "Use a dark interface across the entire app.",
+                darkMode, onDarkModeChange)
+            HorizontalDivider(color = AppDivider.copy(alpha = .6f))
+            SwitchRow(if (isArabic) "اللغة العربية" else "Arabic language",
+                if (isArabic) "تفعيل العربية واتجاه العرض من اليمين إلى اليسار." else "Enable Arabic labels and right-to-left layout.",
+                isArabic, onLanguageChange)
         }
         SettingsCard(if (isArabic) "اتصال الخادم" else "Server connection",
             if (isArabic) "غيّر عنوان API المستخدم في هذا التطبيق." else "Change the API address used by this native app.") {
@@ -4331,7 +4370,7 @@ private fun SettingsScreen(
             Icon(Icons.Filled.Logout, contentDescription = null); Spacer(Modifier.width(8.dp))
             Text(if (isArabic) "تسجيل الخروج" else "Sign out")
         }
-        Text(uiText("Redfield · Version 2.9.2"), color = Muted, fontSize = 11.sp)
+        Text(uiText("Redfield · Version 3.1.0"), color = Muted, fontSize = 11.sp)
     }
 }
 
@@ -4936,8 +4975,8 @@ private fun SectionHeader(title: String, subtitle: String) {
 
 @Composable
 private fun MetricCard(title: String, value: String, subtitle: String, accent: Color, modifier: Modifier = Modifier) {
-    Card(modifier, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Card(modifier.border(1.dp, AppDivider.copy(alpha = .55f), RoundedCornerShape(22.dp)), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = AppSurface), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Surface(color = accent.copy(alpha = .12f), shape = RoundedCornerShape(10.dp), modifier = Modifier.size(32.dp)) {
                 Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.CheckCircle, null, tint = accent, modifier = Modifier.size(18.dp)) }
             }
@@ -4957,9 +4996,9 @@ private fun StatusPill(text: String, color: Color) {
 
 @Composable
 private fun QuickAction(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
-        Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = RoundedCornerShape(12.dp), color = IconSurface, modifier = Modifier.size(42.dp)) { Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = Blue) } }
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick).border(1.dp, AppDivider.copy(alpha = .58f), RoundedCornerShape(20.dp)), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(shape = RoundedCornerShape(14.dp), color = Blue.copy(alpha = .12f), modifier = Modifier.size(46.dp)) { Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = Blue, modifier = Modifier.size(22.dp)) } }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(uiText(title), fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 14.sp)
@@ -4972,8 +5011,8 @@ private fun QuickAction(title: String, subtitle: String, icon: androidx.compose.
 
 @Composable
 private fun SettingsCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
-        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Card(Modifier.fillMaxWidth().border(1.dp, AppDivider.copy(alpha = .58f), RoundedCornerShape(22.dp)), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = AppSurface), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+        Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
             Text(uiText(title), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Ink)
             Text(uiText(subtitle), color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
             content()
