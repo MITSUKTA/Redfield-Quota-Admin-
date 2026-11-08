@@ -1327,7 +1327,12 @@ class MainActivity : ComponentActivity() {
                 updateLiveMetrics(snapshot)
             } catch (e: Exception) {
                 handleAuthError(e)
-                analyticsDailyError = e.message ?: "Could not load monitoring data from the server."
+                analyticsDailyError = when {
+                    e is ApiException && e.statusCode == 404 ->
+                        if (isArabic) "خادم Redfield يحتاج تحديث واجهة Monitoring API. ثبّت تحديث الخادم المرفق ثم أعد تحميل الصفحة."
+                        else "The Redfield server needs the Monitoring API update. Install the server hotfix, then refresh this screen."
+                    else -> e.message ?: if (isArabic) "تعذر تحميل بيانات المراقبة من الخادم." else "Could not load monitoring data from the server."
+                }
             } finally {
                 analyticsDailyLoading = false
             }
