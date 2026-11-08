@@ -53,7 +53,9 @@ The Users cards show native download/upload arrow icons and compact Mbps values 
 
 ## Monitoring & Analytics
 
-The native **Monitoring & Analytics** screen is available from **More** and combines two read-only views:
+The native **Monitoring & Analytics** screen is available from **More** and uses authenticated server-owned monitoring data. It calls `GET /api/analytics/monitoring`, which must return `{ forecast: {...}, daily_usage: [...] }`; Android renders these values and does not calculate the forecast locally. If the endpoint is unavailable, the screen reports that state rather than showing a client-generated estimate.
+
+The screen combines three read-only views:
 
 - **Smart quota prediction**: estimates average metered GB/day from the latest available daily usage records (up to 30 days), then projects whether the remaining bundle is likely to last until the configured renewal. It is a rolling-average estimate, not a guarantee; short or incomplete history lowers confidence.
 - **Device intelligence**: ranks managed devices by their metered usage in the current quota period and shows each device's share of its owning user's usage. This screen deliberately does not display live speed readings or DNS query/domain activity.
