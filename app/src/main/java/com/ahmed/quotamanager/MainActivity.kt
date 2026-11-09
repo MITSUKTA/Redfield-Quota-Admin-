@@ -598,7 +598,198 @@ private val arabicUiText: Map<String, String> = mapOf(
     "Spotify" to "Spotify",
     "Internet connectivity" to "اتصال الإنترنت",
     "Internet connection works" to "النت شغال",
-    "Connection" to "الاتصال"
+    "Connection" to "الاتصال",
+    "WAN controls" to "التحكم في اتصال الـWAN",
+    "Gateway WAN, PPPoE and DSL line management" to "إدارة اتصال الـWAN وPPPoE وخط الـDSL من البوابة",
+    "WAN status" to "حالة الـWAN",
+    "Live information from the gateway." to "بيانات مباشرة من البوابة.",
+    "SOURCE" to "المصدر",
+    "PPPOE" to "PPPoE",
+    "Repeatedly restarts the physical router. DSL, Wi-Fi and Internet will be unavailable during each reboot." to "هيعيد تشغيل الراوتر بشكل متكرر. DSL والواي فاي والإنترنت هيفصلوا مع كل إعادة تشغيل.",
+    "Auto reboot" to "إعادة تشغيل تلقائي",
+    "Reboot every (minutes · min 5)" to "إعادة التشغيل كل (دقيقة · الحد الأدنى 5)",
+    "Save auto reboot" to "احفظ إعدادات إعادة التشغيل التلقائي",
+    "The gateway does not expose the recurring auto-reboot API yet. Update the server before enabling this option." to "السيرفر لسه مش موفر API لإعادة التشغيل المتكرر. حدّث السيرفر قبل ما تفعّل الاختيار ده.",
+    "Automatic public IP renewal" to "تجديد الـPublic IP تلقائي",
+    "Each scheduled PPPoE redial briefly interrupts Internet." to "كل إعادة اتصال PPPoE مجدولة هتفصل النت لفترة قصيرة.",
+    "Auto-renew" to "تجديد تلقائي",
+    "Renew every (minutes · min 5)" to "تجديد الاتصال كل (دقيقة · الحد الأدنى 5)",
+    "Save auto-renew" to "احفظ إعدادات التجديد التلقائي",
+    "PPPoE MTU / MRU" to "إعدادات MTU / MRU للـPPPoE",
+    "MTU and MRU are changed together. Applying the value restarts quota-wan-ppp and briefly disconnects Internet." to "MTU وMRU بيتغيروا مع بعض. تطبيق القيمة هيعيد تشغيل خدمة quota-wan-ppp وهيفصل النت لحظات.",
+    "CURRENT MTU" to "MTU الحالي",
+    "SAVED MTU" to "MTU المحفوظ",
+    "SAVED MRU" to "MRU المحفوظ",
+    "New MTU (1280–1492)" to "MTU جديد (من 1280 لـ1492)",
+    "Apply MTU" to "طبّق MTU",
+    "DSL line statistics" to "إحصائيات خط الـDSL",
+    "Read-only sync and line-health data from the bridged ZTE router." to "بيانات قراءة فقط عن سرعة المزامنة وحالة الخط من راوتر ZTE اللي على وضع Bridge.",
+    "Router reachable" to "الراوتر متاح",
+    "Stale · last successful reading" to "بيانات قديمة · آخر قراءة ناجحة",
+    "Monitoring disabled" to "المتابعة متوقفة",
+    "Not configured" to "مش متظبط",
+    "Monitor unavailable" to "المتابعة مش متاحة",
+    "Refresh data" to "حدّث البيانات",
+    "DOWNLOAD RATE" to "سرعة التنزيل",
+    "UPLOAD RATE" to "سرعة الرفع",
+    "Enable DSL monitoring to retrieve sync rates, SNR, attenuation and line errors." to "فعّل متابعة DSL عشان تجيب سرعات المزامنة وSNR والتوهين وأخطاء الخط.",
+    "Configure the ZTE router admin account below and enable monitoring to retrieve DSL statistics." to "ظبّط حساب أدمن راوتر ZTE تحت وفعّل المتابعة عشان تظهر إحصائيات DSL.",
+    "Hide details" to "اخفي التفاصيل",
+    "Show line details" to "اعرض تفاصيل الخط",
+    "Attainable rate" to "السرعة القصوى المتوقعة",
+    "Noise margin" to "هامش التشويش",
+    "Line attenuation" to "توهين الخط",
+    "Output power" to "قدرة الإرسال",
+    "Interleave depth" to "عمق التداخل",
+    "Interleave delay" to "تأخير التداخل",
+    "CRC errors" to "أخطاء CRC",
+    "FEC errors" to "أخطاء FEC",
+    "Data path" to "مسار البيانات",
+    "Showtime" to "وقت الاتصال",
+    "Encapsulation" to "نوع التغليف",
+    "Last updated" to "آخر تحديث",
+    "The router is unreachable. Values shown are the last successful DSL sample." to "الراوتر مش متاح دلوقتي. القيم المعروضة هي آخر قراءة ناجحة لخط DSL.",
+    "Router connection settings" to "إعدادات الاتصال بالراوتر",
+    "Enable DSL monitoring" to "فعّل متابعة DSL",
+    "Router IP address" to "عنوان IP الراوتر",
+    "Router username" to "اسم مستخدم الراوتر",
+    "Router password" to "باسورد الراوتر",
+    "Stored — leave blank to keep" to "متسجل — سيبه فاضي عشان يفضل زي ما هو",
+    "Enter router admin password" to "اكتب باسورد أدمن الراوتر",
+    "Save router settings" to "احفظ إعدادات الراوتر",
+    "Router credentials stay on the Redfield gateway; the app receives only status and line readings." to "بيانات دخول الراوتر بتفضل على بوابة Redfield؛ التطبيق بيستقبل الحالة وقراءات الخط بس.",
+    "WAN mode" to "وضع WAN",
+    "WAN (strong) mode enabled" to "وضع WAN المباشر شغال",
+    "LAN mode enabled" to "وضع LAN شغال",
+    "Hide WAN settings" to "اخفي إعدادات WAN",
+    "Show WAN settings" to "اعرض إعدادات WAN",
+    "In strong WAN mode the gateway dials PPPoE itself. The ZTE router must be in Bridge/AP mode." to "في وضع WAN المباشر، البوابة نفسها بتعمل اتصال PPPoE. لازم راوتر ZTE يكون على وضع Bridge/AP.",
+    "WAN interface (optional · two-NIC only)" to "واجهة WAN (اختياري · للأجهزة بمنفذين شبكة بس)",
+    "e.g. eth1" to "مثال: eth1",
+    "Enter ISP password" to "اكتب باسورد الشركة",
+    "Test PPPoE connection" to "اختبر اتصال PPPoE",
+    "Apply now" to "طبّق دلوقتي",
+    "Revert to LAN" to "ارجع لوضع LAN",
+    "Return the router to routed/NAT mode before applying LAN mode." to "رجّع الراوتر لوضع Routed/NAT قبل ما تطبّق وضع LAN.",
+    "A topology change rewires the gateway and schedules a gateway restart. Internet may be interrupted until it reconnects." to "تغيير وضع الشبكة بيعيد ضبط توصيلات البوابة وبيحدد إعادة تشغيلها. النت ممكن يفصل لحد ما الاتصال يرجع.",
+    "Apply WAN (strong) mode?" to "تطبّق وضع WAN المباشر؟",
+    "Revert to LAN mode?" to "ترجع لوضع LAN؟",
+    "Apply PPPoE MTU/MRU?" to "تطبّق MTU/MRU للـPPPoE؟",
+    "Renew the public IP?" to "تجدّد الـPublic IP؟",
+    "Reboot router?" to "تعيد تشغيل الراوتر؟",
+    "The gateway will reconfigure interfaces and DNS/DHCP, dial PPPoE and schedule its own restart. The router must already be in Bridge/AP mode." to "البوابة هتعيد ضبط واجهات الشبكة وDNS/DHCP، وهتعمل اتصال PPPoE وتحدد إعادة تشغيل لنفسها. لازم الراوتر يكون بالفعل على Bridge/AP.",
+    "The gateway will restore LAN topology and schedule a restart. Put the router back into routed/NAT mode first." to "البوابة هترجع إعدادات LAN وتحدد إعادة تشغيل. رجّع الراوتر لوضع Routed/NAT الأول.",
+    "The gateway will restart the PPPoE dial to request a new public IP. Internet will pause briefly during reconnection." to "البوابة هتعيد اتصال PPPoE عشان تطلب Public IP جديد. النت هيفصل لحظات وقت إعادة الاتصال.",
+    "This restarts the router. DSL, Wi-Fi and Internet will be unavailable for several minutes." to "ده هيعيد تشغيل الراوتر. DSL والواي فاي والإنترنت هيفصلوا كام دقيقة.",
+    "Auto-renew disabled" to "التجديد التلقائي متوقف",
+    "Paused · PPPoE offline" to "متوقف مؤقتًا · اتصال PPPoE فاصل",
+    "Waiting for first renewal timestamp" to "مستني أول ميعاد تجديد",
+    "Renewal due · waiting for gateway" to "ميعاد التجديد جه · مستني البوابة",
+    "Auto reboot API unavailable" to "API إعادة التشغيل التلقائي مش متاح",
+    "Auto reboot disabled" to "إعادة التشغيل التلقائي متوقفة",
+    "Waiting for next reboot time" to "مستني ميعاد إعادة التشغيل الجاي",
+    "Reboot due · waiting for gateway" to "ميعاد إعادة التشغيل جه · مستني البوابة",
+    "OFF" to "مقفول",
+    "PAUSED" to "متوقف مؤقتًا",
+    "Just now" to "دلوقتي",
+    "1 minute ago" to "من دقيقة",
+    "1 hour ago" to "من ساعة",
+    "1 day ago" to "من يوم",
+    "1 week ago" to "من أسبوع",
+    "1 month ago" to "من شهر",
+    "1 year ago" to "من سنة",
+    "Device not found" to "الجهاز مش موجود",
+    "User not found" to "المستخدم مش موجود",
+    "Refresh the device list and try again." to "حدّث قائمة الأجهزة وجرب تاني.",
+    "Refresh the user list and try again." to "حدّث قائمة المستخدمين وجرب تاني.",
+    "Not available" to "مش متاح",
+    "Remove device" to "إزالة الجهاز",
+    "Add user" to "ضيف مستخدم",
+    "Add DNS rule" to "ضيف قاعدة DNS",
+    "THROTTLED" to "السرعة متقللة",
+    "SYSTEM" to "النظام",
+    "GUEST" to "ضيف",
+    "Device identity" to "بيانات الجهاز",
+    "Rename this device or assign it to a different user. Device-level settings remain separate from user settings." to "غيّر اسم الجهاز أو اربطه بمستخدم تاني. إعدادات الجهاز منفصلة عن إعدادات المستخدم.",
+    "Access controls" to "التحكم في الاتصال",
+    "These switches apply to this device only." to "الاختيارات دي بتأثر على الجهاز ده بس.",
+    "Device speed limits" to "حدود سرعة الجهاز",
+    "Limits are independent of the owning user's aggregate speed policy. Set 0 for unlimited." to "حدود الجهاز مستقلة عن حدود المستخدم. خليها 0 عشان السرعة تبقى مفتوحة.",
+    "Device DNS" to "DNS الجهاز",
+    "Optional DNS override. Leave blank to inherit the default or the assigned user's DNS." to "تقدر تحدد DNS مختلف. سيبه فاضي عشان يستخدم الافتراضي أو DNS بتاع المستخدم.",
+    "General" to "عام",
+    "Edit this user's account and quota policy." to "عدّل حساب المستخدم ونظام الباقة بتاعه.",
+    "Daily throttle" to "تقليل السرعة اليومي",
+    "Apply reduced speeds after this user's total daily usage reaches the allowance." to "قلّل السرعة لما استهلاك المستخدم في اليوم يوصل للحد المحدد.",
+    "DNS and history" to "DNS والسجل",
+    "Customize this user's DNS resolver and history retention." to "اختار DNS للمستخدم وحدد مدة الاحتفاظ بالسجل.",
+    "Quota and routing" to "الباقة والتوجيه",
+    "Optional exceptions that apply to this user and all of their devices." to "استثناءات اختيارية بتتطبق على المستخدم وكل أجهزته.",
+    "Assigned devices" to "الأجهزة المرتبطة",
+    "These devices inherit the user's quota, routing and aggregate speed policy." to "الأجهزة دي بتستخدم باقة المستخدم وإعدادات التوجيه والسرعة بتاعته.",
+    "Traffic shaping" to "التحكم في السرعة",
+    "Set total WAN rates and LAN pass-through." to "حدد سرعة الإنترنت وسرعة مرور الشبكة الداخلية.",
+    "Network behavior" to "طريقة عمل الشبكة",
+    "These switches change gateway enforcement." to "الاختيارات دي بتغيّر طريقة تحكم البوابة.",
+    "Temporary IP ban" to "حظر IP مؤقت",
+    "Bans expire automatically. Do not ban the gateway or the client subnet." to "الحظر بينتهي لوحده. متحظرش البوابة أو نطاق الشبكة الداخلية.",
+    "Active bans" to "الحظر الحالي",
+    "entries" to "إدخالات",
+    "Recent firewall events" to "آخر أحداث الـFirewall",
+    "Latest entries" to "آخر السجلات",
+    "No active bans shown" to "مفيش عناوين IP محظورة حاليًا",
+    "The server may not currently have any temporary IP bans." to "ممكن السيرفر ميبقاش عامل حظر IP مؤقت دلوقتي.",
+    "The server has not returned any log lines." to "السيرفر مرجعش أي سجلات.",
+    "Quick access" to "وصول سريع",
+    "Open a management section" to "افتح قسم من أقسام الإدارة",
+    "Manage devices" to "إدارة الأجهزة",
+    "View clients, usage and access" to "شوف الأجهزة واستهلاكها وتحكّم في اتصالها",
+    "Manage users" to "إدارة المستخدمين",
+    "Quotas, blocks and top-ups" to "الباقات والحظر وزيادة الرصيد",
+    "Color palette" to "مجموعة الألوان",
+    "Six palettes inspired by the web dashboard." to "6 مجموعات ألوان مستوحاة من لوحة الويب.",
+    "Background Particle FX" to "تأثيرات الخلفية",
+    "Choose a subtle background pattern." to "اختار شكل هادي للخلفية.",
+    "Monthly quota gauge" to "مقياس الباقة الشهرية",
+    "These styles change the actual GB meter on Overview." to "الأنماط دي بتغيّر شكل مقياس الجيجا في الرئيسية.",
+    "User history" to "سجل المستخدمين",
+    "View browsing and app activity by user" to "شوف المواقع والتطبيقات اللي كل مستخدم استخدمها",
+    "Review and manage domain filters" to "راجع وتحكّم في فلترة المواقع",
+    "Network configuration" to "إعدادات الشبكة",
+    "Bandwidth shaping and routing" to "التحكم في السرعة وتوجيه الاتصال",
+    "Status, recent events and temporary IP bans" to "الحالة وآخر الأحداث وحظر IP مؤقت",
+    "Review recent server events" to "راجع آخر أحداث السيرفر",
+    "Create and manage read-only customer app logins" to "اعمل وأدِر حسابات دخول للعرض بس",
+    "Monitoring & Analytics" to "المتابعة والتحليلات",
+    "Quota forecasts and device usage insights" to "توقع استهلاك الباقة وتحليل استهلاك الأجهزة",
+    "Themes & Appearance" to "الشكل والألوان",
+    "Choose the colours used across the whole app" to "اختار ألوان التطبيق كله",
+    "Settings" to "الإعدادات",
+    "Server URL and sign-in session" to "عنوان السيرفر وتسجيل الدخول",
+    "Search devices" to "دوّر على جهاز",
+    "Search users" to "دوّر على مستخدم",
+    "Search DNS rules" to "دوّر في قواعد DNS",
+    "Device name" to "اسم الجهاز",
+    "User name" to "اسم المستخدم",
+    "Assigned user: " to "المستخدم: ",
+    "Download (Mbps)" to "سرعة التنزيل (Mbps)",
+    "Upload (Mbps)" to "سرعة الرفع (Mbps)",
+    "Upstream DNS server" to "سيرفر DNS الأساسي",
+    "Save device settings" to "احفظ إعدادات الجهاز",
+    "Back to devices" to "ارجع للأجهزة",
+    "Back to users" to "ارجع للمستخدمين",
+    "Fixed allowance (GB)" to "حجم الباقة (GB)",
+    "Max download (Mbps)" to "أقصى سرعة تنزيل (Mbps)",
+    "Max upload (Mbps)" to "أقصى سرعة رفع (Mbps)",
+    "Daily allowance (GB)" to "استهلاك اليوم المسموح (GB)",
+    "Throttled download" to "سرعة التنزيل بعد التقليل",
+    "Throttled upload" to "سرعة الرفع بعد التقليل",
+    "History retention (days)" to "مدة الاحتفاظ بالسجل (بالأيام)",
+    "Blank = server default; 0 = off" to "سيبه فاضي لإعداد السيرفر؛ 0 يعني إيقاف",
+    "Blank = inherit default" to "سيبه فاضي عشان يستخدم الافتراضي",
+    "Internet connection works" to "النت شغال",
+    "Connection security" to "أمان الاتصال",
+    "Session security" to "أمان الجلسة"
 )
 
 private fun uiText(value: String): String {
@@ -619,14 +810,33 @@ private fun ltrText(value: String): String = "\u2066" + value + "\u2069"
  * Accepts ISO-8601 timestamps (including UTC offsets/fractional seconds)
  * and epoch seconds/milliseconds. Invalid or missing values stay explicit.
  */
-internal fun relativeTime(rawValue: String, nowMillis: Long = System.currentTimeMillis()): String {
+internal fun relativeTime(
+    rawValue: String,
+    nowMillis: Long = System.currentTimeMillis(),
+    isArabic: Boolean = appArabicLanguageState.value
+): String {
     val raw = rawValue.trim()
     if (raw.isEmpty() || raw.equals("null", ignoreCase = true)) return "—"
-
     val timestampMillis = parseTimestampMillis(raw) ?: return raw
-    val deltaMillis = (nowMillis - timestampMillis).coerceAtLeast(0L)
-    val seconds = deltaMillis / 1_000L
-
+    val seconds = ((nowMillis - timestampMillis).coerceAtLeast(0L)) / 1_000L
+    if (isArabic) {
+        fun count(value: Long, unit: String) = "من " + ltrText(value.toString()) + " " + unit
+        return when {
+            seconds < 45L -> "دلوقتي"
+            seconds < 90L -> "من دقيقة"
+            seconds < 45L * 60L -> count(seconds / 60L, "دقيقة")
+            seconds < 90L * 60L -> "من ساعة"
+            seconds < 22L * 60L * 60L -> count(seconds / 3_600L, "ساعة")
+            seconds < 36L * 60L * 60L -> "من يوم"
+            seconds < 7L * 24L * 60L * 60L -> count(seconds / 86_400L, "يوم")
+            seconds < 14L * 24L * 60L * 60L -> "من أسبوع"
+            seconds < 30L * 24L * 60L * 60L -> count(seconds / 604_800L, "أسبوع")
+            seconds < 60L * 24L * 60L * 60L -> "من شهر"
+            seconds < 365L * 24L * 60L * 60L -> count(seconds / 2_592_000L, "شهر")
+            seconds < 730L * 24L * 60L * 60L -> "من سنة"
+            else -> count(seconds / 31_536_000L, "سنة")
+        }
+    }
     return when {
         seconds < 45L -> "Just now"
         seconds < 90L -> "1 minute ago"
@@ -643,7 +853,6 @@ internal fun relativeTime(rawValue: String, nowMillis: Long = System.currentTime
         else -> "${seconds / 31_536_000L} years ago"
     }
 }
-
 private fun parseTimestampMillis(raw: String): Long? {
     raw.toLongOrNull()?.let { value ->
         return when {
@@ -2287,7 +2496,7 @@ private fun MainShell(
                 },
                 actions = {
                     if (busy) CircularProgressIndicator(Modifier.padding(14.dp).size(18.dp), strokeWidth = 2.dp)
-                    else IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh") }
+                    else IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, contentDescription = uiText("Refresh")) }
                 },
                 colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
                     containerColor = AppSurface,
@@ -2356,6 +2565,7 @@ private fun MainShell(
                     )
                     AppScreen.UserHistory -> UserHistoryScreen(
                         usersPayload = historyOverview,
+                        isArabic = isArabic,
                         loading = historyLoading,
                         error = historyError,
                         selectedDays = historyDays,
@@ -2381,6 +2591,7 @@ private fun MainShell(
                     AppScreen.Network -> NetworkScreen(network, busy, onSaveNetwork)
                     AppScreen.WAN -> WanScreen(
                         wanStatus = wanStatus,
+                        isArabic = isArabic,
                         routerDslStatus = routerDslStatus,
                         loading = wanLoading,
                         busy = wanBusy,
@@ -4516,6 +4727,7 @@ private fun SettingsScreen(
 private fun WanScreen(
     wanStatus: JSONObject,
     routerDslStatus: JSONObject,
+    isArabic: Boolean,
     loading: Boolean,
     busy: Boolean,
     message: String?,
@@ -4580,7 +4792,7 @@ private fun WanScreen(
         val p = data?.optJSONObject(key) ?: return "—"
         val up = p.opt("upstream")?.toString()?.takeIf { it != "null" } ?: "—"
         val down = p.opt("downstream")?.toString()?.takeIf { it != "null" } ?: "—"
-        return "Up " + up + unit + " · Down " + down + unit
+        return (if (isArabic) "رفع " else "Up ") + up + unit + " · " + (if (isArabic) "تنزيل " else "Down ") + down + unit
     }
 
     Column(
@@ -4593,7 +4805,7 @@ private fun WanScreen(
                 Text("Gateway WAN, PPPoE and DSL line management", color = Muted, fontSize = 12.sp)
             }
             IconButton(onClick = onRefresh, enabled = !loading && !busy) {
-                Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
+                Icon(Icons.Filled.Refresh, contentDescription = uiText("Refresh"))
             }
         }
         if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
@@ -4610,7 +4822,7 @@ private fun WanScreen(
                 WanMetric("PEER IP", wanStatus.optString("ppp_peer").ifBlank { "—" }, Modifier.weight(1f))
                 WanMetric("INTERNET", if (wanStatus.optBoolean("internet")) "Online" else "Offline", Modifier.weight(1f), valueColor = if (wanStatus.optBoolean("internet")) Color(0xFF22C55E) else Danger)
             }
-            WanPairRow("Last renewed", relativeTime(wanStatus.optString("renew_last")))
+            WanPairRow("Last renewed", relativeTime(wanStatus.optString("renew_last"), isArabic = isArabic))
             WanRenewCountdown(
                 enabled = renewEnabled && activeWan,
                 linkUp = pppUp,
@@ -4758,7 +4970,7 @@ private fun WanScreen(
                     WanPairRow("Data path", dslData.optString("data_path").ifBlank { "—" })
                     WanPairRow("Showtime", dslData.optString("showtime").ifBlank { "—" })
                     WanPairRow("Encapsulation", dslData.optString("link_encapsulation").ifBlank { "—" })
-                    WanPairRow("Last updated", relativeTime(routerDslStatus.optString("last_success")))
+                    WanPairRow("Last updated", relativeTime(routerDslStatus.optString("last_success"), isArabic = isArabic))
                     if (dslState == "stale") MessagePanel("The router is unreachable. Values shown are the last successful DSL sample.", true)
                 }
                 HorizontalDivider(color = AppDivider)
@@ -4825,11 +5037,18 @@ private fun WanScreen(
                     val ok = pppoeTest.optBoolean("ok")
                     MessagePanel(
                         if (ok) {
-                            "Test passed · local " + pppoeTest.optString("local_ip", "—") +
-                                " · peer " + pppoeTest.optString("peer_ip", "—") +
-                                " · Internet " + if (pppoeTest.optBoolean("internet")) "reachable" else "unreachable"
+                            if (isArabic) {
+                                "الاختبار نجح · IP المحلي " + pppoeTest.optString("local_ip", "—") +
+                                    " · IP الطرف الآخر " + pppoeTest.optString("peer_ip", "—") +
+                                    " · الإنترنت " + if (pppoeTest.optBoolean("internet")) "شغال" else "مش واصل"
+                            } else {
+                                "Test passed · local " + pppoeTest.optString("local_ip", "—") +
+                                    " · peer " + pppoeTest.optString("peer_ip", "—") +
+                                    " · Internet " + if (pppoeTest.optBoolean("internet")) "reachable" else "unreachable"
+                            }
                         } else {
-                            "Test " + pppoeTest.optString("status", "failed") + ": " + pppoeTest.optString("detail", "No details")
+                            if (isArabic) "الاختبار فشل: " + pppoeTest.optString("detail", "مفيش تفاصيل")
+                            else "Test " + pppoeTest.optString("status", "failed") + ": " + pppoeTest.optString("detail", "No details")
                         },
                         !ok
                     )
@@ -4861,7 +5080,7 @@ private fun WanScreen(
         val warning = when (confirm) {
             "apply-wan" -> "The gateway will reconfigure interfaces and DNS/DHCP, dial PPPoE and schedule its own restart. The router must already be in Bridge/AP mode."
             "apply-lan" -> "The gateway will restore LAN topology and schedule a restart. Put the router back into routed/NAT mode first."
-            "mtu" -> "MTU and MRU will both be set to " + mtuValue + ". Only the PPPoE service will restart; Internet may pause briefly."
+            "mtu" -> if (isArabic) "هيتم ضبط MTU وMRU على " + mtuValue + ". خدمة PPPoE بس هتتعاد، والنت ممكن يفصل لحظات." else "MTU and MRU will both be set to " + mtuValue + ". Only the PPPoE service will restart; Internet may pause briefly."
             "renew" -> "The gateway will restart the PPPoE dial to request a new public IP. Internet will pause briefly during reconnection."
             else -> "This restarts the router. DSL, Wi-Fi and Internet will be unavailable for several minutes."
         }
@@ -4891,8 +5110,8 @@ private fun WanScreen(
 private fun WanSectionCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(subtitle, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            Text(uiText(title), color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(uiText(subtitle), color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             content()
         }
     }
@@ -4901,8 +5120,8 @@ private fun WanSectionCard(title: String, subtitle: String, content: @Composable
 @Composable
 private fun WanMetric(label: String, value: String, modifier: Modifier = Modifier, suffix: String = "", valueColor: Color = Ink) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(label, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-        Text(value + suffix, color = valueColor, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(uiText(label), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+        Text(uiText(value) + suffix, color = valueColor, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -4958,10 +5177,10 @@ private fun WanRenewCountdown(
                 Icon(Icons.Filled.Refresh, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("AUTO-RENEW COUNTDOWN", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
-                Text(label, color = Muted, fontSize = 10.sp)
+                Text(uiText("AUTO-RENEW COUNTDOWN"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                Text(uiText(label), color = Muted, fontSize = 10.sp)
             }
-            Text(value, color = tint, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            Text(uiText(value), color = tint, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
         }
     }
 }
@@ -5018,10 +5237,10 @@ private fun WanAutoRebootCountdown(
                 Icon(Icons.Filled.Refresh, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("AUTO REBOOT IN", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
-                Text(label, color = Muted, fontSize = 10.sp)
+                Text(uiText("AUTO REBOOT IN"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                Text(uiText(label), color = Muted, fontSize = 10.sp)
             }
-            Text(value, color = tint, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            Text(uiText(value), color = tint, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
         }
     }
 }
@@ -5029,8 +5248,8 @@ private fun WanAutoRebootCountdown(
 @Composable
 private fun WanPairRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-        Text(value, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1.35f))
+        Text(uiText(label), color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+        Text(uiText(value), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1.35f))
     }
 }
 
