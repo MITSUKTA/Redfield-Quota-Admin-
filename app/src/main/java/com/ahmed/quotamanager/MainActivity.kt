@@ -790,7 +790,10 @@ private val arabicUiText: Map<String, String> = mapOf(
     "Internet connection works" to "النت شغال",
     "Connection security" to "أمان الاتصال",
     "Session security" to "أمان الجلسة",
-    "Configure router admin credentials in DSL settings below to enable router reboot." to "ظبّط بيانات دخول أدمن الراوتر في إعدادات DSL اللي تحت عشان تقدر تعيد تشغيله."
+    "Configure router admin credentials in DSL settings below to enable router reboot." to "ظبّط بيانات دخول أدمن الراوتر في إعدادات DSL اللي تحت عشان تقدر تعيد تشغيله.",
+    "Unblock" to "رفع الحظر",
+    "DEVICE STATUS" to "حالة الأجهزة",
+    "Firewall is not enabled or not available on the server." to "الـFirewall مش شغال أو مش متاح على السيرفر."
 )
 
 private fun uiText(value: String): String {
@@ -3270,7 +3273,7 @@ private fun DeviceCard(device: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: 
                         disabledContainerColor = AppButtonSurface,
                         disabledContentColor = Muted
                     )
-                ) { Text(if (adminBlocked) "Unblock" else "Block") }
+                ) { Text(uiText(if (adminBlocked) "Unblock" else "Block")) }
                 IconButton(onClick = onRemove) { Icon(Icons.Filled.Delete, contentDescription = "Remove device", tint = Danger) }
             }
         }
@@ -3529,7 +3532,7 @@ private fun UserCard(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (appArabicLanguageState.value) "حالة الأجهزة" else "DEVICE STATUS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                        Text(uiText(if (appArabicLanguageState.value) "حالة الأجهزة" else "DEVICE STATUS"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                         Spacer(Modifier.weight(1f))
                         Surface(shape = RoundedCornerShape(20.dp), color = if (onlineDevices > 0) OnlineSurface else AppTrack) {
                             Text(
@@ -3554,7 +3557,7 @@ private fun UserCard(
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Box(Modifier.size(7.dp).clip(CircleShape).background(if (isOnline) Color(0xFF22C55E) else Muted))
-                                Text(if (isOnline) "ONLINE" else "OFFLINE", color = if (isOnline) Color(0xFF22C55E) else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(uiText(if (isOnline) "ONLINE" else "OFFLINE"), color = if (isOnline) Color(0xFF22C55E) else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -3598,7 +3601,7 @@ private fun UserCard(
                         disabledContainerColor = AppButtonSurface,
                         disabledContentColor = Muted
                     )
-                ) { Text(if (adminBlocked) "Unblock" else "Block") }
+                ) { Text(uiText(if (adminBlocked) "Unblock" else "Block")) }
             }
             if (portalAccount != null) {
                 OutlinedButton(
@@ -4612,7 +4615,7 @@ private fun FirewallScreen(firewall: JSONObject, firewallLog: JSONObject, busy: 
                 }
                 Text((if (appArabicLanguageState.value) "الوضع: " else "Mode: ") + uiText(firewall.optString("mode", status.optString("mode", "unknown"))), color = Muted)
                 Text(if (appArabicLanguageState.value) "مفعّل: " + (if (firewall.optBoolean("enabled", false)) "نعم" else "لا") else "Enabled: " + (if (firewall.optBoolean("enabled", false)) "Yes" else "No"), color = Muted)
-                if (!available) Text(firewall.optString("reason", "Firewall is not enabled or not available on the server."), color = Amber, fontSize = 12.sp)
+                if (!available) Text(uiText(firewall.optString("reason", "Firewall is not enabled or not available on the server.")), color = Amber, fontSize = 12.sp)
             }
         }
         SettingsCard("Temporary IP ban", "Bans expire automatically. Do not ban the gateway or the client subnet.") {
