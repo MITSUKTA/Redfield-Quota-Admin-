@@ -3712,7 +3712,7 @@ private fun UserSettingsScreen(
                 Column(Modifier.weight(1f)) {
                     Text(uiText("Enable daily throttle"), fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 14.sp)
                     Text(if (appArabicLanguageState.value)
-                    "استهلاك اليوم: " + ltrText("${todayUsed.fmt()} GB") + " · " + (if (user.optBoolean("today_throttled", false)) "السرعة متقللة" else "السرعة كاملة")
+                    "استهلاك النهارده: " + ltrText("${todayUsed.fmt()} GB") + " · " + (if (user.optBoolean("today_throttled", false)) "السرعة متقللة" else "السرعة كاملة")
                 else
                     "Today: " + ltrText("${todayUsed.fmt()} GB") + " · " + (if (user.optBoolean("today_throttled", false)) "Throttled" else "Full speed"),
                     color = Muted, fontSize = 11.sp)
@@ -4954,8 +4954,8 @@ private fun WanScreen(
             if (showDslDetails) {
                 if (dslData != null) {
                     Text(
-                        dslData.optString("status", "Unknown") + " · " + dslData.optString("modulation", "DSL") +
-                            " · Profile " + dslData.optString("profile", "—"),
+                        uiText(dslData.optString("status", "Unknown")) + " · " + dslData.optString("modulation", "DSL") +
+                            " · " + uiText("Profile") + " " + dslData.optString("profile", "—"),
                         color = Muted, fontSize = 11.sp
                     )
                     WanPairRow("Attainable rate", pair(dslData, "attainable_rate_mbps", " Mbps"))
