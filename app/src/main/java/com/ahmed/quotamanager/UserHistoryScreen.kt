@@ -111,20 +111,20 @@ internal fun UserHistoryScreen(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    if (selectedUser == null) "Activity by user across assigned devices"
-                    else "App and website share for the selected period",
+                    if (selectedUser == null) "سجل استخدام كل مستخدم والأجهزة المرتبطة بيه"
+                    else "نسبة استخدام التطبيقات والمواقع في الفترة دي",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
             }
             if (selectedUser != null) {
                 IconButton(onClick = { selectedUserId = null; search = "" }) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back to users")
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "ارجع للمستخدمين")
                 }
             }
             IconButton(onClick = onRefresh, enabled = !loading) {
                 if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Icon(Icons.Filled.Refresh, contentDescription = "Refresh history")
+                else Icon(Icons.Filled.Refresh, contentDescription = "حدّث السجل")
             }
         }
 
@@ -132,7 +132,7 @@ internal fun UserHistoryScreen(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            listOf(1 to "24 hours", 3 to "3 days", 7 to "7 days", 14 to "14 days", 30 to "30 days").forEach { (days, label) ->
+            listOf(1 to "24 ساعة", 3 to "3 أيام", 7 to "7 أيام", 14 to "14 يوم", 30 to "30 يوم").forEach { (days, label) ->
                 FilterChip(
                     selected = selectedDays == days,
                     onClick = { if (selectedDays != days) onDaysChange(days) },
@@ -183,7 +183,7 @@ internal fun UserHistoryScreen(
             )
 
             Text(
-                "Choose a user to see how their DNS activity is distributed.",
+                "اختار مستخدم عشان تشوف نشاط DNS متوزع إزاي.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp
             )
@@ -254,11 +254,11 @@ private fun SummaryMetric(
 @Composable
 private fun UserPickerRow(user: JSONObject, onClick: () -> Unit) {
     val name = user.historyName()
-    val deviceCount = user.optInt("device_count", user.optJSONArray("أجهزة")?.length() ?: 0)
+    val deviceCount = user.optInt("device_count", user.optJSONArray("devices")?.length() ?: 0)
     val activeCount = user.optInt("active_device_count", deviceCount)
     val totalQueries = user.historyQueries()
-    val deviceLabel = deviceCount.toString() + if (deviceCount == 1) " device" else " devices"
-    val activityLabel = if (activeCount < deviceCount) deviceLabel + " · " + activeCount + " active" else deviceLabel
+    val deviceLabel = deviceCount.toString() + if (deviceCount == 1) " جهاز" else " أجهزة"
+    val activityLabel = if (activeCount < deviceCount) deviceLabel + " · " + activeCount + " نشط" else deviceLabel
 
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
@@ -377,7 +377,7 @@ private fun UserBreakdown(user: JSONObject, selectedTab: HistoryTab, onTabChange
                 if (otherQueries > 0L || displayRows.isEmpty()) {
                     displayRows.add(
                         HistoryShareRow(
-                            name = "Others",
+                            name = "مواقع وتطبيقات تانية",
                             subtitle = "دومينات مش متصنفة",
                             iconId = "others",
                             brandColor = "#64748B",
@@ -628,7 +628,7 @@ private fun HistoryEmptyState(title: String, subtitle: String, modifier: Modifie
 }
 
 private fun JSONObject.historyName(): String =
-    optString("user_name").ifBlank { optString("name").ifBlank { optString("username").ifBlank { "User " + optInt("user_id") } } }
+    optString("user_name").ifBlank { optString("name").ifBlank { optString("username").ifBlank { "مستخدم " + optInt("user_id") } } }
 
 private fun JSONObject.historyQueries(): Long =
     optLong("total_queries", optLong("query_count", optLong("queries", 0L))).coerceAtLeast(0L)
