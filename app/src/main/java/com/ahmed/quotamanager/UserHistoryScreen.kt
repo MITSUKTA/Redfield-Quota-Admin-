@@ -87,7 +87,7 @@ internal fun UserHistoryScreen(
         (0 until array.length()).mapNotNull { array.optJSONObject(it) }
     }
     val visibleUsers = allUsers.filter {
-        it.historyName().contains(search, ignoreCase = true)
+        it.historyName(isArabic).contains(search, ignoreCase = true)
     }
     // The API exposes the total per user, not a top-level total. Sum those totals
     // so the page summary reflects the same records shown in each user row.
@@ -331,7 +331,7 @@ private fun UserBreakdown(user: JSONObject, isArabic: Boolean, selectedTab: Hist
                     )
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(user.historyName(), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text(user.historyName(isArabic), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Text(
                         if (isArabic) "نسبة استعلامات DNS للمستخدم ده" else "Share of this user’s DNS queries",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -392,6 +392,7 @@ private fun UserBreakdown(user: JSONObject, isArabic: Boolean, selectedTab: Hist
                 ShareRows(
                     rows = displayRows.sortedByDescending { it.percent },
                     emptyText = if (isArabic) "مفيش نشاط تطبيقات في الفترة دي." else "No app activity in this period.",
+                    isArabic = isArabic,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -409,6 +410,7 @@ private fun UserBreakdown(user: JSONObject, isArabic: Boolean, selectedTab: Hist
                 ShareRows(
                     rows = domainRows.sortedByDescending { it.percent },
                     emptyText = if (isArabic) "ملقيناش مواقع في الفترة دي." else "No websites found in this period.",
+                    isArabic = isArabic,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -458,9 +460,9 @@ private fun HistoryTabPill(
 }
 
 @Composable
-private fun ShareRows(rows: List<HistoryShareRow>, emptyText: String, modifier: Modifier = Modifier) {
+private fun ShareRows(rows: List<HistoryShareRow>, emptyText: String, isArabic: Boolean, modifier: Modifier = Modifier) {
     if (rows.isEmpty()) {
-        HistoryEmptyState("مفيش حاجة تتعرض", emptyText, modifier)
+        HistoryEmptyState(if (isArabic) "مفيش حاجة تتعرض" else "Nothing to show", emptyText, modifier)
         return
     }
     LazyColumn(
@@ -630,7 +632,7 @@ private fun HistoryEmptyState(title: String, subtitle: String, modifier: Modifie
     }
 }
 
-private fun JSONObject.historyName(isArabic: Boolean = appArabicLanguageState.value): String =
+private fun JSONObject.historyName(isArabic: Boolean): String =
     optString("user_name").ifBlank {
         optString("name").ifBlank {
             optString("username").ifBlank { (if (isArabic) "مستخدم " else "User ") + optInt("user_id") }

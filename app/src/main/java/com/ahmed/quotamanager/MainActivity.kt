@@ -2689,7 +2689,7 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(if (appArabicLanguageState.value) "متبقي " + ltrText("${remaining.fmt()} GB") else ltrText("${remaining.fmt()} GB remaining"), color = Color(0xFFB8C5E2), fontSize = 12.sp)
+                    Text(if (appArabicLanguageState.value) "فاضل " + ltrText("${remaining.fmt()} GB") else ltrText("${remaining.fmt()} GB remaining"), color = Color(0xFFB8C5E2), fontSize = 12.sp)
                     Text(if (appArabicLanguageState.value) ltrText("${(progress * 100).toInt()}%") + " مستخدم" else ltrText("${(progress * 100).toInt()}% used"), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -3252,7 +3252,7 @@ private fun DeviceCard(device: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: 
                 StatusPill(if (online) "ONLINE" else "OFFLINE", if (online) Mint else Muted)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(uiText("${used.fmt()} GB used"), fontSize = 12.sp, color = Ink, fontWeight = FontWeight.SemiBold)
+                Text(ltrText("${used.fmt()} GB") + " " + (if (appArabicLanguageState.value) "مستخدمة" else "used"), fontSize = 12.sp, color = Ink, fontWeight = FontWeight.SemiBold)
                 Text(if (allowance > 0) ltrText("${allowance.fmt()} GB") + " " + uiText("quota") else uiText("No quota limit"), fontSize = 12.sp, color = Muted)
             }
             QuotaProgressBar(percent, modifier = Modifier.fillMaxWidth().height(5.dp), color = if (percent > .9f) Danger else Blue, trackColor = AppTrack)
@@ -3323,7 +3323,7 @@ private fun DeviceSettingsScreen(
                     Column { Text(uiText("IP address"), color = Muted, fontSize = 11.sp); Text(device.optString("ip").ifBlank { "Not available" }, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                     Column(horizontalAlignment = Alignment.End) { Text(uiText("MAC address"), color = Muted, fontSize = 11.sp); Text(device.optString("mac", "—"), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                 }
-                Text(ltrText("${used.fmt()} GB used by this device"), color = Muted, fontSize = 12.sp)
+                Text(ltrText("${used.fmt()} GB") + " " + uiText("GB used by this device"), color = Muted, fontSize = 12.sp)
             }
         }
 
@@ -3560,7 +3560,7 @@ private fun UserCard(
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(uiText("${used.fmt()} GB used"), fontSize = 12.sp, color = Ink, fontWeight = FontWeight.SemiBold)
+                Text(ltrText("${used.fmt()} GB") + " " + (if (appArabicLanguageState.value) "مستخدمة" else "used"), fontSize = 12.sp, color = Ink, fontWeight = FontWeight.SemiBold)
                 Text(if (allowance > 0) ltrText("${allowance.fmt()} GB") + " " + uiText("quota") else uiText(if (user.optBoolean("exempt_quota")) "Quota exempt" else "Auto quota"), fontSize = 12.sp, color = Muted)
             }
             if (liveMetrics != null) {
@@ -3675,7 +3675,7 @@ private fun UserSettingsScreen(
                     else if (user.optBoolean("guest", false)) StatusPill("GUEST", Amber)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(uiText("${used.fmt()} GB used"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    Text(ltrText("${used.fmt()} GB") + " " + (if (appArabicLanguageState.value) "مستخدمة" else "used"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     Text(if (allowance > 0) ltrText("${allowance.fmt()} GB") + " " + uiText("quota") else uiText(if (exemptQuota) "Unlimited quota" else "No quota assigned"), fontSize = 12.sp, color = Muted)
                 }
                 QuotaProgressBar(
@@ -3683,7 +3683,7 @@ private fun UserSettingsScreen(
                     color = if (quotaPercent > .9f) Danger else Blue, trackColor = AppTrack
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(if (appArabicLanguageState.value) "استهلاك اليوم: " + ltrText("${todayUsed.fmt()} GB") else "Today: " + ltrText("${todayUsed.fmt()} GB"), color = Muted, fontSize = 11.sp)
+                    Text(if (appArabicLanguageState.value) "استهلاك النهارده: " + ltrText("${todayUsed.fmt()} GB") else "Today: " + ltrText("${todayUsed.fmt()} GB"), color = Muted, fontSize = 11.sp)
                     Text(uiText(if (user.optBoolean("today_throttled", false)) "Daily throttle active" else if (throttleEnabled) "Daily throttle enabled" else "Daily throttle off"), color = if (user.optBoolean("today_throttled", false)) Amber else Muted, fontSize = 11.sp)
                 }
             }
@@ -3712,7 +3712,7 @@ private fun UserSettingsScreen(
                 Column(Modifier.weight(1f)) {
                     Text(uiText("Enable daily throttle"), fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 14.sp)
                     Text(if (appArabicLanguageState.value)
-                    "استهلاك اليوم: " + ltrText("${todayUsed.fmt()} GB") + " · " + (if (user.optBoolean("today_throttled", false)) "السرعة مخفضة" else "السرعة كاملة")
+                    "استهلاك اليوم: " + ltrText("${todayUsed.fmt()} GB") + " · " + (if (user.optBoolean("today_throttled", false)) "السرعة متقللة" else "السرعة كاملة")
                 else
                     "Today: " + ltrText("${todayUsed.fmt()} GB") + " · " + (if (user.optBoolean("today_throttled", false)) "Throttled" else "Full speed"),
                     color = Muted, fontSize = 11.sp)
@@ -4623,7 +4623,7 @@ private fun FirewallScreen(firewall: JSONObject, firewallLog: JSONObject, busy: 
                 ip = ""
             }, enabled = available && !busy && ip.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(uiText("Ban for 30 minutes")) }
         }
-        SectionHeader("Active bans", "${bans.size} entries")
+        SectionHeader("Active bans", if (appArabicLanguageState.value) "${bans.size} حظر مؤقت" else "${bans.size} entries")
         if (bans.isEmpty()) EmptyState("No active bans shown", "The server may not currently have any temporary IP bans.")
         bans.forEach { ban ->
             val address = ban.optString("ip", ban.optString("address", ""))
@@ -4801,11 +4801,11 @@ private fun WanScreen(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(uiText("WAN controls")), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text(uiText("Gateway WAN, PPPoE and DSL line management")), color = Muted, fontSize = 12.sp)
+                Text(uiText("WAN controls"), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(uiText("Gateway WAN, PPPoE and DSL line management"), color = Muted, fontSize = 12.sp)
             }
             IconButton(onClick = onRefresh, enabled = !loading && !busy) {
-                Icon(Icons.Filled.Refresh, contentDescription = uiText(uiText("Refresh"))))
+                Icon(Icons.Filled.Refresh, contentDescription = uiText("Refresh"))
             }
         }
         if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
@@ -4841,20 +4841,20 @@ private fun WanScreen(
                 onClick = { confirm = "renew" },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = activeWan && pppUp && !busy
-            ) { Text(uiText("Restart PPPoE — renew public IP"))) }
+            ) { Text(uiText("Restart PPPoE — renew public IP")) }
             Button(
                 onClick = { confirm = "router" },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = routerDslStatus.optBoolean("configured") && !busy
-            ) { Text(uiText("Reboot router"))) }
+            ) { Text(uiText("Reboot router")) }
             if (!routerDslStatus.optBoolean("configured")) {
-                Text(uiText("Configure router admin credentials in DSL settings below to enable router reboot.")), color = Muted, fontSize = 11.sp)
+                Text(uiText("Configure router admin credentials in DSL settings below to enable router reboot."), color = Muted, fontSize = 11.sp)
             }
         }
 
         WanSectionCard("Automatic router reboot", "Repeatedly restarts the physical router. DSL, Wi-Fi and Internet will be unavailable during each reboot.") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(uiText("Auto reboot")), color = Ink, modifier = Modifier.weight(1f))
+                Text(uiText("Auto reboot"), color = Ink, modifier = Modifier.weight(1f))
                 Switch(autoRebootEnabled, { autoRebootEnabled = it }, enabled = activeWan && !busy && autoRebootStatus.optBoolean("available", false))
             }
             OutlinedTextField(
@@ -4862,7 +4862,7 @@ private fun WanScreen(
                 onValueChange = { autoRebootMinutes = it.filter(Char::isDigit).take(6) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text(uiText("Reboot every (minutes · min 5)"))) },
+                label = { Text(uiText("Reboot every (minutes · min 5)")) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
             )
             Button(
@@ -4870,16 +4870,16 @@ private fun WanScreen(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = activeWan && !busy && autoRebootStatus.optBoolean("available", false) &&
                     autoRebootMinutes.toIntOrNull()?.let { it >= 5 } == true
-            ) { Text(uiText("Save auto reboot"))) }
+            ) { Text(uiText("Save auto reboot")) }
             if (!autoRebootStatus.optBoolean("available", false)) {
-                Text(uiText("The gateway does not expose the recurring auto-reboot API yet. Update the server before enabling this option.")),
+                Text(uiText("The gateway does not expose the recurring auto-reboot API yet. Update the server before enabling this option."),
                     color = Amber, fontSize = 11.sp)
             }
         }
 
         WanSectionCard("Automatic public IP renewal", "Each scheduled PPPoE redial briefly interrupts Internet.") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(uiText("Auto-renew")), color = Ink, modifier = Modifier.weight(1f))
+                Text(uiText("Auto-renew"), color = Ink, modifier = Modifier.weight(1f))
                 Switch(renewEnabled, { renewEnabled = it }, enabled = activeWan && !busy)
             }
             OutlinedTextField(
@@ -4887,14 +4887,14 @@ private fun WanScreen(
                 onValueChange = { renewMinutes = it.filter(Char::isDigit).take(6) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text(uiText("Renew every (minutes · min 5)"))) },
+                label = { Text(uiText("Renew every (minutes · min 5)")) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
             )
             Button(
                 onClick = { onSaveRenew(renewEnabled, renewMinutes.toIntOrNull()?.coerceAtLeast(5) ?: 480) },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = activeWan && !busy && renewMinutes.toIntOrNull() != null
-            ) { Text(uiText("Save auto-renew"))) }
+            ) { Text(uiText("Save auto-renew")) }
         }
 
         WanSectionCard("PPPoE MTU / MRU", "MTU and MRU are changed together. Applying the value restarts quota-wan-ppp and briefly disconnects Internet.") {
@@ -4908,14 +4908,14 @@ private fun WanScreen(
                 onValueChange = { mtuValue = it.filter(Char::isDigit).take(4) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text(uiText("New MTU (1280–1492)"))) },
+                label = { Text(uiText("New MTU (1280–1492)")) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
             )
             Button(
                 onClick = { confirm = "mtu" },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = activeWan && pppUp && !busy && (mtuValue.toIntOrNull()?.let { it in 1280..1492 } == true) && mtu.optBoolean("available", pppUp)
-            ) { Text(uiText("Apply MTU"))) }
+            ) { Text(uiText("Apply MTU")) }
         }
 
         WanSectionCard("DSL line statistics", "Read-only sync and line-health data from the bridged ZTE router.") {
@@ -4929,7 +4929,7 @@ private fun WanScreen(
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(uiText(stateLabel), color = if (dslState == "connected") Mint else Amber, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                OutlinedButton(onClick = onRefreshRouterDsl, enabled = dslEnabled && !busy) { Text(uiText("Refresh data"))) }
+                OutlinedButton(onClick = onRefreshRouterDsl, enabled = dslEnabled && !busy) { Text(uiText("Refresh data")) }
             }
             if (dslData != null) {
                 val sync = dslData.optJSONObject("sync_rate_mbps") ?: JSONObject()
@@ -4974,16 +4974,16 @@ private fun WanScreen(
                     if (dslState == "stale") MessagePanel("The router is unreachable. Values shown are the last successful DSL sample.", true)
                 }
                 HorizontalDivider(color = AppDivider)
-                Text(uiText("Router connection settings")), color = Ink, fontWeight = FontWeight.SemiBold)
+                Text(uiText("Router connection settings"), color = Ink, fontWeight = FontWeight.SemiBold)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(uiText("Enable DSL monitoring")), color = Ink, modifier = Modifier.weight(1f))
+                    Text(uiText("Enable DSL monitoring"), color = Ink, modifier = Modifier.weight(1f))
                     Switch(dslEnabled, { dslEnabled = it }, enabled = !busy)
                 }
-                OutlinedTextField(routerHost, { routerHost = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(uiText("Router IP address"))) })
-                OutlinedTextField(routerUser, { routerUser = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(uiText("Router username"))) })
+                OutlinedTextField(routerHost, { routerHost = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(uiText("Router IP address")) })
+                OutlinedTextField(routerUser, { routerUser = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(uiText("Router username")) })
                 OutlinedTextField(
                     routerPass, { routerPass = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text(uiText("Router password"))) },
+                    label = { Text(uiText("Router password")) },
                     placeholder = { Text(uiText(if (routerDslStatus.optBoolean("has_password")) "Stored — leave blank to keep" else "Enter router admin password")) },
                     visualTransformation = PasswordVisualTransformation()
                 )
@@ -4994,8 +4994,8 @@ private fun WanScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy && routerHost.isNotBlank() && (!dslEnabled || routerUser.isNotBlank())
-                ) { Text(uiText("Save router settings"))) }
-                Text(uiText("Router credentials stay on the Redfield gateway; the app receives only status and line readings.")), color = Muted, fontSize = 11.sp)
+                ) { Text(uiText("Save router settings")) }
+                Text(uiText("Router credentials stay on the Redfield gateway; the app receives only status and line readings."), color = Muted, fontSize = 11.sp)
             }
         }
 
@@ -5003,7 +5003,7 @@ private fun WanScreen(
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(uiText("WAN mode")), color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(uiText("WAN mode"), color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Text(uiText(if (wanEnabled) "WAN (strong) mode enabled" else "LAN mode enabled"), color = Muted, fontSize = 11.sp)
                     }
                     Switch(checked = wanEnabled, onCheckedChange = { wanEnabled = it }, enabled = !busy)
@@ -5012,27 +5012,27 @@ private fun WanScreen(
                     }
                 }
                 if (showWanModeDetails) {
-                    Text(uiText("In strong WAN mode the gateway dials PPPoE itself. The ZTE router must be in Bridge/AP mode.")), color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                    Text(uiText("In strong WAN mode the gateway dials PPPoE itself. The ZTE router must be in Bridge/AP mode."), color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
             if (wanEnabled) {
-                OutlinedTextField(pppoeUser, { pppoeUser = it }, Modifier.fillMaxWidth(), label = { Text(uiText("PPPoE username"))) }, singleLine = true)
+                OutlinedTextField(pppoeUser, { pppoeUser = it }, Modifier.fillMaxWidth(), label = { Text(uiText("PPPoE username")) }, singleLine = true)
                 OutlinedTextField(
                     pppoePassword, { pppoePassword = it }, Modifier.fillMaxWidth(),
-                    label = { Text(uiText("PPPoE password"))) },
+                    label = { Text(uiText("PPPoE password")) },
                     placeholder = { Text(uiText(if (wanStatus.optBoolean("pppoe_has_password")) "Stored — leave blank to keep" else "Enter ISP password")) },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true
                 )
                 OutlinedTextField(
                     wanIf, { wanIf = it }, Modifier.fillMaxWidth(),
-                    label = { Text(uiText("WAN interface (optional · two-NIC only)"))) },
-                    placeholder = { Text(uiText("e.g. eth1"))) },
+                    label = { Text(uiText("WAN interface (optional · two-NIC only)")) },
+                    placeholder = { Text(uiText("e.g. eth1")) },
                     singleLine = true
                 )
                 OutlinedButton(
                     onClick = { onTestPppoe(pppoePayload()) },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy && pppoeUser.isNotBlank() && pppoePassword.isNotBlank()
-                ) { Text(uiText("Test PPPoE connection"))) }
+                ) { Text(uiText("Test PPPoE connection")) }
                 if (pppoeTest != null) {
                     val ok = pppoeTest.optBoolean("ok")
                     MessagePanel(
@@ -5054,15 +5054,15 @@ private fun WanScreen(
                     )
                 }
                 Button(onClick = { confirm = "apply-wan" }, modifier = Modifier.fillMaxWidth(), enabled = !busy && pppoeUser.isNotBlank()) {
-                    Text(uiText("Apply now")))
+                    Text(uiText("Apply now"))
                 }
             } else {
                 Button(onClick = { confirm = "apply-lan" }, modifier = Modifier.fillMaxWidth(), enabled = activeWan && !busy) {
-                    Text(uiText("Revert to LAN")))
+                    Text(uiText("Revert to LAN"))
                 }
-                Text(uiText("Return the router to routed/NAT mode before applying LAN mode.")), color = Muted, fontSize = 11.sp)
+                Text(uiText("Return the router to routed/NAT mode before applying LAN mode."), color = Muted, fontSize = 11.sp)
             }
-            Text(uiText("A topology change rewires the gateway and schedules a gateway restart. Internet may be interrupted until it reconnects.")), color = Muted, fontSize = 11.sp)
+            Text(uiText("A topology change rewires the gateway and schedules a gateway restart. Internet may be interrupted until it reconnects."), color = Muted, fontSize = 11.sp)
                 }
             }
         }
@@ -5099,9 +5099,9 @@ private fun WanScreen(
                         "renew" -> onRenewWan()
                         "router" -> onRebootRouter()
                     }
-                }) { Text(uiText("Confirm")), color = if (confirm == "router") Danger else MaterialTheme.colorScheme.primary) }
+                }) { Text(uiText("Confirm"), color = if (confirm == "router") Danger else MaterialTheme.colorScheme.primary) }
             },
-            dismissButton = { TextButton(onClick = { confirm = "" }) { Text(uiText("Cancel"))) } }
+            dismissButton = { TextButton(onClick = { confirm = "" }) { Text(uiText("Cancel")) } }
         )
     }
 }
