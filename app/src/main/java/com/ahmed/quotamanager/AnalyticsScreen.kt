@@ -59,16 +59,16 @@ internal fun AnalyticsScreen(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(if (isArabic) "المراقبة والتحليلات" else "Monitoring & Analytics",
+                    Text(if (isArabic) "المراقبة والتحليلات" else "المتابعة والتحليلات",
                         color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                    Text(if (isArabic) "توقعات واستهلاك محسوب من خادم Redfield" else "Server-powered quota forecasts and usage insights",
+                    Text(if (isArabic) "توقعات واستهلاك محسوب من خادم Redfield" else "توقعات الباقة وتحليل الاستهلاك من السيرفر",
                         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 }
                 Surface(onClick = onRefresh, enabled = !dailyUsageLoading, shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(44.dp)) {
                     Box(contentAlignment = Alignment.Center) {
                         if (dailyUsageLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        else Icon(Icons.Filled.Refresh, contentDescription = if (isArabic) "تحديث" else "Refresh", tint = MaterialTheme.colorScheme.primary)
+                        else Icon(Icons.Filled.Refresh, contentDescription = if (isArabic) "تحديث" else "تحديث", tint = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -86,8 +86,8 @@ internal fun AnalyticsScreen(
                 else -> {
                     ServerForecastCard(forecast, isArabic)
                     ServerDailyTrendCard(rows, isArabic)
-                    SectionHeading(if (isArabic) "تحليل الأجهزة" else "Device intelligence",
-                        if (isArabic) "الاستهلاك المقاس بواسطة الخادم خلال دورة الباقة" else "Metered usage reported by the server for this quota period")
+                    SectionHeading(if (isArabic) "تحليل الأجهزة" else "تحليل الأجهزة",
+                        if (isArabic) "الاستهلاك المقاس بواسطة الخادم خلال دورة الباقة" else "استهلاك الأجهزة المسجل على السيرفر خلال دورة الباقة")
                     ServerDeviceRanking(devices, users, isArabic)
                     if (!dailyUsageError.isNullOrBlank()) {
                         Text(dailyUsageError, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
@@ -147,7 +147,7 @@ private fun ServerForecastCard(data: JSONObject, isArabic: Boolean) {
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        if (isArabic) "توقع استهلاك الباقة" else "Quota forecast",
+                        if (isArabic) "توقع استهلاك الباقة" else "توقع الباقة",
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 16.sp
@@ -178,7 +178,7 @@ private fun ServerForecastCard(data: JSONObject, isArabic: Boolean) {
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ForecastValue(if (isArabic) "المستخدم" else "Used", used.gbLabel(), Modifier.weight(1f))
-                ForecastValue(if (isArabic) "المتبقي" else "Remaining", remaining.gbLabel(), Modifier.weight(1f))
+                ForecastValue(if (isArabic) "المتبقي" else "المتبقي", remaining.gbLabel(), Modifier.weight(1f))
                 ForecastValue(if (isArabic) "للتجديد" else "To reset", daysLeft.toString() + if (isArabic) " يوم" else " days", Modifier.weight(1f))
             }
 
@@ -296,7 +296,7 @@ private fun ServerDailyTrendCard(rows: List<JSONObject>, isArabic: Boolean) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.History, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp))
                 Spacer(Modifier.width(9.dp))
-                Text(if (isArabic) "اتجاه الاستهلاك اليومي" else "Daily usage trend",
+                Text(if (isArabic) "اتجاه الاستهلاك اليومي" else "اتجاه الاستهلاك اليومي",
                     color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Spacer(Modifier.weight(1f))
                 Text(if (isArabic) "آخر 7 أيام" else "Last 7 days",

@@ -103,7 +103,7 @@ internal fun UserHistoryScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    if (selectedUser == null) "Browsing insights" else selectedUser.historyName(),
+                    if (selectedUser == null) "ملخص التصفح" else selectedUser.historyName(),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
@@ -165,7 +165,7 @@ internal fun UserHistoryScreen(
                     modifier = Modifier.weight(1f)
                 )
                 SummaryMetric(
-                    title = "DNS queries",
+                    title = "استعلامات DNS",
                     value = totalQueries.toLocaleCount(),
                     icon = Icons.Filled.History,
                     modifier = Modifier.weight(1f)
@@ -178,7 +178,7 @@ internal fun UserHistoryScreen(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(15.dp),
-                label = { Text("Search users") },
+                label = { Text("دوّر على مستخدم") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }
             )
 
@@ -195,9 +195,9 @@ internal fun UserHistoryScreen(
                 ) { CircularProgressIndicator() }
 
                 visibleUsers.isEmpty() -> HistoryEmptyState(
-                    if (search.isBlank()) "No browsing activity yet" else "No users found",
-                    if (search.isBlank()) "Check the AdGuard Query Log integration and try refreshing."
-                    else "Try another name."
+                    if (search.isBlank()) "مفيش نشاط تصفح لسه" else "ملقيناش مستخدمين",
+                    if (search.isBlank()) "راجع ربط AdGuard Query Log وجرب تحدّث."
+                    else "جرّب اسم تاني."
                 )
 
                 else -> LazyColumn(
@@ -254,7 +254,7 @@ private fun SummaryMetric(
 @Composable
 private fun UserPickerRow(user: JSONObject, onClick: () -> Unit) {
     val name = user.historyName()
-    val deviceCount = user.optInt("device_count", user.optJSONArray("devices")?.length() ?: 0)
+    val deviceCount = user.optInt("device_count", user.optJSONArray("أجهزة")?.length() ?: 0)
     val activeCount = user.optInt("active_device_count", deviceCount)
     val totalQueries = user.historyQueries()
     val deviceLabel = deviceCount.toString() + if (deviceCount == 1) " device" else " devices"
@@ -291,12 +291,12 @@ private fun UserPickerRow(user: JSONObject, onClick: () -> Unit) {
             // Keep the user list lightweight; counts are only used to calculate
             // each category's percentage on the detail screen.
             Text(
-                if (totalQueries > 0) "View" else "No activity",
+                if (totalQueries > 0) "عرض" else "مفيش نشاط",
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Medium,
                 fontSize = 11.sp
             )
-            Icon(Icons.Filled.ChevronRight, contentDescription = "View user history", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Filled.ChevronRight, contentDescription = "عرض سجل المستخدم", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -330,7 +330,7 @@ private fun UserBreakdown(user: JSONObject, selectedTab: HistoryTab, onTabChange
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(user.historyName(), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Text(
-                        "Share of this user's DNS queries",
+                        "نسبة استعلامات DNS للمستخدم ده",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp
                     )
@@ -343,13 +343,13 @@ private fun UserBreakdown(user: JSONObject, selectedTab: HistoryTab, onTabChange
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             HistoryTabPill(
-                label = "Apps",
+                label = "التطبيقات",
                 selected = selectedTab == HistoryTab.Apps,
                 modifier = Modifier.weight(1f),
                 onClick = { onTabChange(HistoryTab.Apps) }
             )
             HistoryTabPill(
-                label = "Websites",
+                label = "المواقع",
                 selected = selectedTab == HistoryTab.Websites,
                 modifier = Modifier.weight(1f),
                 onClick = { onTabChange(HistoryTab.Websites) }
@@ -366,8 +366,8 @@ private fun UserBreakdown(user: JSONObject, selectedTab: HistoryTab, onTabChange
                 ).coerceAtLeast(0L)
                 val displayRows = appRows.map { app ->
                     HistoryShareRow(
-                        name = app.optString("name").ifBlank { "Unknown app" },
-                        subtitle = app.optString("category").ifBlank { "App or service" },
+                        name = app.optString("name").ifBlank { "تطبيق غير معروف" },
+                        subtitle = app.optString("category").ifBlank { "تطبيق أو خدمة" },
                         iconId = app.optString("icon").ifBlank { app.optString("name") },
                         brandColor = app.optString("color"),
                         queries = app.optLong("queries", 0L).coerceAtLeast(0L),
@@ -378,7 +378,7 @@ private fun UserBreakdown(user: JSONObject, selectedTab: HistoryTab, onTabChange
                     displayRows.add(
                         HistoryShareRow(
                             name = "Others",
-                            subtitle = "Unclassified domains",
+                            subtitle = "دومينات مش متصنفة",
                             iconId = "others",
                             brandColor = "#64748B",
                             queries = otherQueries,
@@ -388,15 +388,15 @@ private fun UserBreakdown(user: JSONObject, selectedTab: HistoryTab, onTabChange
                 }
                 ShareRows(
                     rows = displayRows.sortedByDescending { it.percent },
-                    emptyText = "No app activity in this period.",
+                    emptyText = "مفيش نشاط تطبيقات في الفترة دي.",
                     modifier = Modifier.weight(1f)
                 )
             }
             HistoryTab.Websites -> {
                 val domainRows = (0 until websites.length()).mapNotNull { websites.optJSONObject(it) }.map { site ->
                     HistoryShareRow(
-                        name = site.optString("domain").ifBlank { "Unknown website" },
-                        subtitle = "Website",
+                        name = site.optString("domain").ifBlank { "موقع غير معروف" },
+                        subtitle = "موقع",
                         iconId = "website",
                         brandColor = "#4263EB",
                         queries = site.optLong("queries", 0L).coerceAtLeast(0L),
@@ -405,7 +405,7 @@ private fun UserBreakdown(user: JSONObject, selectedTab: HistoryTab, onTabChange
                 }
                 ShareRows(
                     rows = domainRows.sortedByDescending { it.percent },
-                    emptyText = "No websites found in this period.",
+                    emptyText = "ملقيناش مواقع في الفترة دي.",
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -457,7 +457,7 @@ private fun HistoryTabPill(
 @Composable
 private fun ShareRows(rows: List<HistoryShareRow>, emptyText: String, modifier: Modifier = Modifier) {
     if (rows.isEmpty()) {
-        HistoryEmptyState("Nothing to show", emptyText, modifier)
+        HistoryEmptyState("مفيش حاجة تتعرض", emptyText, modifier)
         return
     }
     LazyColumn(
