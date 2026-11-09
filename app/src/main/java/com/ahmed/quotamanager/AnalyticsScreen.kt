@@ -59,9 +59,9 @@ internal fun AnalyticsScreen(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(if (isArabic) "المراقبة والتحليلات" else "Monitoring & Analytics",
+                    Text(if (isArabic) "المتابعة والتحليلات" else "Monitoring & Analytics",
                         color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                    Text(if (isArabic) "توقعات واستهلاك محسوب من خادم Redfield" else "Server-powered quota forecasts and usage insights",
+                    Text(if (isArabic) "توقعات الباقة وتحليل الاستهلاك من سيرفر Redfield" else "Server-powered quota forecasts and usage insights",
                         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 }
                 Surface(onClick = onRefresh, enabled = !dailyUsageLoading, shape = CircleShape,
@@ -87,7 +87,7 @@ internal fun AnalyticsScreen(
                     ServerForecastCard(forecast, isArabic)
                     ServerDailyTrendCard(rows, isArabic)
                     SectionHeading(if (isArabic) "تحليل الأجهزة" else "Device intelligence",
-                        if (isArabic) "الاستهلاك المقاس بواسطة الخادم خلال دورة الباقة" else "Metered usage reported by the server for this quota period")
+                        if (isArabic) "الاستهلاك اللي السيرفر سجّله للأجهزة خلال دورة الباقة" else "Metered usage reported by the server for this quota period")
                     ServerDeviceRanking(devices, users, isArabic)
                     if (!dailyUsageError.isNullOrBlank()) {
                         Text(dailyUsageError, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
@@ -117,8 +117,8 @@ private fun ServerForecastCard(data: JSONObject, isArabic: Boolean) {
     val highRisk = overQuota || risk == "high" || (depletion != null && depletion < daysLeft)
     val accent = if (highRisk) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val warningText = when {
-        overQuota -> if (isArabic) "الباقة انتهت. أضف رصيدًا لاستعادة الاتصال." else "The bundle is exhausted. Top up to restore access."
-        risk == "high" -> if (isArabic) "معدل الاستهلاك الحالي قد ينهي الباقة قبل موعد التجديد." else "At the current pace, the bundle may run out before renewal."
+        overQuota -> if (isArabic) "الباقة خلصت. زوّد الرصيد عشان الاتصال يرجع." else "The bundle is exhausted. Top up to restore access."
+        risk == "high" -> if (isArabic) "معدل استهلاكك الحالي ممكن يخلّص الباقة قبل التجديد." else "At the current pace, the bundle may run out before renewal."
         risk == "low" -> (if (isArabic) data.optString("message_ar") else data.optString("message_en"))
             .ifBlank { data.optString("message") }
         else -> (if (isArabic) data.optString("message_ar") else data.optString("message_en"))
@@ -147,13 +147,13 @@ private fun ServerForecastCard(data: JSONObject, isArabic: Boolean) {
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        if (isArabic) "توقع استهلاك الباقة" else "Quota forecast",
+                        if (isArabic) "توقع استهلاك الباقة" else "Smart quota prediction",
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 16.sp
                     )
                     Text(
-                        if (isArabic) "دورة الفاتورة الحالية" else "Current billing period",
+                        if (isArabic) "دورة الباقة الحالية" else "Current billing period",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.sp
                     )
@@ -237,16 +237,16 @@ private fun ServerForecastCard(data: JSONObject, isArabic: Boolean) {
                             val depletionText = when {
                                 depletion == null -> ""
                                 depletionBeforeReset != null && depletionBeforeReset > 0 ->
-                                    if (isArabic) "النفاد خلال $depletion يوم · قبل التجديد بـ $depletionBeforeReset يوم"
+                                    if (isArabic) "الباقة ممكن تخلص خلال $depletion يوم، قبل التجديد بـ $depletionBeforeReset يوم."
                                     else "Runs out in $depletion days · $depletion days before renewal"
-                                else -> if (isArabic) "النفاد خلال $depletion يوم تقريبًا" else "Estimated depletion: $depletion days"
+                                else -> if (isArabic) "الباقة ممكن تخلص خلال حوالي $depletion يوم." else "Estimated depletion: $depletion days"
                             }
                             if (depletionText.isNotBlank()) {
                                 Text(depletionText, color = accent.copy(alpha = .88f), fontSize = 10.sp)
                             }
                             if (targetDaily > 0.0) {
                                 Text(
-                                    (if (isArabic) "الهدف اليومي " else "Daily target ") + targetDaily.gbLabel(),
+                                    (if (isArabic) "حاول متعدّيش " else "Daily target ") + targetDaily.gbLabel(),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Medium
@@ -259,7 +259,7 @@ private fun ServerForecastCard(data: JSONObject, isArabic: Boolean) {
 
             val windowDays = data.optInt("window_days", 30)
             Text(
-                if (isArabic) "المتوسط محسوب من آخر $windowDays يومًا، بما فيها أيام عدم الاستخدام."
+                if (isArabic) "المتوسط متحسب على آخر $windowDays يوم، حتى الأيام اللي مفيهاش استهلاك."
                 else "Average over the last $windowDays days, including zero-use days.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 10.sp,
@@ -334,13 +334,13 @@ private fun ServerDeviceRanking(devices: List<JSONObject>, users: Map<Int, JSONO
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(23.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         if (sorted.isEmpty()) {
-            Text(if (isArabic) "لا توجد أجهزة مُدارة حاليًا." else "No managed devices available.",
+            Text(if (isArabic) "مفيش أجهزة متوصلة دلوقتي." else "No managed devices available.",
                 Modifier.padding(18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         } else {
             Column(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 7.dp)) {
                 sorted.take(12).forEachIndexed { index, device ->
                     val owner = users[device.optInt("user_id")]
-                    val name = device.optString("name").ifBlank { device.optString("vendor").ifBlank { "Device " + device.optInt("id") } }
+                    val name = device.optString("name").ifBlank { device.optString("vendor").ifBlank { (if (isArabic) "جهاز " else "Device ") + device.optInt("id") } }
                     val used = device.optDouble("device_used_gb", 0.0).coerceAtLeast(0.0)
                     val ownerUsed = owner?.optDouble("used_gb", used) ?: used
                     val share = if (ownerUsed > 0.0) (used / ownerUsed * 100.0).coerceIn(0.0, 100.0) else 0.0
@@ -355,7 +355,7 @@ private fun ServerDeviceRanking(devices: List<JSONObject>, users: Map<Int, JSONO
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(owner?.optString("name").orEmpty().ifBlank { if (isArabic) "غير منسوب" else "Unassigned" },
+                            Text(owner?.optString("name").orEmpty().ifBlank { if (isArabic) "مش متحدد له مستخدم" else "Unassigned" },
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                         }
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -375,9 +375,9 @@ private fun ServerStateCard(message: String?, isArabic: Boolean) {
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text(if (isArabic) "تعذر جلب بيانات المراقبة" else "Monitoring data unavailable",
+            Text(if (isArabic) "مش قادرين نجيب بيانات المتابعة" else "Monitoring data unavailable",
                 color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-            Text(message ?: if (isArabic) "تأكد من أن خادم Redfield يدعم واجهة Monitoring API." else "The Redfield server does not expose the Monitoring API yet.",
+            Text(message ?: if (isArabic) "اتأكد إن سيرفر Redfield بيدعم واجهة Monitoring API." else "The Redfield server does not expose the Monitoring API yet.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         }
     }

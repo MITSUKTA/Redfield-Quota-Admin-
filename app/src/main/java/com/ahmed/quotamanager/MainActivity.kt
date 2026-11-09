@@ -153,346 +153,660 @@ private val appQuotaGaugeStyleState = mutableStateOf("digital")
 private val appArabicLanguageState = mutableStateOf(false)
 
 private val arabicUiText: Map<String, String> = mapOf(
-    "Connecting to your server" to "جارٍ الاتصال بالخادم",
-    "Native network administration" to "إدارة الشبكة محليًا",
+    "Connecting to your server" to "بنتصل بالسيرفر",
+    "Native network administration" to "تحكّم في شبكتك من الموبايل",
     "Sign in" to "تسجيل الدخول",
-    "Server URL" to "عنوان الخادم",
-    "Admin password" to "كلمة مرور المسؤول",
-    "Remember password and sign in automatically" to "تذكر كلمة المرور وتسجيل الدخول تلقائيًا",
-    "Two-factor code" to "رمز التحقق الثنائي",
+    "Server URL" to "عنوان السيرفر",
+    "Admin password" to "باسورد الأدمن",
+    "Remember password and sign in automatically" to "افتكر الباسورد وسجّل دخول لوحدك",
+    "Two-factor code" to "كود التحقق",
+    "Verify and sign in" to "اتأكد وسجّل دخول",
     "Network overview" to "نظرة عامة على الشبكة",
-    "Monthly data used" to "استهلاك البيانات الشهري",
-    "GB remaining" to "جيجابايت متبقية",
+    "Monthly data used" to "استهلاك الباقة الشهرية",
+    "GB remaining" to "جيجا فاضلة",
     "% used" to "% مستخدم",
-    "Real-Time Bandwidth Monitor" to "مراقبة سرعة الشبكة في الوقت الفعلي",
-    "All managed devices" to "جميع الأجهزة المُدارة",
+    "Real-Time Bandwidth Monitor" to "متابعة سرعة النت لحظة بلحظة",
+    "All managed devices" to "كل الأجهزة اللي متوصلة",
     "LIVE" to "مباشر",
-    "TOP CONSUMER RIGHT NOW" to "الأعلى استهلاكًا الآن",
+    "TOP CONSUMER RIGHT NOW" to "أكتر جهاز بيسحب دلوقتي",
     "DOWNLOAD" to "تنزيل",
     "UPLOAD" to "رفع",
-    "SHARE" to "الحصة",
-    "Speed values use the server's latest measured counter sample." to "تعتمد السرعات على أحدث قراءة مسجلة من الخادم.",
+    "SHARE" to "النسبة",
+    "Speed values use the server's latest measured counter sample." to "السرعة حسب آخر قراءة سجلها السيرفر.",
     "CURRENT ACTIVITY" to "النشاط الحالي",
-    "Today's total usage" to "إجمالي استهلاك اليوم",
-    "Tap to view the last 30 days" to "اضغط لعرض سجل آخر 30 يومًا",
-    "Last 30 days" to "آخر 30 يومًا",
-    "Total traffic across all managed devices" to "إجمالي حركة البيانات عبر جميع الأجهزة المُدارة",
+    "Today's total usage" to "استهلاك النهارده",
+    "Tap to view the last 30 days" to "اضغط عشان تشوف استهلاك آخر 30 يوم",
+    "Last 30 days" to "آخر 30 يوم",
+    "Total traffic across all managed devices" to "إجمالي استهلاك كل الأجهزة",
     "Daily usage" to "الاستهلاك اليومي",
-    "No history is available yet. Check the server connection and try again." to "لا يتوفر سجل استهلاك حتى الآن. تحقق من اتصال الخادم وحاول مرة أخرى.",
-    "Tap a bar or date to see usage by user" to "اضغط على عمود أو تاريخ لعرض استهلاك كل مستخدم",
-    "DAY BY DAY" to "الاستهلاك يومًا بيوم",
-    "Download + upload · Tap a day" to "التنزيل والرفع · اضغط على يوم",
-    "Usage by user · " to "الاستهلاك حسب المستخدم · ",
-    "Each user's download, upload and total for this day." to "إجمالي التنزيل والرفع والاستهلاك لكل مستخدم في هذا اليوم.",
-    "No user-level usage was recorded for this day." to "لم يُسجل استهلاك على مستوى المستخدمين في هذا اليوم.",
-    "Close" to "إغلاق",
-    "Search devices" to "البحث عن الأجهزة",
-    "Tap card to edit settings" to "اضغط على البطاقة لتعديل الإعدادات",
-    "GB used" to "جيجابايت مستخدمة",
+    "No history is available yet. Check the server connection and try again." to "مفيش سجل استهلاك لسه. اتأكد إن السيرفر متوصل وجرب تاني.",
+    "Tap a bar or date to see usage by user" to "اضغط على يوم عشان تشوف استهلاك كل مستخدم",
+    "DAY BY DAY" to "يوم بيوم",
+    "Download + upload · Tap a day" to "تنزيل ورفع · اختار يوم",
+    "Usage by user · " to "استهلاك المستخدمين · ",
+    "Each user's download, upload and total for this day." to "استهلاك كل مستخدم في التنزيل والرفع وإجمالي اليوم.",
+    "No user-level usage was recorded for this day." to "مفيش استهلاك متسجل للمستخدمين في اليوم ده.",
+    "Close" to "قفل",
+    "Search devices" to "دوّر على جهاز",
+    "Tap card to edit settings" to "اضغط على الكارت عشان تعدّل إعداداته",
+    "GB used" to "جيجا مستخدمة",
     "Status: " to "الحالة: ",
-    "Top up" to "إضافة رصيد",
+    "Top up" to "زوّد الرصيد",
     "IP address" to "عنوان IP",
     "MAC address" to "عنوان MAC",
-    "GB used by this device" to "جيجابايت مستخدمة بواسطة هذا الجهاز",
+    "GB used by this device" to "استهلاك الجهاز ده بالجيجا",
     "Device name" to "اسم الجهاز",
-    "Assigned user: " to "المستخدم المعيّن: ",
-    "Changing the assigned user moves this device and makes it inherit the new user's quota policy." to "تغيير المستخدم المعيّن ينقل هذا الجهاز ويجعله يتبع سياسة الحصة الخاصة بالمستخدم الجديد.",
-    "This is the gateway device. The server does not allow it to be reassigned." to "هذا جهاز البوابة. لا يسمح الخادم بتغيير المستخدم المعيّن له.",
+    "Assigned user: " to "المستخدم: ",
+    "Changing the assigned user moves this device and makes it inherit the new user's quota policy." to "لما تغيّر المستخدم، الجهاز هيتنقل لحسابه وهيطبق عليه نظام الباقة بتاعه.",
+    "This is the gateway device. The server does not allow it to be reassigned." to "ده جهاز البوابة، والسيرفر مش بيسمح بتغيير المستخدم بتاعه.",
     "Download (Mbps)" to "سرعة التنزيل (Mbps)",
     "Upload (Mbps)" to "سرعة الرفع (Mbps)",
-    "Upstream DNS server" to "خادم DNS العلوي",
-    "Save device settings" to "حفظ إعدادات الجهاز",
-    "Back to devices" to "العودة إلى الأجهزة",
-    "Search users" to "البحث عن المستخدمين",
-    "Reset emergency-data request?" to "إعادة تعيين طلب البيانات الطارئة؟",
-    "Reset rescue" to "إعادة تعيين البيانات الطارئة",
+    "Upstream DNS server" to "سيرفر DNS الأساسي",
+    "Save device settings" to "احفظ إعدادات الجهاز",
+    "Back to devices" to "ارجع للأجهزة",
+    "Search users" to "دوّر على مستخدم",
+    "Reset emergency-data request?" to "تصفّر طلب الجيجا الطارئة؟",
+    "Reset rescue" to "تصفير الجيجا الطارئة",
     "Cancel" to "إلغاء",
     "User name" to "اسم المستخدم",
-    "Quota mode" to "وضع الحصة",
-    "Disabled" to "معطّل",
+    "Quota mode" to "نظام الباقة",
+    "Disabled" to "مقفول",
     "Auto" to "تلقائي",
-    "Fixed quota" to "حصة ثابتة",
-    "Fixed allowance (GB)" to "الحصة المحددة (GB)",
+    "Fixed quota" to "باقة محددة",
+    "Fixed allowance (GB)" to "حجم الباقة (GB)",
     "Max download (Mbps)" to "أقصى سرعة تنزيل (Mbps)",
     "Max upload (Mbps)" to "أقصى سرعة رفع (Mbps)",
-    "Set a speed limit to 0 for unlimited speed. These limits apply to all devices owned by this user." to "اجعل حد السرعة 0 للسماح بسرعة غير محدودة. تُطبق هذه الحدود على جميع الأجهزة التابعة لهذا المستخدم.",
-    "Enable daily throttle" to "تفعيل تحديد السرعة اليومي",
-    "Daily allowance (GB)" to "الحصة اليومية (GB)",
-    "Throttled download" to "سرعة التنزيل بعد التخفيض",
-    "Throttled upload" to "سرعة الرفع بعد التخفيض",
-    "Throttle speeds are in Mbps." to "سرعات التخفيض بوحدة Mbps.",
-    "Blank = inherit default" to "اتركه فارغًا لاستخدام القيمة الافتراضية",
-    "History retention (days)" to "مدة الاحتفاظ بالسجل (أيام)",
-    "Blank = server default; 0 = off" to "فارغ = إعداد الخادم الافتراضي؛ 0 = إيقاف",
-    "History retention must be between 0 and 365 days, or blank to use the server default." to "يجب أن تكون مدة الاحتفاظ بين 0 و365 يومًا، أو اتركها فارغة لاستخدام إعداد الخادم الافتراضي.",
-    "Exempt from quota" to "مستثنى من الحصة",
-    "Never quota-block this user; manual admin blocks still apply." to "لا توقف الإنترنت عن هذا المستخدم بسبب الحصة؛ تظل إجراءات الحظر اليدوي للمسؤول سارية.",
-    "Bypass shared VPN tunnel" to "تجاوز نفق VPN المشترك",
-    "Route this user's devices directly instead of through the shared VPN." to "وجّه أجهزة هذا المستخدم مباشرة بدلًا من تمريرها عبر VPN المشترك.",
-    "No devices are assigned to this user." to "لا توجد أجهزة معيّنة لهذا المستخدم.",
-    "Save user settings" to "حفظ إعدادات المستخدم",
-    "Back to users" to "العودة إلى المستخدمين",
-    "This is a protected system user. Deletion is not allowed by the server." to "هذا مستخدم نظام محمي. لا يسمح الخادم بحذفه.",
-    "Search DNS rules" to "البحث في قواعد DNS",
+    "Set a speed limit to 0 for unlimited speed. These limits apply to all devices owned by this user." to "خلي حد السرعة 0 عشان يبقى من غير حد. الحدود دي بتتطبق على كل أجهزة المستخدم.",
+    "Enable daily throttle" to "فعّل تقليل السرعة اليومي",
+    "Daily allowance (GB)" to "استهلاك اليوم المسموح (GB)",
+    "Throttled download" to "سرعة التنزيل بعد التقليل",
+    "Throttled upload" to "سرعة الرفع بعد التقليل",
+    "Throttle speeds are in Mbps." to "سرعات التقليل بوحدة Mbps.",
+    "Blank = inherit default" to "سيبه فاضي عشان يستخدم الافتراضي",
+    "History retention (days)" to "مدة الاحتفاظ بالسجل (بالأيام)",
+    "Blank = server default; 0 = off" to "سيبه فاضي لإعداد السيرفر؛ 0 يعني إيقاف",
+    "History retention must be between 0 and 365 days, or blank to use the server default." to "مدة الاحتفاظ لازم تكون من 0 لـ365 يوم، أو سيبها فاضية لاستخدام إعداد السيرفر.",
+    "Exempt from quota" to "استثناء من الباقة",
+    "Never quota-block this user; manual admin blocks still apply." to "المستخدم ده مش هيتوقف بسبب الباقة، لكن الحظر اليدوي لسه شغال.",
+    "Bypass shared VPN tunnel" to "تخطّي VPN المشترك",
+    "Route this user's devices directly instead of through the shared VPN." to "خلّي أجهزة المستخدم تتصل مباشرة بدل VPN المشترك.",
+    "No devices are assigned to this user." to "مفيش أجهزة متسجلة للمستخدم ده.",
+    "Save user settings" to "احفظ إعدادات المستخدم",
+    "Back to users" to "ارجع للمستخدمين",
+    "This is a protected system user. Deletion is not allowed by the server." to "ده مستخدم نظام محمي ومش مسموح يتشال.",
+    "Search DNS rules" to "دوّر في قواعد DNS",
     "custom rules" to "قواعد مخصصة",
     "Delete" to "حذف",
     "Download Mbps" to "سرعة التنزيل Mbps",
     "Upload Mbps" to "سرعة الرفع Mbps",
-    "LAN rate Mbps" to "سرعة الشبكة المحلية Mbps",
-    "Rate limits are applied by the server. Changes can affect all connected devices." to "يطبق الخادم حدود السرعة. قد تؤثر التغييرات على جميع الأجهزة المتصلة.",
-    "Create account" to "إنشاء حساب",
+    "LAN rate Mbps" to "سرعة الشبكة الداخلية Mbps",
+    "Rate limits are applied by the server. Changes can affect all connected devices." to "السيرفر هو اللي بيطبق حدود السرعة. أي تغيير ممكن يأثر على كل الأجهزة.",
+    "Create account" to "اعمل حساب",
     "Linked to: " to "مرتبط بـ: ",
-    "Emergency data: " to "البيانات الطارئة: ",
+    "Emergency data: " to "الجيجا الطارئة: ",
     "Edit" to "تعديل",
-    "Reset emergency-data request" to "إعادة تعيين طلب البيانات الطارئة",
-    "Login username" to "اسم مستخدم الدخول",
-    "Emergency data allowance (GB per period)" to "حصة البيانات الطارئة (GB لكل فترة)",
-    "Account enabled" to "الحساب مفعّل",
-    "Themes & Appearance" to "المظهر والألوان",
-    "Customize Redfield's colours" to "تخصيص ألوان Redfield",
-    "Choose a palette below. The change applies immediately to the app and is saved on this device." to "اختر لوحة ألوان من الأسفل. سيُطبق التغيير فورًا على التطبيق ويُحفظ على هذا الجهاز.",
-    "Your palette, background effect and GB gauge style are saved on this device." to "يتم حفظ لوحة الألوان وتأثير الخلفية ونمط مقياس الجيجابايت على هذا الجهاز.",
+    "Reset emergency-data request" to "تصفير طلب الجيجا الطارئة",
+    "Login username" to "اسم الدخول",
+    "Emergency data allowance (GB per period)" to "الجيجا الطارئة (GB لكل فترة)",
+    "Account enabled" to "الحساب شغال",
+    "Themes & Appearance" to "الشكل والألوان",
+    "Customize Redfield's colours" to "غيّر ألوان Redfield",
+    "Choose a palette below. The change applies immediately to the app and is saved on this device." to "اختار ألوان من تحت، والتغيير هيظهر فورًا ويتحفظ على الموبايل ده.",
+    "Your palette, background effect and GB gauge style are saved on this device." to "الألوان وشكل الخلفية ومقياس الباقة بيتحفظوا على الموبايل ده.",
     "Administration" to "الإدارة",
-    "Advanced tools and application settings" to "أدوات متقدمة وإعدادات التطبيق",
-    "Sign out" to "تسجيل الخروج",
-    "Firewall status" to "حالة جدار الحماية",
+    "Advanced tools and application settings" to "أدوات وإعدادات متقدمة للتطبيق",
+    "Sign out" to "تسجيل خروج",
+    "Firewall status" to "حالة الـFirewall",
     "Mode: " to "الوضع: ",
-    "Enabled: " to "مفعّل: ",
+    "Enabled: " to "شغال: ",
     "IPv4 or IPv6 address" to "عنوان IPv4 أو IPv6",
     "Reason" to "السبب",
-    "Ban for 30 minutes" to "حظر لمدة 30 دقيقة",
+    "Ban for 30 minutes" to "احظر لمدة 30 دقيقة",
     "Unban" to "إلغاء الحظر",
-    "Latest server log entries" to "أحدث سجلات الخادم",
-    "Add user" to "إضافة مستخدم",
-    "A new user will use the server's automatic quota policy. You can adjust details from the server dashboard." to "سيستخدم المستخدم الجديد سياسة الحصة التلقائية للخادم. يمكنك تعديل التفاصيل من لوحة تحكم الخادم.",
+    "Latest server log entries" to "آخر سجلات السيرفر",
+    "Add user" to "ضيف مستخدم",
+    "A new user will use the server's automatic quota policy. You can adjust details from the server dashboard." to "المستخدم الجديد هيبدأ بنظام الباقة التلقائي. تقدر تعدّل التفاصيل من لوحة تحكم السيرفر.",
     "Create" to "إنشاء",
-    "Add device" to "إضافة جهاز",
-    "The server creates an automatic user account for the new device." to "سينشئ الخادم حساب مستخدم تلقائيًا للجهاز الجديد.",
-    "Additional GB" to "جيجابايت إضافية",
-    "The extra allowance is added immediately by the server." to "سيضيف الخادم الحصة الإضافية فورًا.",
-    "Add DNS rule" to "إضافة قاعدة DNS",
-    "Domain" to "النطاق",
+    "Add device" to "ضيف جهاز",
+    "The server creates an automatic user account for the new device." to "السيرفر هيعمل حساب مستخدم تلقائي للجهاز الجديد.",
+    "Additional GB" to "جيجا إضافية",
+    "The extra allowance is added immediately by the server." to "السيرفر هيضيف الجيجا الإضافية فورًا.",
+    "Add DNS rule" to "ضيف قاعدة DNS",
+    "Domain" to "الدومين",
     "Action" to "الإجراء",
     "Block" to "حظر",
     "Allow" to "سماح",
     "Scope" to "النطاق",
-    "Add rule" to "إضافة قاعدة",
-    "Confirm" to "تأكيد"
-) + mapOf(
-    "Internet online" to "الاتصال بالإنترنت يعمل",
-    "Internet offline" to "لا يوجد اتصال بالإنترنت",
-    "Checking connectivity" to "جارٍ التحقق من الاتصال",
+    "Add rule" to "ضيف القاعدة",
+    "Confirm" to "تأكيد",
+    "Internet online" to "النت شغال",
+    "Internet offline" to "النت فاصل",
+    "Checking connectivity" to "بنتأكد من الاتصال",
     "ONLINE" to "متصل",
-    "OFFLINE" to "غير متصل",
-    "UNKNOWN" to "غير معروف",
+    "OFFLINE" to "مش متصل",
+    "UNKNOWN" to "مش معروف",
     "AVAILABLE" to "متاح",
-    "UNAVAILABLE" to "غير متاح",
-    "Administration" to "الإدارة",
-    "Advanced tools and application settings" to "أدوات متقدمة وإعدادات التطبيق",
+    "UNAVAILABLE" to "مش متاح",
     "DNS rules" to "قواعد DNS",
-    "Review and manage domain filters" to "مراجعة وإدارة مرشحات النطاقات",
+    "Review and manage domain filters" to "راجع وتحكّم في فلترة المواقع",
     "Manage devices" to "إدارة الأجهزة",
-    "View clients, usage and access" to "عرض الأجهزة والاستهلاك والتحكم في الوصول",
+    "View clients, usage and access" to "شوف الأجهزة واستهلاكها وتحكّم في اتصالها",
     "Manage users" to "إدارة المستخدمين",
-    "Quotas, blocks and top-ups" to "الحصص والحظر وإضافة الرصيد",
+    "Quotas, blocks and top-ups" to "الباقات والحظر وزيادة الرصيد",
     "Network configuration" to "إعدادات الشبكة",
     "Bandwidth shaping and routing" to "التحكم في السرعة وتوجيه الاتصال",
-    "Status, recent events and temporary IP bans" to "الحالة والأحداث الأخيرة وحظر عناوين IP مؤقتًا",
+    "Status, recent events and temporary IP bans" to "الحالة وآخر الأحداث وحظر IP مؤقت",
     "System logs" to "سجلات النظام",
-    "Review recent server events" to "مراجعة أحدث أحداث الخادم",
+    "Review recent server events" to "راجع آخر أحداث السيرفر",
     "Quota accounts" to "حسابات Quota",
-    "Create and manage read-only customer app logins" to "إنشاء وإدارة حسابات دخول العملاء للعرض فقط",
-    "Monitoring & Analytics" to "المراقبة والتحليلات",
-    "Quota forecasts and device usage insights" to "توقع استهلاك الباقة وتحليل استخدام الأجهزة",
-    "Choose the colours used across the whole app" to "اختر الألوان المستخدمة في التطبيق بالكامل",
-    "Server URL and sign-in session" to "عنوان الخادم وجلسة تسجيل الدخول",
+    "Create and manage read-only customer app logins" to "اعمل وأدِر حسابات دخول للعرض بس",
+    "Monitoring & Analytics" to "المتابعة والتحليلات",
+    "Quota forecasts and device usage insights" to "توقع استهلاك الباقة وتحليل استهلاك الأجهزة",
+    "Choose the colours used across the whole app" to "اختار ألوان التطبيق كله",
+    "Server URL and sign-in session" to "عنوان السيرفر وتسجيل الدخول",
     "Device identity" to "بيانات الجهاز",
-    "Rename this device or assign it to a different user. Device-level settings remain separate from user settings." to "أعد تسمية الجهاز أو عيّن له مستخدمًا آخر. تظل إعدادات الجهاز مستقلة عن إعدادات المستخدم.",
-    "Access controls" to "التحكم في الوصول",
-    "These switches apply to this device only." to "تُطبق هذه الخيارات على هذا الجهاز فقط.",
+    "Rename this device or assign it to a different user. Device-level settings remain separate from user settings." to "غيّر اسم الجهاز أو اربطه بمستخدم تاني. إعدادات الجهاز منفصلة عن إعدادات المستخدم.",
+    "Access controls" to "التحكم في الاتصال",
+    "These switches apply to this device only." to "الاختيارات دي بتأثر على الجهاز ده بس.",
     "Device speed limits" to "حدود سرعة الجهاز",
-    "Limits are independent of the owning user's aggregate speed policy. Set 0 for unlimited." to "هذه الحدود مستقلة عن سياسة السرعة الإجمالية للمستخدم. أدخل 0 لسرعة غير محدودة.",
-    "Device DNS" to "إعدادات DNS للجهاز",
-    "Optional DNS override. Leave blank to inherit the default or the assigned user's DNS." to "تجاوز اختياري لخادم DNS. اتركه فارغًا لاستخدام الإعداد الافتراضي أو DNS الخاص بالمستخدم.",
+    "Limits are independent of the owning user's aggregate speed policy. Set 0 for unlimited." to "حدود الجهاز مستقلة عن حدود المستخدم. خليها 0 عشان السرعة تبقى مفتوحة.",
+    "Device DNS" to "DNS الجهاز",
+    "Optional DNS override. Leave blank to inherit the default or the assigned user's DNS." to "تقدر تحدد DNS مختلف. سيبه فاضي عشان يستخدم الافتراضي أو DNS بتاع المستخدم.",
     "General" to "عام",
-    "Edit this user's account and quota policy." to "تعديل حساب هذا المستخدم وسياسة الحصة الخاصة به.",
-    "Daily throttle" to "تخفيض السرعة اليومي",
-    "Apply reduced speeds after this user's total daily usage reaches the allowance." to "تُطبق السرعات المخفضة بعد وصول استهلاك المستخدم اليومي إلى الحصة المحددة.",
+    "Edit this user's account and quota policy." to "عدّل حساب المستخدم ونظام الباقة بتاعه.",
+    "Daily throttle" to "تقليل السرعة اليومي",
+    "Apply reduced speeds after this user's total daily usage reaches the allowance." to "قلّل السرعة لما استهلاك المستخدم في اليوم يوصل للحد المحدد.",
     "DNS and history" to "DNS والسجل",
-    "Customize this user's DNS resolver and history retention." to "تخصيص خادم DNS ومدة الاحتفاظ بسجل هذا المستخدم.",
-    "Quota and routing" to "الحصة والتوجيه",
-    "Optional exceptions that apply to this user and all of their devices." to "استثناءات اختيارية تُطبق على المستخدم وجميع أجهزته.",
-    "Assigned devices" to "الأجهزة المعيّنة",
-    "These devices inherit the user's quota, routing and aggregate speed policy." to "ترث هذه الأجهزة حصة المستخدم وإعدادات التوجيه وسياسة السرعة الإجمالية.",
-    "Traffic shaping" to "التحكم في حركة البيانات",
-    "Set total WAN rates and LAN pass-through." to "تحديد السرعة الإجمالية لاتصال الإنترنت وسرعة مرور الشبكة المحلية.",
-    "Network behavior" to "سلوك الشبكة",
-    "These switches change gateway enforcement." to "تؤثر هذه الخيارات على تطبيق سياسات البوابة.",
+    "Customize this user's DNS resolver and history retention." to "اختار DNS للمستخدم وحدد مدة الاحتفاظ بالسجل.",
+    "Quota and routing" to "الباقة والتوجيه",
+    "Optional exceptions that apply to this user and all of their devices." to "استثناءات اختيارية بتتطبق على المستخدم وكل أجهزته.",
+    "Assigned devices" to "الأجهزة المرتبطة",
+    "These devices inherit the user's quota, routing and aggregate speed policy." to "الأجهزة دي بتستخدم باقة المستخدم وإعدادات التوجيه والسرعة بتاعته.",
+    "Traffic shaping" to "التحكم في السرعة",
+    "Set total WAN rates and LAN pass-through." to "حدد سرعة الإنترنت وسرعة مرور الشبكة الداخلية.",
+    "Network behavior" to "طريقة عمل الشبكة",
+    "These switches change gateway enforcement." to "الاختيارات دي بتغيّر طريقة تحكم البوابة.",
     "Temporary IP ban" to "حظر IP مؤقت",
-    "Bans expire automatically. Do not ban the gateway or the client subnet." to "تنتهي فترات الحظر تلقائيًا. لا تحظر البوابة أو نطاق الشبكة المحلية.",
-    "Manual admin block" to "حظر يدوي من المسؤول",
-    "Disconnect internet access for this device." to "قطع اتصال الإنترنت عن هذا الجهاز.",
-    "Bypass quota block" to "تجاوز حظر الحصة",
-    "Prevent quota-based blocking for this device only." to "منع الحظر بسبب الحصة لهذا الجهاز فقط.",
-    "Bypass shared VPN" to "تجاوز VPN المشترك",
-    "Route this device directly instead of through the shared VPN." to "توجيه هذا الجهاز مباشرة بدلًا من تمريره عبر VPN المشترك.",
-    "Enable traffic shaping" to "تفعيل التحكم في السرعة",
-    "Apply rate limits to client traffic" to "تطبيق حدود السرعة على حركة بيانات الأجهزة",
+    "Bans expire automatically. Do not ban the gateway or the client subnet." to "الحظر بينتهي لوحده. متحظرش البوابة أو نطاق الشبكة الداخلية.",
+    "Manual admin block" to "حظر يدوي من الأدمن",
+    "Disconnect internet access for this device." to "اقطع النت عن الجهاز ده.",
+    "Bypass quota block" to "تخطي حظر الباقة",
+    "Prevent quota-based blocking for this device only." to "امنع قطع النت بسبب الباقة عن الجهاز ده بس.",
+    "Bypass shared VPN" to "تخطّي VPN المشترك",
+    "Route this device directly instead of through the shared VPN." to "خلّي الجهاز يتصل مباشرة بدل VPN المشترك.",
+    "Enable traffic shaping" to "فعّل التحكم في السرعة",
+    "Apply rate limits to client traffic" to "طبّق حدود السرعة على الأجهزة",
     "VPN sharing" to "مشاركة VPN",
-    "Route eligible client traffic through the configured tunnel" to "تمرير حركة بيانات الأجهزة المحددة عبر النفق المُعدّ",
-    "Decline randomized MACs" to "رفض عناوين MAC العشوائية",
-    "Block new devices using randomized MAC addresses" to "حظر الأجهزة الجديدة التي تستخدم عناوين MAC عشوائية",
+    "Route eligible client traffic through the configured tunnel" to "مرّر اتصال الأجهزة المحددة من خلال نفق VPN المُعدّ",
+    "Decline randomized MACs" to "ارفض MAC العشوائي",
+    "Block new devices using randomized MAC addresses" to "امنع الأجهزة الجديدة اللي بتستخدم MAC عشوائي",
     "Connected" to "متصل",
     "Blocked" to "محظور",
-    "Users" to "المستخدمون",
+    "Users" to "المستخدمين",
     "Days left" to "الأيام المتبقية",
-    "No devices found" to "لم يتم العثور على أجهزة",
-    "Try a different search or refresh the dashboard." to "جرّب كلمة بحث أخرى أو حدّث لوحة التحكم.",
-    "No users found" to "لم يتم العثور على مستخدمين",
-    "No DNS rules" to "لا توجد قواعد DNS",
-    "Create a custom rule with the plus button." to "أنشئ قاعدة مخصصة باستخدام زر الإضافة.",
-    "No internet users found" to "لم يتم العثور على مستخدمي إنترنت",
-    "Create an internet user in the Users tab first." to "أنشئ مستخدم إنترنت من تبويب المستخدمين أولًا.",
-    "No Quota accounts yet" to "لا توجد حسابات Quota حتى الآن",
-    "Create an account to let someone view their own quota." to "أنشئ حسابًا ليتمكن المستخدم من الاطلاع على حصته فقط.",
-    "No active bans shown" to "لا توجد عناوين محظورة حاليًا",
-    "The server may not currently have any temporary IP bans." to "قد لا يحتوي الخادم حاليًا على أي حظر مؤقت لعناوين IP.",
-    "No log entries" to "لا توجد سجلات",
-    "The server has not returned any log lines." to "لم يُرجع الخادم أي أسطر في السجل.",
-    "Remove device?" to "إزالة الجهاز؟",
-    "Removing this device permanently blacklists its MAC address until it is removed from the server deny list." to "ستؤدي إزالة الجهاز إلى حظر عنوان MAC الخاص به نهائيًا حتى حذفه من قائمة الحظر في الخادم.",
-    "Delete Quota account?" to "حذف حساب Quota؟",
-    "Set a bundle size to compare the forecast with your quota." to "حدد حجم الباقة لمقارنة التوقع بحد البيانات.",
-    "AVAILABLE" to "متاح",
-    "UNAVAILABLE" to "غير متاح",
-    "THROTTLED" to "تم تخفيض السرعة",
+    "No devices found" to "ملقيناش أجهزة",
+    "Try a different search or refresh the dashboard." to "جرّب اسم تاني أو حدّث الصفحة.",
+    "No users found" to "ملقيناش مستخدمين",
+    "No DNS rules" to "مفيش قواعد DNS",
+    "Create a custom rule with the plus button." to "اعمل قاعدة جديدة من زر الإضافة.",
+    "No internet users found" to "ملقيناش مستخدمين إنترنت",
+    "Create an internet user in the Users tab first." to "اعمل مستخدم إنترنت من تبويب المستخدمين الأول.",
+    "No Quota accounts yet" to "مفيش حسابات Quota لسه",
+    "Create an account to let someone view their own quota." to "اعمل حساب عشان المستخدم يشوف استهلاكه بس.",
+    "No active bans shown" to "مفيش عناوين IP محظورة حاليًا",
+    "The server may not currently have any temporary IP bans." to "ممكن السيرفر ميبقاش عامل حظر IP مؤقت دلوقتي.",
+    "No log entries" to "مفيش سجلات",
+    "The server has not returned any log lines." to "السيرفر مرجعش أي سجلات.",
+    "Remove device?" to "تشيل الجهاز؟",
+    "Removing this device permanently blacklists its MAC address until it is removed from the server deny list." to "لما تشيل الجهاز، عنوان MAC بتاعه هيتحظر لحد ما تمسحه من قائمة الحظر في السيرفر.",
+    "Delete Quota account?" to "تحذف حساب Quota؟",
+    "No quota limit" to "من غير حد للباقة",
+    "Quota exempt" to "مستثنى من الباقة",
+    "Auto quota" to "باقة تلقائية",
+    "Quota limit reached" to "وصل للحد المسموح",
+    "Access is blocked" to "الاتصال محظور",
+    "Unlimited quota" to "باقة مفتوحة",
+    "No quota assigned" to "مفيش باقة متحددة",
+    "Daily throttle active" to "تقليل السرعة اليومي شغال",
+    "Daily throttle enabled" to "تقليل السرعة اليومي مفعّل",
+    "Daily throttle off" to "تقليل السرعة اليومي مقفول",
+    "Preset managed" to "إعداد تلقائي",
+    "Manual rule" to "قاعدة يدوية",
+    "Saving…" to "بيحفظ…",
+    "Save network settings" to "احفظ إعدادات الشبكة",
+    "Disable" to "إيقاف",
+    "Enable" to "تشغيل",
+    "Create Quota account" to "اعمل حساب Quota",
+    "Edit Quota account" to "عدّل حساب Quota",
+    "Initial password (12+ characters)" to "باسورد مبدئي (12 حرف أو أكتر)",
+    "New password (optional)" to "باسورد جديد (اختياري)",
+    "No current IP" to "مفيش IP حالي",
+    "Unnamed device" to "جهاز من غير اسم",
+    "Temporary block" to "حظر مؤقت",
+    "No user" to "مفيش مستخدم",
+    "Quick access" to "وصول سريع",
+    "Open a management section" to "افتح قسم من أقسام الإدارة",
+    "Quota login accounts" to "حسابات دخول Quota",
+    "Create restricted app logins. Each account belongs to one existing internet user." to "اعمل حسابات دخول محدودة، كل حساب مرتبط بمستخدم إنترنت موجود.",
+    "Color palette" to "مجموعة الألوان",
+    "Six palettes inspired by the web dashboard." to "6 مجموعات ألوان مستوحاة من لوحة الويب.",
+    "Background Particle FX" to "تأثيرات الخلفية",
+    "Choose a subtle background pattern." to "اختار شكل هادي للخلفية.",
+    "Monthly quota gauge" to "مقياس الباقة الشهرية",
+    "These styles change the actual GB meter on Overview." to "الأنماط دي بتغيّر شكل مقياس الجيجا في الرئيسية.",
+    "Active bans" to "الحظر الحالي",
+    "Recent firewall events" to "آخر أحداث الـFirewall",
+    "Latest entries" to "آخر السجلات",
+    "No managed devices were returned by the server." to "السيرفر مرجعش أجهزة مُدارة.",
+    "DIGITAL" to "رقمي",
+    "HORIZON" to "أفق",
+    "NEEDLE" to "مؤشر",
+    "IP ban requested." to "طلب حظر IP اتبعت.",
+    "Device access blocked." to "اتقطع اتصال الجهاز.",
+    "Device admin block cleared." to "اتشال الحظر اليدوي عن الجهاز.",
+    "Device created." to "الجهاز اتضاف.",
+    "Device quota topped up." to "اتضاف رصيد لباقة الجهاز.",
+    "Device removed and MAC blacklisted." to "الجهاز اتشال واتحط عنوان MAC في قائمة الحظر.",
+    "User created." to "المستخدم اتضاف.",
+    "User settings saved." to "إعدادات المستخدم اتحفظت.",
+    "User access blocked." to "اتحظر اتصال المستخدم.",
+    "User admin block cleared." to "اتشال الحظر اليدوي عن المستخدم.",
+    "DNS rule created." to "قاعدة DNS اتضافت.",
+    "DNS rule deleted." to "قاعدة DNS اتمسحت.",
+    "Quota account created." to "حساب Quota اتعمل.",
+    "Quota account updated." to "حساب Quota اتحدّث.",
+    "Quota account deleted." to "حساب Quota اتمسح.",
+    "Network settings saved." to "إعدادات الشبكة اتحفظت.",
+    "Firewall ban removed." to "اتشال حظر عنوان IP.",
+    "Reset emergency-data eligibility for " to "إعادة تفعيل الجيجا الطارئة للمستخدم ",
+    "of " to "من ",
+    "remaining" to "فاضل",
+    "used" to "مستخدم",
+    "devices" to "أجهزة",
+    "users" to "مستخدمين",
+    "managed accounts" to "حسابات مُدارة",
+    "in billing period" to "في دورة المحاسبة",
+    "Browsing insights" to "ملخص التصفح",
+    "No browsing activity yet" to "مفيش نشاط تصفح لسه",
+    "Check the AdGuard Query Log integration and try refreshing." to "راجع ربط AdGuard Query Log وجرب تحدّث.",
+    "Try another name." to "جرّب اسم تاني.",
+    "View browsing and app activity by user" to "شوف المواقع والتطبيقات اللي كل مستخدم استخدمها",
+    "Apps" to "التطبيقات",
+    "Websites" to "المواقع",
+    "View" to "عرض",
+    "No activity" to "مفيش نشاط",
+    "device" to "جهاز",
+    "active" to "نشط",
+    "View user history" to "عرض سجل المستخدم",
+    "Share of this user's DNS queries" to "نسبة استعلامات DNS للمستخدم ده",
+    "Unclassified domains" to "دومينات مش متصنفة",
+    "App or service" to "تطبيق أو خدمة",
+    "Unknown app" to "تطبيق غير معروف",
+    "Unknown website" to "موقع غير معروف",
+    "Website" to "موقع",
+    "No app activity in this period." to "مفيش نشاط تطبيقات في الفترة دي.",
+    "No websites found in this period." to "ملقيناش مواقع في الفترة دي.",
+    "Nothing to show" to "مفيش حاجة تتعرض",
+    "Total queries" to "إجمالي استعلامات DNS",
+    "DNS queries" to "استعلامات DNS",
+    "Selected period" to "الفترة المحددة",
+    "Last 7 days" to "آخر 7 أيام",
+    "Last 14 days" to "آخر 14 يوم",
+    "Refresh" to "تحديث",
+    "Server-powered quota forecasts and usage insights" to "توقعات الباقة وتحليل الاستهلاك من السيرفر",
+    "Smart quota prediction" to "توقع استهلاك الباقة",
+    "Device intelligence" to "تحليل الأجهزة",
+    "Daily usage trend" to "اتجاه الاستهلاك اليومي",
+    "Usage trend" to "تطور الاستهلاك",
+    "Quota forecast" to "توقع الباقة",
+    "Average daily usage" to "متوسط الاستهلاك اليومي",
+    "Projected remaining at renewal" to "المتبقي المتوقع وقت التجديد",
+    "Recommended daily target" to "الاستهلاك اليومي المقترح",
+    "Depletion before reset" to "الباقة هتخلص قبل التجديد",
+    "Days remaining" to "الأيام المتبقية",
+    "High usage" to "استهلاك عالي",
+    "Moderate usage" to "استهلاك متوسط",
+    "Low usage" to "استهلاك قليل",
+    "On track" to "ماشي تمام",
+    "At risk" to "فيه احتمال تخلص",
+    "No history" to "مفيش سجل",
+    "Metered usage reported by the server for this quota period" to "استهلاك الأجهزة المسجل على السيرفر خلال دورة الباقة",
+    "No device usage data" to "مفيش بيانات استهلاك للأجهزة",
+    "User" to "المستخدم",
+    "Device" to "الجهاز",
+    "Usage" to "الاستهلاك",
+    "Share" to "النسبة",
+    "Forecast confidence" to "مدى دقة التوقع",
+    "Low confidence" to "دقة التوقع قليلة",
+    "Medium confidence" to "دقة التوقع متوسطة",
+    "High confidence" to "دقة التوقع عالية",
+    "Data usage" to "استهلاك البيانات",
+    "Total used" to "إجمالي المستخدم",
+    "Remaining" to "المتبقي",
+    "Quota" to "الباقة",
+    "per day" to "في اليوم",
+    "per month" to "في الشهر",
+    "Today" to "النهارده",
+    "Yesterday" to "امبارح",
+    "This week" to "الأسبوع ده",
+    "Last week" to "الأسبوع اللي فات",
+    "No data available" to "مفيش بيانات متاحة",
+    "Loading…" to "بيحمّل…",
+    "Error" to "حصل خطأ",
+    "Retry" to "جرّب تاني",
+    "Back" to "رجوع",
+    "Done" to "تمام",
+    "Save" to "حفظ",
+    "Apply" to "تطبيق",
+    "Settings" to "الإعدادات",
+    "Network settings" to "إعدادات الشبكة",
+    "WAN" to "الـWAN",
+    "WAN controls" to "التحكم في الـWAN",
+    "Gateway WAN, PPPoE and DSL line management" to "إدارة اتصال البوابة وPPPoE وخط الـDSL",
+    "WAN status" to "حالة الـWAN",
+    "Live information from the gateway" to "بيانات مباشرة من البوابة",
+    "PPPOE" to "PPPoE",
+    "SOURCE" to "المصدر",
+    "TOPOLOGY" to "وضع الشبكة",
+    "INTERNET" to "الإنترنت",
+    "PEER IP" to "عنوان الطرف الآخر",
+    "PUBLIC IP" to "الـPublic IP",
+    "Last renewed" to "آخر تجديد",
+    "AUTO-RENEW COUNTDOWN" to "الوقت المتبقي للتجديد التلقائي",
+    "Next automatic renewal" to "التجديد التلقائي الجاي",
+    "AUTO REBOOT IN" to "إعادة تشغيل الراوتر بعد",
+    "Next automatic router reboot" to "ميعاد إعادة تشغيل الراوتر الجاي",
+    "Restart PPPoE — renew public IP" to "جدّد اتصال PPPoE وغيّر الـPublic IP",
+    "Reboot router" to "أعد تشغيل الراوتر",
+    "Automatic router reboot" to "إعادة تشغيل الراوتر تلقائي",
+    "WAN settings" to "إعدادات الـWAN",
+    "PPPoE username" to "اسم مستخدم PPPoE",
+    "PPPoE password" to "باسورد PPPoE",
+    "MTU" to "MTU",
+    "Reconnect" to "إعادة الاتصال",
+    "Renew IP" to "تجديد الـIP",
+    "Router" to "الراوتر",
+    "DSL line" to "خط الـDSL",
+    "Up" to "شغال",
+    "Down" to "فاصل",
+    "Online" to "متصل",
+    "Offline" to "مش متصل",
+    "dashboard" to "لوحة التحكم",
+    "hours ago" to "من ساعات",
+    "hour ago" to "من ساعة",
+    "minutes ago" to "من دقايق",
+    "minute ago" to "من دقيقة",
+    "seconds ago" to "من ثواني",
+    "second ago" to "من ثانية",
+    "ago" to "فات",
+    "No browsing activity" to "مفيش نشاط تصفح",
+    "Network activity" to "نشاط الشبكة",
+    "General Traffic" to "استهلاك عام",
+    "All" to "الكل",
+    "Details" to "التفاصيل",
+    "View details" to "عرض التفاصيل",
+    "Activity" to "النشاط",
+    "History" to "السجل",
+    "Browsing history" to "سجل التصفح",
+    "User history" to "سجل المستخدمين",
+    "No results" to "مفيش نتائج",
+    "Search" to "بحث",
+    "Clear" to "مسح",
+    "Unknown" to "غير معروف",
+    "Other" to "تاني",
+    "Others" to "أخرى",
+    "User ID" to "رقم المستخدم",
+    "device_count" to "عدد الأجهزة",
+    "active_device_count" to "عدد الأجهزة النشطة",
+    "Total" to "الإجمالي",
+    "Selected day" to "اليوم المختار",
+    "Weekly usage" to "استهلاك الأسبوع",
+    "Monthly usage" to "استهلاك الشهر",
+    "Download" to "تنزيل",
+    "Upload" to "رفع",
+    "No activity yet" to "مفيش نشاط لسه",
+    "Current activity" to "النشاط الحالي",
+    "Quota Manager" to "مدير الباقة",
+    "Internet user" to "مستخدم الإنترنت",
+    "Customer" to "العميل",
+    "Profile" to "الملف الشخصي",
+    "Network" to "الشبكة",
+    "Internet" to "الإنترنت",
+    "Security" to "الأمان",
+    "Firewall" to "الـFirewall",
+    "More" to "المزيد",
+    "Overview" to "الرئيسية",
+    "Devices" to "الأجهزة",
+    "connected" to "متصل",
+    "disconnected" to "مش متصل",
+    "inactive" to "غير نشط",
+    "blocked" to "محظور",
+    "enabled" to "شغال",
+    "disabled" to "مقفول",
+    "No" to "لأ",
+    "Yes" to "أيوه",
+    "min" to "د",
+    "minutes" to "دقيقة",
+    "days" to "يوم",
+    "GB" to "جيجا",
+    "MB" to "ميجا",
+    "Redfield" to "Redfield",
+    "TikTok" to "TikTok",
+    "Chrome" to "Chrome",
+    "YouTube" to "YouTube",
+    "Netflix" to "Netflix",
+    "Spotify" to "Spotify",
+    "Internet connectivity" to "اتصال الإنترنت",
+    "Internet connection works" to "النت شغال",
+    "Connection" to "الاتصال",
+    "WAN controls" to "التحكم في اتصال الـWAN",
+    "Gateway WAN, PPPoE and DSL line management" to "إدارة اتصال الـWAN وPPPoE وخط الـDSL من البوابة",
+    "WAN status" to "حالة الـWAN",
+    "Live information from the gateway." to "بيانات مباشرة من البوابة.",
+    "SOURCE" to "المصدر",
+    "PPPOE" to "PPPoE",
+    "Repeatedly restarts the physical router. DSL, Wi-Fi and Internet will be unavailable during each reboot." to "هيعيد تشغيل الراوتر بشكل متكرر. DSL والواي فاي والإنترنت هيفصلوا مع كل إعادة تشغيل.",
+    "Auto reboot" to "إعادة تشغيل تلقائي",
+    "Reboot every (minutes · min 5)" to "إعادة التشغيل كل (دقيقة · الحد الأدنى 5)",
+    "Save auto reboot" to "احفظ إعدادات إعادة التشغيل التلقائي",
+    "The gateway does not expose the recurring auto-reboot API yet. Update the server before enabling this option." to "السيرفر لسه مش موفر API لإعادة التشغيل المتكرر. حدّث السيرفر قبل ما تفعّل الاختيار ده.",
+    "Automatic public IP renewal" to "تجديد الـPublic IP تلقائي",
+    "Each scheduled PPPoE redial briefly interrupts Internet." to "كل إعادة اتصال PPPoE مجدولة هتفصل النت لفترة قصيرة.",
+    "Auto-renew" to "تجديد تلقائي",
+    "Renew every (minutes · min 5)" to "تجديد الاتصال كل (دقيقة · الحد الأدنى 5)",
+    "Save auto-renew" to "احفظ إعدادات التجديد التلقائي",
+    "PPPoE MTU / MRU" to "إعدادات MTU / MRU للـPPPoE",
+    "MTU and MRU are changed together. Applying the value restarts quota-wan-ppp and briefly disconnects Internet." to "MTU وMRU بيتغيروا مع بعض. تطبيق القيمة هيعيد تشغيل خدمة quota-wan-ppp وهيفصل النت لحظات.",
+    "CURRENT MTU" to "MTU الحالي",
+    "SAVED MTU" to "MTU المحفوظ",
+    "SAVED MRU" to "MRU المحفوظ",
+    "New MTU (1280–1492)" to "MTU جديد (من 1280 لـ1492)",
+    "Apply MTU" to "طبّق MTU",
+    "DSL line statistics" to "إحصائيات خط الـDSL",
+    "Read-only sync and line-health data from the bridged ZTE router." to "بيانات قراءة فقط عن سرعة المزامنة وحالة الخط من راوتر ZTE اللي على وضع Bridge.",
+    "Router reachable" to "الراوتر متاح",
+    "Stale · last successful reading" to "بيانات قديمة · آخر قراءة ناجحة",
+    "Monitoring disabled" to "المتابعة متوقفة",
+    "Not configured" to "مش متظبط",
+    "Monitor unavailable" to "المتابعة مش متاحة",
+    "Refresh data" to "حدّث البيانات",
+    "DOWNLOAD RATE" to "سرعة التنزيل",
+    "UPLOAD RATE" to "سرعة الرفع",
+    "Enable DSL monitoring to retrieve sync rates, SNR, attenuation and line errors." to "فعّل متابعة DSL عشان تجيب سرعات المزامنة وSNR والتوهين وأخطاء الخط.",
+    "Configure the ZTE router admin account below and enable monitoring to retrieve DSL statistics." to "ظبّط حساب أدمن راوتر ZTE تحت وفعّل المتابعة عشان تظهر إحصائيات DSL.",
+    "Hide details" to "اخفي التفاصيل",
+    "Show line details" to "اعرض تفاصيل الخط",
+    "Attainable rate" to "السرعة القصوى المتوقعة",
+    "Noise margin" to "هامش التشويش",
+    "Line attenuation" to "توهين الخط",
+    "Output power" to "قدرة الإرسال",
+    "Interleave depth" to "عمق التداخل",
+    "Interleave delay" to "تأخير التداخل",
+    "CRC errors" to "أخطاء CRC",
+    "FEC errors" to "أخطاء FEC",
+    "Data path" to "مسار البيانات",
+    "Showtime" to "وقت الاتصال",
+    "Encapsulation" to "نوع التغليف",
+    "Last updated" to "آخر تحديث",
+    "The router is unreachable. Values shown are the last successful DSL sample." to "الراوتر مش متاح دلوقتي. القيم المعروضة هي آخر قراءة ناجحة لخط DSL.",
+    "Router connection settings" to "إعدادات الاتصال بالراوتر",
+    "Enable DSL monitoring" to "فعّل متابعة DSL",
+    "Router IP address" to "عنوان IP الراوتر",
+    "Router username" to "اسم مستخدم الراوتر",
+    "Router password" to "باسورد الراوتر",
+    "Stored — leave blank to keep" to "متسجل — سيبه فاضي عشان يفضل زي ما هو",
+    "Enter router admin password" to "اكتب باسورد أدمن الراوتر",
+    "Save router settings" to "احفظ إعدادات الراوتر",
+    "Router credentials stay on the Redfield gateway; the app receives only status and line readings." to "بيانات دخول الراوتر بتفضل على بوابة Redfield؛ التطبيق بيستقبل الحالة وقراءات الخط بس.",
+    "WAN mode" to "وضع WAN",
+    "WAN (strong) mode enabled" to "وضع WAN المباشر شغال",
+    "LAN mode enabled" to "وضع LAN شغال",
+    "Hide WAN settings" to "اخفي إعدادات WAN",
+    "Show WAN settings" to "اعرض إعدادات WAN",
+    "In strong WAN mode the gateway dials PPPoE itself. The ZTE router must be in Bridge/AP mode." to "في وضع WAN المباشر، البوابة نفسها بتعمل اتصال PPPoE. لازم راوتر ZTE يكون على وضع Bridge/AP.",
+    "WAN interface (optional · two-NIC only)" to "واجهة WAN (اختياري · للأجهزة بمنفذين شبكة بس)",
+    "e.g. eth1" to "مثال: eth1",
+    "Enter ISP password" to "اكتب باسورد الشركة",
+    "Test PPPoE connection" to "اختبر اتصال PPPoE",
+    "Apply now" to "طبّق دلوقتي",
+    "Revert to LAN" to "ارجع لوضع LAN",
+    "Return the router to routed/NAT mode before applying LAN mode." to "رجّع الراوتر لوضع Routed/NAT قبل ما تطبّق وضع LAN.",
+    "A topology change rewires the gateway and schedules a gateway restart. Internet may be interrupted until it reconnects." to "تغيير وضع الشبكة بيعيد ضبط توصيلات البوابة وبيحدد إعادة تشغيلها. النت ممكن يفصل لحد ما الاتصال يرجع.",
+    "Apply WAN (strong) mode?" to "تطبّق وضع WAN المباشر؟",
+    "Revert to LAN mode?" to "ترجع لوضع LAN؟",
+    "Apply PPPoE MTU/MRU?" to "تطبّق MTU/MRU للـPPPoE؟",
+    "Renew the public IP?" to "تجدّد الـPublic IP؟",
+    "Reboot router?" to "تعيد تشغيل الراوتر؟",
+    "The gateway will reconfigure interfaces and DNS/DHCP, dial PPPoE and schedule its own restart. The router must already be in Bridge/AP mode." to "البوابة هتعيد ضبط واجهات الشبكة وDNS/DHCP، وهتعمل اتصال PPPoE وتحدد إعادة تشغيل لنفسها. لازم الراوتر يكون بالفعل على Bridge/AP.",
+    "The gateway will restore LAN topology and schedule a restart. Put the router back into routed/NAT mode first." to "البوابة هترجع إعدادات LAN وتحدد إعادة تشغيل. رجّع الراوتر لوضع Routed/NAT الأول.",
+    "The gateway will restart the PPPoE dial to request a new public IP. Internet will pause briefly during reconnection." to "البوابة هتعيد اتصال PPPoE عشان تطلب Public IP جديد. النت هيفصل لحظات وقت إعادة الاتصال.",
+    "This restarts the router. DSL, Wi-Fi and Internet will be unavailable for several minutes." to "ده هيعيد تشغيل الراوتر. DSL والواي فاي والإنترنت هيفصلوا كام دقيقة.",
+    "Auto-renew disabled" to "التجديد التلقائي متوقف",
+    "Paused · PPPoE offline" to "متوقف مؤقتًا · اتصال PPPoE فاصل",
+    "Waiting for first renewal timestamp" to "مستني أول ميعاد تجديد",
+    "Renewal due · waiting for gateway" to "ميعاد التجديد جه · مستني البوابة",
+    "Auto reboot API unavailable" to "API إعادة التشغيل التلقائي مش متاح",
+    "Auto reboot disabled" to "إعادة التشغيل التلقائي متوقفة",
+    "Waiting for next reboot time" to "مستني ميعاد إعادة التشغيل الجاي",
+    "Reboot due · waiting for gateway" to "ميعاد إعادة التشغيل جه · مستني البوابة",
+    "OFF" to "مقفول",
+    "PAUSED" to "متوقف مؤقتًا",
+    "Just now" to "دلوقتي",
+    "1 minute ago" to "من دقيقة",
+    "1 hour ago" to "من ساعة",
+    "1 day ago" to "من يوم",
+    "1 week ago" to "من أسبوع",
+    "1 month ago" to "من شهر",
+    "1 year ago" to "من سنة",
+    "Device not found" to "الجهاز مش موجود",
+    "User not found" to "المستخدم مش موجود",
+    "Refresh the device list and try again." to "حدّث قائمة الأجهزة وجرب تاني.",
+    "Refresh the user list and try again." to "حدّث قائمة المستخدمين وجرب تاني.",
+    "Not available" to "مش متاح",
+    "Remove device" to "إزالة الجهاز",
+    "Add user" to "ضيف مستخدم",
+    "Add DNS rule" to "ضيف قاعدة DNS",
+    "THROTTLED" to "السرعة متقللة",
     "SYSTEM" to "النظام",
     "GUEST" to "ضيف",
-    "global" to "عام",
-    "user" to "مستخدم",
-    "device" to "جهاز",
-    "User ID" to "معرّف المستخدم",
-    "Device ID" to "معرّف الجهاز",
-    "of " to "من ",
-    "remaining" to "متبقي",
-    "used" to "مستخدم",
-    "devices" to "أجهزة",
-    "users" to "مستخدمون"
-) + mapOf(
-    "Cobalt Obsidian" to "كوبالت داكن",
-    "Default midnight and sky blue" to "أزرق سماوي على خلفية ليلية",
-    "Cyber Emerald" to "زمرد إلكتروني",
-    "Matrix green with deep mint glow" to "أخضر زمردي بتوهج نعناعي",
-    "Tokyo Violet" to "بنفسجي طوكيو",
-    "Neon purple and synthwave violet" to "بنفسجي نيون بطابع سينث ويف",
-    "Sunset Crimson" to "قرمزي الغروب",
-    "Vibrant rose and scarlet" to "وردي وقرمزي نابضان",
-    "Solar Amber" to "كهرماني شمسي",
-    "Warm honey and gold" to "ذهبي دافئ بلون العسل",
-    "Nord Cyan" to "سماوي نورد",
-    "Arctic teal and cool cyan" to "فيروزي قطبي وسماوي بارد",
-    "Network Mesh" to "شبكة مترابطة",
-    "Connected points" to "نقاط متصلة",
-    "Cosmic Dust" to "غبار كوني",
-    "Scattered particles" to "جسيمات متناثرة",
-    "Digital Rain" to "مطر رقمي",
-    "Vertical data streaks" to "خطوط بيانات عمودية",
-    "Floating Orbs" to "دوائر عائمة",
-    "Soft ambient circles" to "دوائر ضوئية ناعمة",
-    "Clean background" to "خلفية بسيطة",
-    "Sports Needle" to "مؤشر رياضي",
-    "Semicircle with scale and a moving needle" to "نصف دائرة بتدرج ومؤشر متحرك",
-    "Digital Segment" to "مقياس رقمي",
-    "Segmented semicircle like the web dashboard" to "نصف دائرة مقسمة مثل لوحة الويب",
-    "Electric Horizon" to "أفق كهربائي",
-    "Smooth neon arc with a gradient" to "قوس نيون متدرج وناعم",
-    "managed accounts" to "حسابات مُدارة",
-    "in billing period" to "في دورة الفوترة"
-) + mapOf(
-    "Verify and sign in" to "تحقق وسجّل الدخول",
-    "No quota limit" to "لا يوجد حد للحصة",
-    "Quota exempt" to "مستثنى من الحصة",
-    "Auto quota" to "حصة تلقائية",
-    "Quota limit reached" to "تم الوصول إلى حد الحصة",
-    "Access is blocked" to "تم حظر الوصول",
-    "Unlimited quota" to "حصة غير محدودة",
-    "No quota assigned" to "لم يتم تعيين حصة",
-    "Daily throttle active" to "تخفيض السرعة اليومي نشط",
-    "Daily throttle enabled" to "تخفيض السرعة اليومي مفعّل",
-    "Daily throttle off" to "تخفيض السرعة اليومي متوقف",
-    "Preset managed" to "إدارة تلقائية",
-    "Manual rule" to "قاعدة يدوية",
-    "Saving…" to "جارٍ الحفظ…",
-    "Save network settings" to "حفظ إعدادات الشبكة",
-    "Disable" to "تعطيل",
-    "Enable" to "تفعيل",
-    "Create Quota account" to "إنشاء حساب Quota",
-    "Edit Quota account" to "تعديل حساب Quota",
-    "Initial password (12+ characters)" to "كلمة مرور أولية (12 حرفًا على الأقل)",
-    "New password (optional)" to "كلمة مرور جديدة (اختياري)",
-    "managed accounts" to "حسابات مُدارة",
-    "in billing period" to "في دورة الفوترة",
-    "No current IP" to "لا يوجد عنوان IP حالي",
-    "Unnamed device" to "جهاز بدون اسم",
-    "Temporary block" to "حظر مؤقت",
-    "No user" to "لا يوجد مستخدم",
-    "User ID" to "معرّف المستخدم",
-    "Device ID" to "معرّف الجهاز",
-    "Top up" to "إضافة رصيد",
-    "Remove device?" to "إزالة الجهاز؟",
-    "Removing this device permanently blacklists its MAC address until it is removed from the server deny list." to "ستؤدي إزالة الجهاز إلى حظر عنوان MAC الخاص به نهائيًا حتى حذفه من قائمة الحظر في الخادم."
-) + mapOf(
+    "Device identity" to "بيانات الجهاز",
+    "Rename this device or assign it to a different user. Device-level settings remain separate from user settings." to "غيّر اسم الجهاز أو اربطه بمستخدم تاني. إعدادات الجهاز منفصلة عن إعدادات المستخدم.",
+    "Access controls" to "التحكم في الاتصال",
+    "These switches apply to this device only." to "الاختيارات دي بتأثر على الجهاز ده بس.",
+    "Device speed limits" to "حدود سرعة الجهاز",
+    "Limits are independent of the owning user's aggregate speed policy. Set 0 for unlimited." to "حدود الجهاز مستقلة عن حدود المستخدم. خليها 0 عشان السرعة تبقى مفتوحة.",
+    "Device DNS" to "DNS الجهاز",
+    "Optional DNS override. Leave blank to inherit the default or the assigned user's DNS." to "تقدر تحدد DNS مختلف. سيبه فاضي عشان يستخدم الافتراضي أو DNS بتاع المستخدم.",
+    "General" to "عام",
+    "Edit this user's account and quota policy." to "عدّل حساب المستخدم ونظام الباقة بتاعه.",
+    "Daily throttle" to "تقليل السرعة اليومي",
+    "Apply reduced speeds after this user's total daily usage reaches the allowance." to "قلّل السرعة لما استهلاك المستخدم في اليوم يوصل للحد المحدد.",
+    "DNS and history" to "DNS والسجل",
+    "Customize this user's DNS resolver and history retention." to "اختار DNS للمستخدم وحدد مدة الاحتفاظ بالسجل.",
+    "Quota and routing" to "الباقة والتوجيه",
+    "Optional exceptions that apply to this user and all of their devices." to "استثناءات اختيارية بتتطبق على المستخدم وكل أجهزته.",
+    "Assigned devices" to "الأجهزة المرتبطة",
+    "These devices inherit the user's quota, routing and aggregate speed policy." to "الأجهزة دي بتستخدم باقة المستخدم وإعدادات التوجيه والسرعة بتاعته.",
+    "Traffic shaping" to "التحكم في السرعة",
+    "Set total WAN rates and LAN pass-through." to "حدد سرعة الإنترنت وسرعة مرور الشبكة الداخلية.",
+    "Network behavior" to "طريقة عمل الشبكة",
+    "These switches change gateway enforcement." to "الاختيارات دي بتغيّر طريقة تحكم البوابة.",
+    "Temporary IP ban" to "حظر IP مؤقت",
+    "Bans expire automatically. Do not ban the gateway or the client subnet." to "الحظر بينتهي لوحده. متحظرش البوابة أو نطاق الشبكة الداخلية.",
+    "Active bans" to "الحظر الحالي",
+    "entries" to "إدخالات",
+    "Recent firewall events" to "آخر أحداث الـFirewall",
+    "Latest entries" to "آخر السجلات",
+    "No active bans shown" to "مفيش عناوين IP محظورة حاليًا",
+    "The server may not currently have any temporary IP bans." to "ممكن السيرفر ميبقاش عامل حظر IP مؤقت دلوقتي.",
+    "The server has not returned any log lines." to "السيرفر مرجعش أي سجلات.",
     "Quick access" to "وصول سريع",
-    "Open a management section" to "افتح أحد أقسام الإدارة",
-    "Quota login accounts" to "حسابات دخول Quota",
-    "Create restricted app logins. Each account belongs to one existing internet user." to "إنشاء حسابات دخول محدودة. يرتبط كل حساب بمستخدم إنترنت موجود.",
-    "Color palette" to "لوحة الألوان",
-    "Six palettes inspired by the web dashboard." to "ست لوحات ألوان مستوحاة من لوحة تحكم الويب.",
+    "Open a management section" to "افتح قسم من أقسام الإدارة",
+    "Manage devices" to "إدارة الأجهزة",
+    "View clients, usage and access" to "شوف الأجهزة واستهلاكها وتحكّم في اتصالها",
+    "Manage users" to "إدارة المستخدمين",
+    "Quotas, blocks and top-ups" to "الباقات والحظر وزيادة الرصيد",
+    "Color palette" to "مجموعة الألوان",
+    "Six palettes inspired by the web dashboard." to "6 مجموعات ألوان مستوحاة من لوحة الويب.",
     "Background Particle FX" to "تأثيرات الخلفية",
-    "Choose a subtle background pattern." to "اختر نمطًا هادئًا للخلفية.",
-    "Monthly quota gauge" to "مقياس الحصة الشهرية",
-    "These styles change the actual GB meter on Overview." to "تغيّر هذه الأنماط طريقة عرض مقياس البيانات في الصفحة الرئيسية.",
-    "Active bans" to "الحظر النشط",
-    "Recent firewall events" to "أحدث أحداث جدار الحماية",
-    "Latest entries" to "أحدث الإدخالات",
-    "No managed devices were returned by the server." to "لم يُرجع الخادم أي أجهزة مُدارة.",
-    "DIGITAL" to "رقمي",
-    "HORIZON" to "أفقي",
-    "NEEDLE" to "مؤشر",
-    "IP ban requested." to "تم إرسال طلب حظر عنوان IP.",
-    "Device access blocked." to "تم حظر وصول الجهاز.",
-    "Device admin block cleared." to "تم إلغاء الحظر اليدوي عن الجهاز.",
-    "Device created." to "تم إنشاء الجهاز.",
-    "Device quota topped up." to "تمت إضافة رصيد إلى حصة الجهاز.",
-    "Device removed and MAC blacklisted." to "تمت إزالة الجهاز وإضافة عنوان MAC إلى قائمة الحظر.",
-    "User created." to "تم إنشاء المستخدم.",
-    "User settings saved." to "تم حفظ إعدادات المستخدم.",
-    "User access blocked." to "تم حظر وصول المستخدم.",
-    "User admin block cleared." to "تم إلغاء الحظر اليدوي عن المستخدم.",
-    "DNS rule created." to "تم إنشاء قاعدة DNS.",
-    "DNS rule deleted." to "تم حذف قاعدة DNS.",
-    "Quota account created." to "تم إنشاء حساب Quota.",
-    "Quota account updated." to "تم تحديث حساب Quota.",
-    "Quota account deleted." to "تم حذف حساب Quota.",
-    "Network settings saved." to "تم حفظ إعدادات الشبكة.",
-    "Firewall ban removed." to "تم إلغاء حظر عنوان IP.",
-    "Reset emergency-data eligibility for " to "إعادة تعيين أهلية البيانات الطارئة للمستخدم ",
-    "of " to "من ",
-    "remaining" to "متبقي",
-    "used" to "مستخدم",
-    "devices" to "أجهزة",
-    "users" to "مستخدمون",
-    "No internet users found" to "لم يتم العثور على مستخدمي إنترنت",
-    "Create an internet user in the Users tab first." to "أنشئ مستخدم إنترنت من تبويب المستخدمين أولًا.",
-    "No Quota accounts yet" to "لا توجد حسابات Quota حتى الآن",
-    "Create an account to let someone view their own quota." to "أنشئ حسابًا ليتمكن المستخدم من الاطلاع على حصته فقط.",
-    "No active bans shown" to "لا توجد عناوين محظورة حاليًا",
-    "The server may not currently have any temporary IP bans." to "قد لا يحتوي الخادم حاليًا على أي حظر مؤقت لعناوين IP.",
-    "No log entries" to "لا توجد سجلات",
-    "The server has not returned any log lines." to "لم يُرجع الخادم أي أسطر في السجل."
+    "Choose a subtle background pattern." to "اختار شكل هادي للخلفية.",
+    "Monthly quota gauge" to "مقياس الباقة الشهرية",
+    "These styles change the actual GB meter on Overview." to "الأنماط دي بتغيّر شكل مقياس الجيجا في الرئيسية.",
+    "User history" to "سجل المستخدمين",
+    "View browsing and app activity by user" to "شوف المواقع والتطبيقات اللي كل مستخدم استخدمها",
+    "Review and manage domain filters" to "راجع وتحكّم في فلترة المواقع",
+    "Network configuration" to "إعدادات الشبكة",
+    "Bandwidth shaping and routing" to "التحكم في السرعة وتوجيه الاتصال",
+    "Status, recent events and temporary IP bans" to "الحالة وآخر الأحداث وحظر IP مؤقت",
+    "Review recent server events" to "راجع آخر أحداث السيرفر",
+    "Create and manage read-only customer app logins" to "اعمل وأدِر حسابات دخول للعرض بس",
+    "Monitoring & Analytics" to "المتابعة والتحليلات",
+    "Quota forecasts and device usage insights" to "توقع استهلاك الباقة وتحليل استهلاك الأجهزة",
+    "Themes & Appearance" to "الشكل والألوان",
+    "Choose the colours used across the whole app" to "اختار ألوان التطبيق كله",
+    "Settings" to "الإعدادات",
+    "Server URL and sign-in session" to "عنوان السيرفر وتسجيل الدخول",
+    "Search devices" to "دوّر على جهاز",
+    "Search users" to "دوّر على مستخدم",
+    "Search DNS rules" to "دوّر في قواعد DNS",
+    "Device name" to "اسم الجهاز",
+    "User name" to "اسم المستخدم",
+    "Assigned user: " to "المستخدم: ",
+    "Download (Mbps)" to "سرعة التنزيل (Mbps)",
+    "Upload (Mbps)" to "سرعة الرفع (Mbps)",
+    "Upstream DNS server" to "سيرفر DNS الأساسي",
+    "Save device settings" to "احفظ إعدادات الجهاز",
+    "Back to devices" to "ارجع للأجهزة",
+    "Back to users" to "ارجع للمستخدمين",
+    "Fixed allowance (GB)" to "حجم الباقة (GB)",
+    "Max download (Mbps)" to "أقصى سرعة تنزيل (Mbps)",
+    "Max upload (Mbps)" to "أقصى سرعة رفع (Mbps)",
+    "Daily allowance (GB)" to "استهلاك اليوم المسموح (GB)",
+    "Throttled download" to "سرعة التنزيل بعد التقليل",
+    "Throttled upload" to "سرعة الرفع بعد التقليل",
+    "History retention (days)" to "مدة الاحتفاظ بالسجل (بالأيام)",
+    "Blank = server default; 0 = off" to "سيبه فاضي لإعداد السيرفر؛ 0 يعني إيقاف",
+    "Blank = inherit default" to "سيبه فاضي عشان يستخدم الافتراضي",
+    "Internet connection works" to "النت شغال",
+    "Connection security" to "أمان الاتصال",
+    "Session security" to "أمان الجلسة",
+    "Configure router admin credentials in DSL settings below to enable router reboot." to "ظبّط بيانات دخول أدمن الراوتر في إعدادات DSL اللي تحت عشان تقدر تعيد تشغيله.",
+    "Unblock" to "رفع الحظر",
+    "DEVICE STATUS" to "حالة الأجهزة",
+    "Firewall is not enabled or not available on the server." to "الـFirewall مش شغال أو مش متاح على السيرفر."
 )
 
-private fun uiText(value: String): String = if (appArabicLanguageState.value) arabicUiText[value] ?: value else value
+private fun uiText(value: String): String {
+    if (!appArabicLanguageState.value) return value
+    arabicUiText[value]?.let { return it }
+    val trimmed = value.trim()
+    arabicUiText[trimmed]?.let { return it }
+    val lower = trimmed.lowercase()
+    arabicUiText.entries.firstOrNull { it.key.equals(trimmed, ignoreCase = true) }?.let { return it.value }
+    val normalized = lower.replace('_', ' ').replace('-', ' ')
+    arabicUiText.entries.firstOrNull { it.key.lowercase() == normalized }?.let { return it.value }
+    return value
+}
 private fun ltrText(value: String): String = "\u2066" + value + "\u2069"
 
 /**
@@ -500,14 +814,33 @@ private fun ltrText(value: String): String = "\u2066" + value + "\u2069"
  * Accepts ISO-8601 timestamps (including UTC offsets/fractional seconds)
  * and epoch seconds/milliseconds. Invalid or missing values stay explicit.
  */
-internal fun relativeTime(rawValue: String, nowMillis: Long = System.currentTimeMillis()): String {
+internal fun relativeTime(
+    rawValue: String,
+    nowMillis: Long = System.currentTimeMillis(),
+    isArabic: Boolean = appArabicLanguageState.value
+): String {
     val raw = rawValue.trim()
     if (raw.isEmpty() || raw.equals("null", ignoreCase = true)) return "—"
-
     val timestampMillis = parseTimestampMillis(raw) ?: return raw
-    val deltaMillis = (nowMillis - timestampMillis).coerceAtLeast(0L)
-    val seconds = deltaMillis / 1_000L
-
+    val seconds = ((nowMillis - timestampMillis).coerceAtLeast(0L)) / 1_000L
+    if (isArabic) {
+        fun count(value: Long, unit: String) = "من " + ltrText(value.toString()) + " " + unit
+        return when {
+            seconds < 45L -> "دلوقتي"
+            seconds < 90L -> "من دقيقة"
+            seconds < 45L * 60L -> count(seconds / 60L, "دقيقة")
+            seconds < 90L * 60L -> "من ساعة"
+            seconds < 22L * 60L * 60L -> count(seconds / 3_600L, "ساعة")
+            seconds < 36L * 60L * 60L -> "من يوم"
+            seconds < 7L * 24L * 60L * 60L -> count(seconds / 86_400L, "يوم")
+            seconds < 14L * 24L * 60L * 60L -> "من أسبوع"
+            seconds < 30L * 24L * 60L * 60L -> count(seconds / 604_800L, "أسبوع")
+            seconds < 60L * 24L * 60L * 60L -> "من شهر"
+            seconds < 365L * 24L * 60L * 60L -> count(seconds / 2_592_000L, "شهر")
+            seconds < 730L * 24L * 60L * 60L -> "من سنة"
+            else -> count(seconds / 31_536_000L, "سنة")
+        }
+    }
     return when {
         seconds < 45L -> "Just now"
         seconds < 90L -> "1 minute ago"
@@ -524,7 +857,6 @@ internal fun relativeTime(rawValue: String, nowMillis: Long = System.currentTime
         else -> "${seconds / 31_536_000L} years ago"
     }
 }
-
 private fun parseTimestampMillis(raw: String): Long? {
     raw.toLongOrNull()?.let { value ->
         return when {
@@ -2168,7 +2500,7 @@ private fun MainShell(
                 },
                 actions = {
                     if (busy) CircularProgressIndicator(Modifier.padding(14.dp).size(18.dp), strokeWidth = 2.dp)
-                    else IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh") }
+                    else IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, contentDescription = uiText("Refresh")) }
                 },
                 colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
                     containerColor = AppSurface,
@@ -2237,6 +2569,7 @@ private fun MainShell(
                     )
                     AppScreen.UserHistory -> UserHistoryScreen(
                         usersPayload = historyOverview,
+                        isArabic = isArabic,
                         loading = historyLoading,
                         error = historyError,
                         selectedDays = historyDays,
@@ -2262,6 +2595,7 @@ private fun MainShell(
                     AppScreen.Network -> NetworkScreen(network, busy, onSaveNetwork)
                     AppScreen.WAN -> WanScreen(
                         wanStatus = wanStatus,
+                        isArabic = isArabic,
                         routerDslStatus = routerDslStatus,
                         loading = wanLoading,
                         busy = wanBusy,
@@ -2359,7 +2693,7 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(if (appArabicLanguageState.value) "متبقي " + ltrText("${remaining.fmt()} GB") else ltrText("${remaining.fmt()} GB remaining"), color = Color(0xFFB8C5E2), fontSize = 12.sp)
+                    Text(if (appArabicLanguageState.value) "فاضل " + ltrText("${remaining.fmt()} GB") else ltrText("${remaining.fmt()} GB remaining"), color = Color(0xFFB8C5E2), fontSize = 12.sp)
                     Text(if (appArabicLanguageState.value) ltrText("${(progress * 100).toInt()}%") + " مستخدم" else ltrText("${(progress * 100).toInt()}% used"), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -2922,7 +3256,7 @@ private fun DeviceCard(device: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: 
                 StatusPill(if (online) "ONLINE" else "OFFLINE", if (online) Mint else Muted)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(uiText("${used.fmt()} GB used"), fontSize = 12.sp, color = Ink, fontWeight = FontWeight.SemiBold)
+                Text(ltrText("${used.fmt()} GB") + " " + (if (appArabicLanguageState.value) "مستخدمة" else "used"), fontSize = 12.sp, color = Ink, fontWeight = FontWeight.SemiBold)
                 Text(if (allowance > 0) ltrText("${allowance.fmt()} GB") + " " + uiText("quota") else uiText("No quota limit"), fontSize = 12.sp, color = Muted)
             }
             QuotaProgressBar(percent, modifier = Modifier.fillMaxWidth().height(5.dp), color = if (percent > .9f) Danger else Blue, trackColor = AppTrack)
@@ -2939,7 +3273,7 @@ private fun DeviceCard(device: JSONObject, onBlock: (Boolean) -> Unit, onTopUp: 
                         disabledContainerColor = AppButtonSurface,
                         disabledContentColor = Muted
                     )
-                ) { Text(if (adminBlocked) "Unblock" else "Block") }
+                ) { Text(uiText(if (adminBlocked) "Unblock" else "Block")) }
                 IconButton(onClick = onRemove) { Icon(Icons.Filled.Delete, contentDescription = "Remove device", tint = Danger) }
             }
         }
@@ -2993,7 +3327,7 @@ private fun DeviceSettingsScreen(
                     Column { Text(uiText("IP address"), color = Muted, fontSize = 11.sp); Text(device.optString("ip").ifBlank { "Not available" }, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                     Column(horizontalAlignment = Alignment.End) { Text(uiText("MAC address"), color = Muted, fontSize = 11.sp); Text(device.optString("mac", "—"), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                 }
-                Text(ltrText("${used.fmt()} GB used by this device"), color = Muted, fontSize = 12.sp)
+                Text(ltrText("${used.fmt()} GB") + " " + uiText("GB used by this device"), color = Muted, fontSize = 12.sp)
             }
         }
 
@@ -3198,7 +3532,7 @@ private fun UserCard(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (appArabicLanguageState.value) "حالة الأجهزة" else "DEVICE STATUS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                        Text(uiText(if (appArabicLanguageState.value) "حالة الأجهزة" else "DEVICE STATUS"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                         Spacer(Modifier.weight(1f))
                         Surface(shape = RoundedCornerShape(20.dp), color = if (onlineDevices > 0) OnlineSurface else AppTrack) {
                             Text(
@@ -3223,14 +3557,14 @@ private fun UserCard(
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Box(Modifier.size(7.dp).clip(CircleShape).background(if (isOnline) Color(0xFF22C55E) else Muted))
-                                Text(if (isOnline) "ONLINE" else "OFFLINE", color = if (isOnline) Color(0xFF22C55E) else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(uiText(if (isOnline) "ONLINE" else "OFFLINE"), color = if (isOnline) Color(0xFF22C55E) else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(uiText("${used.fmt()} GB used"), fontSize = 12.sp, color = Ink, fontWeight = FontWeight.SemiBold)
+                Text(ltrText("${used.fmt()} GB") + " " + (if (appArabicLanguageState.value) "مستخدمة" else "used"), fontSize = 12.sp, color = Ink, fontWeight = FontWeight.SemiBold)
                 Text(if (allowance > 0) ltrText("${allowance.fmt()} GB") + " " + uiText("quota") else uiText(if (user.optBoolean("exempt_quota")) "Quota exempt" else "Auto quota"), fontSize = 12.sp, color = Muted)
             }
             if (liveMetrics != null) {
@@ -3267,7 +3601,7 @@ private fun UserCard(
                         disabledContainerColor = AppButtonSurface,
                         disabledContentColor = Muted
                     )
-                ) { Text(if (adminBlocked) "Unblock" else "Block") }
+                ) { Text(uiText(if (adminBlocked) "Unblock" else "Block")) }
             }
             if (portalAccount != null) {
                 OutlinedButton(
@@ -3345,7 +3679,7 @@ private fun UserSettingsScreen(
                     else if (user.optBoolean("guest", false)) StatusPill("GUEST", Amber)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(uiText("${used.fmt()} GB used"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    Text(ltrText("${used.fmt()} GB") + " " + (if (appArabicLanguageState.value) "مستخدمة" else "used"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     Text(if (allowance > 0) ltrText("${allowance.fmt()} GB") + " " + uiText("quota") else uiText(if (exemptQuota) "Unlimited quota" else "No quota assigned"), fontSize = 12.sp, color = Muted)
                 }
                 QuotaProgressBar(
@@ -3353,7 +3687,7 @@ private fun UserSettingsScreen(
                     color = if (quotaPercent > .9f) Danger else Blue, trackColor = AppTrack
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(if (appArabicLanguageState.value) "استهلاك اليوم: " + ltrText("${todayUsed.fmt()} GB") else "Today: " + ltrText("${todayUsed.fmt()} GB"), color = Muted, fontSize = 11.sp)
+                    Text(if (appArabicLanguageState.value) "استهلاك النهارده: " + ltrText("${todayUsed.fmt()} GB") else "Today: " + ltrText("${todayUsed.fmt()} GB"), color = Muted, fontSize = 11.sp)
                     Text(uiText(if (user.optBoolean("today_throttled", false)) "Daily throttle active" else if (throttleEnabled) "Daily throttle enabled" else "Daily throttle off"), color = if (user.optBoolean("today_throttled", false)) Amber else Muted, fontSize = 11.sp)
                 }
             }
@@ -3382,7 +3716,7 @@ private fun UserSettingsScreen(
                 Column(Modifier.weight(1f)) {
                     Text(uiText("Enable daily throttle"), fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 14.sp)
                     Text(if (appArabicLanguageState.value)
-                    "استهلاك اليوم: " + ltrText("${todayUsed.fmt()} GB") + " · " + (if (user.optBoolean("today_throttled", false)) "السرعة مخفضة" else "السرعة كاملة")
+                    "استهلاك النهارده: " + ltrText("${todayUsed.fmt()} GB") + " · " + (if (user.optBoolean("today_throttled", false)) "السرعة متقللة" else "السرعة كاملة")
                 else
                     "Today: " + ltrText("${todayUsed.fmt()} GB") + " · " + (if (user.optBoolean("today_throttled", false)) "Throttled" else "Full speed"),
                     color = Muted, fontSize = 11.sp)
@@ -4281,7 +4615,7 @@ private fun FirewallScreen(firewall: JSONObject, firewallLog: JSONObject, busy: 
                 }
                 Text((if (appArabicLanguageState.value) "الوضع: " else "Mode: ") + uiText(firewall.optString("mode", status.optString("mode", "unknown"))), color = Muted)
                 Text(if (appArabicLanguageState.value) "مفعّل: " + (if (firewall.optBoolean("enabled", false)) "نعم" else "لا") else "Enabled: " + (if (firewall.optBoolean("enabled", false)) "Yes" else "No"), color = Muted)
-                if (!available) Text(firewall.optString("reason", "Firewall is not enabled or not available on the server."), color = Amber, fontSize = 12.sp)
+                if (!available) Text(uiText(firewall.optString("reason", "Firewall is not enabled or not available on the server.")), color = Amber, fontSize = 12.sp)
             }
         }
         SettingsCard("Temporary IP ban", "Bans expire automatically. Do not ban the gateway or the client subnet.") {
@@ -4293,7 +4627,7 @@ private fun FirewallScreen(firewall: JSONObject, firewallLog: JSONObject, busy: 
                 ip = ""
             }, enabled = available && !busy && ip.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(uiText("Ban for 30 minutes")) }
         }
-        SectionHeader("Active bans", "${bans.size} entries")
+        SectionHeader("Active bans", if (appArabicLanguageState.value) "${bans.size} حظر مؤقت" else "${bans.size} entries")
         if (bans.isEmpty()) EmptyState("No active bans shown", "The server may not currently have any temporary IP bans.")
         bans.forEach { ban ->
             val address = ban.optString("ip", ban.optString("address", ""))
@@ -4397,6 +4731,7 @@ private fun SettingsScreen(
 private fun WanScreen(
     wanStatus: JSONObject,
     routerDslStatus: JSONObject,
+    isArabic: Boolean,
     loading: Boolean,
     busy: Boolean,
     message: String?,
@@ -4461,7 +4796,7 @@ private fun WanScreen(
         val p = data?.optJSONObject(key) ?: return "—"
         val up = p.opt("upstream")?.toString()?.takeIf { it != "null" } ?: "—"
         val down = p.opt("downstream")?.toString()?.takeIf { it != "null" } ?: "—"
-        return "Up " + up + unit + " · Down " + down + unit
+        return (if (isArabic) "رفع " else "Up ") + up + unit + " · " + (if (isArabic) "تنزيل " else "Down ") + down + unit
     }
 
     Column(
@@ -4470,11 +4805,11 @@ private fun WanScreen(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("WAN controls", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("Gateway WAN, PPPoE and DSL line management", color = Muted, fontSize = 12.sp)
+                Text(uiText("WAN controls"), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(uiText("Gateway WAN, PPPoE and DSL line management"), color = Muted, fontSize = 12.sp)
             }
             IconButton(onClick = onRefresh, enabled = !loading && !busy) {
-                Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
+                Icon(Icons.Filled.Refresh, contentDescription = uiText("Refresh"))
             }
         }
         if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
@@ -4491,7 +4826,7 @@ private fun WanScreen(
                 WanMetric("PEER IP", wanStatus.optString("ppp_peer").ifBlank { "—" }, Modifier.weight(1f))
                 WanMetric("INTERNET", if (wanStatus.optBoolean("internet")) "Online" else "Offline", Modifier.weight(1f), valueColor = if (wanStatus.optBoolean("internet")) Color(0xFF22C55E) else Danger)
             }
-            WanPairRow("Last renewed", relativeTime(wanStatus.optString("renew_last")))
+            WanPairRow("Last renewed", relativeTime(wanStatus.optString("renew_last"), isArabic = isArabic))
             WanRenewCountdown(
                 enabled = renewEnabled && activeWan,
                 linkUp = pppUp,
@@ -4510,20 +4845,20 @@ private fun WanScreen(
                 onClick = { confirm = "renew" },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = activeWan && pppUp && !busy
-            ) { Text("Restart PPPoE — renew public IP") }
+            ) { Text(uiText("Restart PPPoE — renew public IP")) }
             Button(
                 onClick = { confirm = "router" },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = routerDslStatus.optBoolean("configured") && !busy
-            ) { Text("Reboot router") }
+            ) { Text(uiText("Reboot router")) }
             if (!routerDslStatus.optBoolean("configured")) {
-                Text("Configure router admin credentials in DSL settings below to enable router reboot.", color = Muted, fontSize = 11.sp)
+                Text(uiText("Configure router admin credentials in DSL settings below to enable router reboot."), color = Muted, fontSize = 11.sp)
             }
         }
 
         WanSectionCard("Automatic router reboot", "Repeatedly restarts the physical router. DSL, Wi-Fi and Internet will be unavailable during each reboot.") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Auto reboot", color = Ink, modifier = Modifier.weight(1f))
+                Text(uiText("Auto reboot"), color = Ink, modifier = Modifier.weight(1f))
                 Switch(autoRebootEnabled, { autoRebootEnabled = it }, enabled = activeWan && !busy && autoRebootStatus.optBoolean("available", false))
             }
             OutlinedTextField(
@@ -4531,7 +4866,7 @@ private fun WanScreen(
                 onValueChange = { autoRebootMinutes = it.filter(Char::isDigit).take(6) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text("Reboot every (minutes · min 5)") },
+                label = { Text(uiText("Reboot every (minutes · min 5)")) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
             )
             Button(
@@ -4539,16 +4874,16 @@ private fun WanScreen(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = activeWan && !busy && autoRebootStatus.optBoolean("available", false) &&
                     autoRebootMinutes.toIntOrNull()?.let { it >= 5 } == true
-            ) { Text("Save auto reboot") }
+            ) { Text(uiText("Save auto reboot")) }
             if (!autoRebootStatus.optBoolean("available", false)) {
-                Text("The gateway does not expose the recurring auto-reboot API yet. Update the server before enabling this option.",
+                Text(uiText("The gateway does not expose the recurring auto-reboot API yet. Update the server before enabling this option."),
                     color = Amber, fontSize = 11.sp)
             }
         }
 
         WanSectionCard("Automatic public IP renewal", "Each scheduled PPPoE redial briefly interrupts Internet.") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Auto-renew", color = Ink, modifier = Modifier.weight(1f))
+                Text(uiText("Auto-renew"), color = Ink, modifier = Modifier.weight(1f))
                 Switch(renewEnabled, { renewEnabled = it }, enabled = activeWan && !busy)
             }
             OutlinedTextField(
@@ -4556,14 +4891,14 @@ private fun WanScreen(
                 onValueChange = { renewMinutes = it.filter(Char::isDigit).take(6) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text("Renew every (minutes · min 5)") },
+                label = { Text(uiText("Renew every (minutes · min 5)")) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
             )
             Button(
                 onClick = { onSaveRenew(renewEnabled, renewMinutes.toIntOrNull()?.coerceAtLeast(5) ?: 480) },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = activeWan && !busy && renewMinutes.toIntOrNull() != null
-            ) { Text("Save auto-renew") }
+            ) { Text(uiText("Save auto-renew")) }
         }
 
         WanSectionCard("PPPoE MTU / MRU", "MTU and MRU are changed together. Applying the value restarts quota-wan-ppp and briefly disconnects Internet.") {
@@ -4577,14 +4912,14 @@ private fun WanScreen(
                 onValueChange = { mtuValue = it.filter(Char::isDigit).take(4) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text("New MTU (1280–1492)") },
+                label = { Text(uiText("New MTU (1280–1492)")) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
             )
             Button(
                 onClick = { confirm = "mtu" },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = activeWan && pppUp && !busy && (mtuValue.toIntOrNull()?.let { it in 1280..1492 } == true) && mtu.optBoolean("available", pppUp)
-            ) { Text("Apply MTU") }
+            ) { Text(uiText("Apply MTU")) }
         }
 
         WanSectionCard("DSL line statistics", "Read-only sync and line-health data from the bridged ZTE router.") {
@@ -4597,8 +4932,8 @@ private fun WanScreen(
                 else -> dslState
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(stateLabel, color = if (dslState == "connected") Mint else Amber, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                OutlinedButton(onClick = onRefreshRouterDsl, enabled = dslEnabled && !busy) { Text("Refresh data") }
+                Text(uiText(stateLabel), color = if (dslState == "connected") Mint else Amber, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                OutlinedButton(onClick = onRefreshRouterDsl, enabled = dslEnabled && !busy) { Text(uiText("Refresh data")) }
             }
             if (dslData != null) {
                 val sync = dslData.optJSONObject("sync_rate_mbps") ?: JSONObject()
@@ -4608,8 +4943,8 @@ private fun WanScreen(
                 }
             } else {
                 Text(
-                    if (dslState == "disabled") "Enable DSL monitoring to retrieve sync rates, SNR, attenuation and line errors."
-                    else "Configure the ZTE router admin account below and enable monitoring to retrieve DSL statistics.",
+                    uiText(if (dslState == "disabled") "Enable DSL monitoring to retrieve sync rates, SNR, attenuation and line errors."
+                    else "Configure the ZTE router admin account below and enable monitoring to retrieve DSL statistics."),
                     color = Muted, fontSize = 11.sp
                 )
             }
@@ -4617,14 +4952,14 @@ private fun WanScreen(
                 Modifier.fillMaxWidth().clickable { showDslDetails = !showDslDetails }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(if (showDslDetails) "Hide details" else "Show line details", color = Blue, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text(uiText(if (showDslDetails) "Hide details" else "Show line details"), color = Blue, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.weight(1f))
                 Icon(if (showDslDetails) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null, tint = Blue)
             }
             if (showDslDetails) {
                 if (dslData != null) {
                     Text(
-                        dslData.optString("status", "Unknown") + " · " + dslData.optString("modulation", "DSL") +
-                            " · Profile " + dslData.optString("profile", "—"),
+                        uiText(dslData.optString("status", "Unknown")) + " · " + dslData.optString("modulation", "DSL") +
+                            " · " + uiText("Profile") + " " + dslData.optString("profile", "—"),
                         color = Muted, fontSize = 11.sp
                     )
                     WanPairRow("Attainable rate", pair(dslData, "attainable_rate_mbps", " Mbps"))
@@ -4639,21 +4974,21 @@ private fun WanScreen(
                     WanPairRow("Data path", dslData.optString("data_path").ifBlank { "—" })
                     WanPairRow("Showtime", dslData.optString("showtime").ifBlank { "—" })
                     WanPairRow("Encapsulation", dslData.optString("link_encapsulation").ifBlank { "—" })
-                    WanPairRow("Last updated", relativeTime(routerDslStatus.optString("last_success")))
+                    WanPairRow("Last updated", relativeTime(routerDslStatus.optString("last_success"), isArabic = isArabic))
                     if (dslState == "stale") MessagePanel("The router is unreachable. Values shown are the last successful DSL sample.", true)
                 }
                 HorizontalDivider(color = AppDivider)
-                Text("Router connection settings", color = Ink, fontWeight = FontWeight.SemiBold)
+                Text(uiText("Router connection settings"), color = Ink, fontWeight = FontWeight.SemiBold)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Enable DSL monitoring", color = Ink, modifier = Modifier.weight(1f))
+                    Text(uiText("Enable DSL monitoring"), color = Ink, modifier = Modifier.weight(1f))
                     Switch(dslEnabled, { dslEnabled = it }, enabled = !busy)
                 }
-                OutlinedTextField(routerHost, { routerHost = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Router IP address") })
-                OutlinedTextField(routerUser, { routerUser = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Router username") })
+                OutlinedTextField(routerHost, { routerHost = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(uiText("Router IP address")) })
+                OutlinedTextField(routerUser, { routerUser = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(uiText("Router username")) })
                 OutlinedTextField(
                     routerPass, { routerPass = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("Router password") },
-                    placeholder = { Text(if (routerDslStatus.optBoolean("has_password")) "Stored — leave blank to keep" else "Enter router admin password") },
+                    label = { Text(uiText("Router password")) },
+                    placeholder = { Text(uiText(if (routerDslStatus.optBoolean("has_password")) "Stored — leave blank to keep" else "Enter router admin password")) },
                     visualTransformation = PasswordVisualTransformation()
                 )
                 Button(
@@ -4663,8 +4998,8 @@ private fun WanScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy && routerHost.isNotBlank() && (!dslEnabled || routerUser.isNotBlank())
-                ) { Text("Save router settings") }
-                Text("Router credentials stay on the Redfield gateway; the app receives only status and line readings.", color = Muted, fontSize = 11.sp)
+                ) { Text(uiText("Save router settings")) }
+                Text(uiText("Router credentials stay on the Redfield gateway; the app receives only status and line readings."), color = Muted, fontSize = 11.sp)
             }
         }
 
@@ -4672,59 +5007,66 @@ private fun WanScreen(
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("WAN mode", color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text(if (wanEnabled) "WAN (strong) mode enabled" else "LAN mode enabled", color = Muted, fontSize = 11.sp)
+                        Text(uiText("WAN mode"), color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(uiText(if (wanEnabled) "WAN (strong) mode enabled" else "LAN mode enabled"), color = Muted, fontSize = 11.sp)
                     }
                     Switch(checked = wanEnabled, onCheckedChange = { wanEnabled = it }, enabled = !busy)
                     IconButton(onClick = { showWanModeDetails = !showWanModeDetails }) {
-                        Icon(if (showWanModeDetails) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = if (showWanModeDetails) "Hide WAN settings" else "Show WAN settings", tint = Muted)
+                        Icon(if (showWanModeDetails) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = uiText(if (showWanModeDetails) "Hide WAN settings" else "Show WAN settings"), tint = Muted)
                     }
                 }
                 if (showWanModeDetails) {
-                    Text("In strong WAN mode the gateway dials PPPoE itself. The ZTE router must be in Bridge/AP mode.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                    Text(uiText("In strong WAN mode the gateway dials PPPoE itself. The ZTE router must be in Bridge/AP mode."), color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
             if (wanEnabled) {
-                OutlinedTextField(pppoeUser, { pppoeUser = it }, Modifier.fillMaxWidth(), label = { Text("PPPoE username") }, singleLine = true)
+                OutlinedTextField(pppoeUser, { pppoeUser = it }, Modifier.fillMaxWidth(), label = { Text(uiText("PPPoE username")) }, singleLine = true)
                 OutlinedTextField(
                     pppoePassword, { pppoePassword = it }, Modifier.fillMaxWidth(),
-                    label = { Text("PPPoE password") },
-                    placeholder = { Text(if (wanStatus.optBoolean("pppoe_has_password")) "Stored — leave blank to keep" else "Enter ISP password") },
+                    label = { Text(uiText("PPPoE password")) },
+                    placeholder = { Text(uiText(if (wanStatus.optBoolean("pppoe_has_password")) "Stored — leave blank to keep" else "Enter ISP password")) },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true
                 )
                 OutlinedTextField(
                     wanIf, { wanIf = it }, Modifier.fillMaxWidth(),
-                    label = { Text("WAN interface (optional · two-NIC only)") },
-                    placeholder = { Text("e.g. eth1") },
+                    label = { Text(uiText("WAN interface (optional · two-NIC only)")) },
+                    placeholder = { Text(uiText("e.g. eth1")) },
                     singleLine = true
                 )
                 OutlinedButton(
                     onClick = { onTestPppoe(pppoePayload()) },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy && pppoeUser.isNotBlank() && pppoePassword.isNotBlank()
-                ) { Text("Test PPPoE connection") }
+                ) { Text(uiText("Test PPPoE connection")) }
                 if (pppoeTest != null) {
                     val ok = pppoeTest.optBoolean("ok")
                     MessagePanel(
                         if (ok) {
-                            "Test passed · local " + pppoeTest.optString("local_ip", "—") +
-                                " · peer " + pppoeTest.optString("peer_ip", "—") +
-                                " · Internet " + if (pppoeTest.optBoolean("internet")) "reachable" else "unreachable"
+                            if (isArabic) {
+                                "الاختبار نجح · IP المحلي " + pppoeTest.optString("local_ip", "—") +
+                                    " · IP الطرف الآخر " + pppoeTest.optString("peer_ip", "—") +
+                                    " · الإنترنت " + if (pppoeTest.optBoolean("internet")) "شغال" else "مش واصل"
+                            } else {
+                                "Test passed · local " + pppoeTest.optString("local_ip", "—") +
+                                    " · peer " + pppoeTest.optString("peer_ip", "—") +
+                                    " · Internet " + if (pppoeTest.optBoolean("internet")) "reachable" else "unreachable"
+                            }
                         } else {
-                            "Test " + pppoeTest.optString("status", "failed") + ": " + pppoeTest.optString("detail", "No details")
+                            if (isArabic) "الاختبار فشل: " + pppoeTest.optString("detail", "مفيش تفاصيل")
+                            else "Test " + pppoeTest.optString("status", "failed") + ": " + pppoeTest.optString("detail", "No details")
                         },
                         !ok
                     )
                 }
                 Button(onClick = { confirm = "apply-wan" }, modifier = Modifier.fillMaxWidth(), enabled = !busy && pppoeUser.isNotBlank()) {
-                    Text("Apply now")
+                    Text(uiText("Apply now"))
                 }
             } else {
                 Button(onClick = { confirm = "apply-lan" }, modifier = Modifier.fillMaxWidth(), enabled = activeWan && !busy) {
-                    Text("Revert to LAN")
+                    Text(uiText("Revert to LAN"))
                 }
-                Text("Return the router to routed/NAT mode before applying LAN mode.", color = Muted, fontSize = 11.sp)
+                Text(uiText("Return the router to routed/NAT mode before applying LAN mode."), color = Muted, fontSize = 11.sp)
             }
-            Text("A topology change rewires the gateway and schedules a gateway restart. Internet may be interrupted until it reconnects.", color = Muted, fontSize = 11.sp)
+            Text(uiText("A topology change rewires the gateway and schedules a gateway restart. Internet may be interrupted until it reconnects."), color = Muted, fontSize = 11.sp)
                 }
             }
         }
@@ -4742,14 +5084,14 @@ private fun WanScreen(
         val warning = when (confirm) {
             "apply-wan" -> "The gateway will reconfigure interfaces and DNS/DHCP, dial PPPoE and schedule its own restart. The router must already be in Bridge/AP mode."
             "apply-lan" -> "The gateway will restore LAN topology and schedule a restart. Put the router back into routed/NAT mode first."
-            "mtu" -> "MTU and MRU will both be set to " + mtuValue + ". Only the PPPoE service will restart; Internet may pause briefly."
+            "mtu" -> if (isArabic) "هيتم ضبط MTU وMRU على " + mtuValue + ". خدمة PPPoE بس هتتعاد، والنت ممكن يفصل لحظات." else "MTU and MRU will both be set to " + mtuValue + ". Only the PPPoE service will restart; Internet may pause briefly."
             "renew" -> "The gateway will restart the PPPoE dial to request a new public IP. Internet will pause briefly during reconnection."
             else -> "This restarts the router. DSL, Wi-Fi and Internet will be unavailable for several minutes."
         }
         AlertDialog(
             onDismissRequest = { confirm = "" },
-            title = { Text(title) },
-            text = { Text(warning) },
+            title = { Text(uiText(title)) },
+            text = { Text(uiText(warning)) },
             confirmButton = {
                 TextButton(onClick = {
                     val action = confirm
@@ -4761,9 +5103,9 @@ private fun WanScreen(
                         "renew" -> onRenewWan()
                         "router" -> onRebootRouter()
                     }
-                }) { Text("Confirm", color = if (confirm == "router") Danger else MaterialTheme.colorScheme.primary) }
+                }) { Text(uiText("Confirm"), color = if (confirm == "router") Danger else MaterialTheme.colorScheme.primary) }
             },
-            dismissButton = { TextButton(onClick = { confirm = "" }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { confirm = "" }) { Text(uiText("Cancel")) } }
         )
     }
 }
@@ -4772,8 +5114,8 @@ private fun WanScreen(
 private fun WanSectionCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(subtitle, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            Text(uiText(title), color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(uiText(subtitle), color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             content()
         }
     }
@@ -4782,8 +5124,8 @@ private fun WanSectionCard(title: String, subtitle: String, content: @Composable
 @Composable
 private fun WanMetric(label: String, value: String, modifier: Modifier = Modifier, suffix: String = "", valueColor: Color = Ink) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(label, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-        Text(value + suffix, color = valueColor, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(uiText(label), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+        Text(uiText(value) + suffix, color = valueColor, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -4839,10 +5181,10 @@ private fun WanRenewCountdown(
                 Icon(Icons.Filled.Refresh, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("AUTO-RENEW COUNTDOWN", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
-                Text(label, color = Muted, fontSize = 10.sp)
+                Text(uiText("AUTO-RENEW COUNTDOWN"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                Text(uiText(label), color = Muted, fontSize = 10.sp)
             }
-            Text(value, color = tint, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            Text(uiText(value), color = tint, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
         }
     }
 }
@@ -4899,10 +5241,10 @@ private fun WanAutoRebootCountdown(
                 Icon(Icons.Filled.Refresh, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("AUTO REBOOT IN", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
-                Text(label, color = Muted, fontSize = 10.sp)
+                Text(uiText("AUTO REBOOT IN"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                Text(uiText(label), color = Muted, fontSize = 10.sp)
             }
-            Text(value, color = tint, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            Text(uiText(value), color = tint, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
         }
     }
 }
@@ -4910,8 +5252,8 @@ private fun WanAutoRebootCountdown(
 @Composable
 private fun WanPairRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-        Text(value, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1.35f))
+        Text(uiText(label), color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+        Text(uiText(value), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1.35f))
     }
 }
 
