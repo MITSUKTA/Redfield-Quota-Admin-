@@ -789,7 +789,8 @@ private val arabicUiText: Map<String, String> = mapOf(
     "Blank = inherit default" to "سيبه فاضي عشان يستخدم الافتراضي",
     "Internet connection works" to "النت شغال",
     "Connection security" to "أمان الاتصال",
-    "Session security" to "أمان الجلسة"
+    "Session security" to "أمان الجلسة",
+    "Configure router admin credentials in DSL settings below to enable router reboot." to "ظبّط بيانات دخول أدمن الراوتر في إعدادات DSL اللي تحت عشان تقدر تعيد تشغيله."
 )
 
 private fun uiText(value: String): String {
