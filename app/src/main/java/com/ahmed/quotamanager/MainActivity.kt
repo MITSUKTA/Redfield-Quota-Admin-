@@ -2777,6 +2777,23 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
     val remaining = bundle.optDouble("remaining_gb", 0.0)
     val total = bundle.optDouble("total_gb", 0.0)
     val progress = if (total > 0) (used / total).toFloat().coerceIn(0f, 1f) else 0f
+    val renewalDays = bundle.optString("days_left", "").trim()
+    val renewalCountdown = if (renewalDays.isBlank() || renewalDays == "—") {
+        if (appArabicLanguageState.value) "موعد التجديد غير متاح" else "Renewal date unavailable"
+    } else {
+        val days = renewalDays.toIntOrNull()
+        if (appArabicLanguageState.value) {
+            when (days) {
+                0 -> "التجديد اليوم"
+                1 -> "متبقي يوم واحد على التجديد"
+                2 -> "متبقي يومين على التجديد"
+                else -> "متبقي " + ltrText(renewalDays) +
+                    (if (days in 3..10) " أيام على التجديد" else " يومًا على التجديد")
+            }
+        } else {
+            renewalDays + if (days == 1) " day until renewal" else " days until renewal"
+        }
+    }
     val connected = devices.count { it.optBoolean("connected", false) }
     val blocked = devices.count { it.optBoolean("blocked", false) }
     val internet = if (dashboard.isNull("internet")) null else dashboard.optBoolean("internet")
@@ -2798,7 +2815,14 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
                 HorizontalDivider(color = Color(0xFF33415E))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(uiText("Monthly data used"), color = Color(0xFFB8C5E2), fontSize = 12.sp)
-                    Text(uiText(quotaGaugeStyle.uppercase()), color = Color(0xFFB8C5E2), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        renewalCountdown,
+                        color = Color(0xFFB8C5E2),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 Box(Modifier.fillMaxWidth().height(132.dp)) {
                     QuotaUsageGauge(
