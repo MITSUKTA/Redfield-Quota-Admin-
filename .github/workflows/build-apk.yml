@@ -12,7 +12,7 @@ on:
       - '.github/workflows/build-apk.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -41,10 +41,22 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+      # Actions artifact storage is currently full for this repository.
+      # Store downloadable APKs as GitHub Release assets instead. GitHub Releases
+      # have a separate quota model and allow files up to 2 GiB.
+      - name: Publish APK release asset
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3
         with:
-          name: redfield-native-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
+          tag_name: redfield-native-build-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: Redfield Native APK - Build ${{ github.run_number }}
+          body: |
+            Automated Android debug APK build.
+
+            Commit: ${{ github.sha }}
+            Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          prerelease: true
+          make_latest: false
+          files: app/build/outputs/apk/debug/app-debug.apk
+          fail_on_unmatched_files: true
