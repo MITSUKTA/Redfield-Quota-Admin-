@@ -2788,7 +2788,7 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
                 1 -> "متبقي يوم واحد على التجديد"
                 2 -> "متبقي يومين على التجديد"
                 else -> "متبقي " + ltrText(renewalDays) +
-                    (if (days in 3..10) " أيام على التجديد" else " يومًا على التجديد")
+                    (if (days != null && days in 3..10) " أيام على التجديد" else " يومًا على التجديد")
             }
         } else {
             renewalDays + if (days == 1) " day until renewal" else " days until renewal"
