@@ -501,6 +501,13 @@ private val arabicUiText: Map<String, String> = mapOf(
     "Settings" to "الإعدادات",
     "Network settings" to "إعدادات الشبكة",
     "WAN" to "الـWAN",
+    "LAN" to "الشبكة المحلية",
+    "LAN managed devices" to "أجهزة الشبكة المحلية",
+    "Local network traffic" to "حركة الشبكة المحلية",
+    "LAN device traffic" to "حركة الأجهزة داخل الشبكة",
+    "Total local traffic across all managed devices" to "إجمالي حركة الشبكة المحلية لكل الأجهزة",
+    "Local network download + upload · Tap a day" to "تنزيل ورفع الشبكة المحلية · اختار يوم",
+    "Each user's local network download, upload and total for this day." to "استهلاك كل مستخدم داخل الشبكة المحلية في التنزيل والرفع وإجمالي اليوم.",
     "WAN controls" to "التحكم في الـWAN",
     "Gateway WAN, PPPoE and DSL line management" to "إدارة اتصال البوابة وPPPoE وخط الـDSL",
     "WAN status" to "حالة الـWAN",
@@ -996,7 +1003,15 @@ private data class LiveTrafficMetrics(
     val activeAppIcon: String = "activity",
     val activeAppColorHex: String = "#64748B",
     val activeAppDomain: String = "",
-    val activeAppRecentDomains: List<String> = emptyList()
+    val activeAppRecentDomains: List<String> = emptyList(),
+    val lanDownloadMbps: Double = 0.0,
+    val lanUploadMbps: Double = 0.0,
+    val lanTopConsumerUserName: String = "Waiting for traffic",
+    val lanTopConsumerDeviceName: String = "No active device yet",
+    val lanTopConsumerIp: String = "",
+    val lanTopConsumerDownloadMbps: Double = 0.0,
+    val lanTopConsumerUploadMbps: Double = 0.0,
+    val lanTopConsumerSharePercent: Double = 0.0
 )
 
 private data class LiveUserMetrics(
@@ -1047,6 +1062,8 @@ class MainActivity : ComponentActivity() {
     private var analyticsDailyError by mutableStateOf<String?>(null)
     private var monitoringPayload by mutableStateOf(JSONObject())
     private var dailyUsageHistory by mutableStateOf(emptyList<JSONObject>())
+    private var dailyLanUsageHistory by mutableStateOf(emptyList<JSONObject>())
+    private var dailyUsageScopeLan by mutableStateOf(false)
     private var dailyHistoryLoading by mutableStateOf(false)
     private var selectedHistoryDate by mutableStateOf<String?>(null)
     private var dailyUserDetails by mutableStateOf(emptyList<JSONObject>())
@@ -1063,6 +1080,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("quota_manager_native", Context.MODE_PRIVATE)
         isArabic = prefs.getBoolean("language_ar", false)
+        dailyUsageScopeLan = prefs.getBoolean("usage_history_scope_lan", false)
         appArabicLanguageState.value = isArabic
         appDarkModeState.value = prefs.getBoolean("dark_mode", true)
         appPaletteIdState.value = prefs.getString("theme_palette", "cobalt")
@@ -1109,6 +1127,15 @@ class MainActivity : ComponentActivity() {
                         monitoringPayload = monitoringPayload,
                         onRefreshAnalytics = ::loadAnalytics,
                         dailyUsageHistory = dailyUsageHistory,
+                        dailyLanUsageHistory = dailyLanUsageHistory,
+                        dailyUsageScopeLan = dailyUsageScopeLan,
+                        onDailyUsageScopeChange = { enabled ->
+                            if (dailyUsageScopeLan != enabled) {
+                                dailyUsageScopeLan = enabled
+                                prefs.edit().putBoolean("usage_history_scope_lan", enabled).apply()
+                                selectedHistoryDate?.let { loadDailyUsageDetails(it, enabled) }
+                            }
+                        },
                         dailyHistoryLoading = dailyHistoryLoading,
                         historyOverview = historyOverview,
                         historyLoading = historyLoading,
@@ -1181,7 +1208,7 @@ class MainActivity : ComponentActivity() {
                         onNavigate = ::navigate,
                         onOpenUserSettings = ::openUserSettings,
                         onOpenDeviceSettings = ::openDeviceSettings,
-                        onSelectUsageDate = ::loadDailyUsageDetails,
+                        onSelectUsageDate = { date -> loadDailyUsageDetails(date, dailyUsageScopeLan) },
                         onDismissUsageDetails = ::dismissDailyUsageDetails,
                         onDarkModeChange = { enabled ->
                             appDarkModeState.value = enabled
@@ -1303,7 +1330,15 @@ class MainActivity : ComponentActivity() {
             activeAppIcon = liveTraffic.activeAppIcon,
             activeAppColorHex = liveTraffic.activeAppColorHex,
             activeAppDomain = liveTraffic.activeAppDomain,
-            activeAppRecentDomains = liveTraffic.activeAppRecentDomains
+            activeAppRecentDomains = liveTraffic.activeAppRecentDomains,
+            lanDownloadMbps = liveTraffic.lanDownloadMbps,
+            lanUploadMbps = liveTraffic.lanUploadMbps,
+            lanTopConsumerUserName = liveTraffic.lanTopConsumerUserName,
+            lanTopConsumerDeviceName = liveTraffic.lanTopConsumerDeviceName,
+            lanTopConsumerIp = liveTraffic.lanTopConsumerIp,
+            lanTopConsumerDownloadMbps = liveTraffic.lanTopConsumerDownloadMbps,
+            lanTopConsumerUploadMbps = liveTraffic.lanTopConsumerUploadMbps,
+            lanTopConsumerSharePercent = liveTraffic.lanTopConsumerSharePercent
         )
 
         liveUserMetrics = usersNow.associate { user ->
@@ -1319,9 +1354,24 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun updateLiveTrafficAnalytics(snapshot: JSONObject) {
-        // /api/history/live returns actual rates in bps plus the current device, owner, app and domains.
+        // The server returns WAN and LAN rates separately in the same live snapshot.
         val downloadMbps = snapshot.optLong("total_down_bps", 0L).coerceAtLeast(0L).toDouble() / 1_000_000.0
         val uploadMbps = snapshot.optLong("total_up_bps", 0L).coerceAtLeast(0L).toDouble() / 1_000_000.0
+        val liveDevices = snapshot.optJSONArray("devices").toObjectList()
+        val lanDeviceDownBps = liveDevices.sumOf { it.optLong("lan_down_bps", 0L).coerceAtLeast(0L) }
+        val lanDeviceUpBps = liveDevices.sumOf { it.optLong("lan_up_bps", 0L).coerceAtLeast(0L) }
+        val lanDownBps = snapshot.optLong("total_lan_down_bps", 0L).coerceAtLeast(0L)
+            .takeIf { it > 0L } ?: lanDeviceDownBps
+        val lanUpBps = snapshot.optLong("total_lan_up_bps", 0L).coerceAtLeast(0L)
+            .takeIf { it > 0L } ?: lanDeviceUpBps
+        val lanTop = liveDevices.maxByOrNull {
+            it.optLong("lan_down_bps", 0L).coerceAtLeast(0L) +
+                it.optLong("lan_up_bps", 0L).coerceAtLeast(0L)
+        } ?: JSONObject()
+        val lanTopDownBps = lanTop.optLong("lan_down_bps", 0L).coerceAtLeast(0L)
+        val lanTopUpBps = lanTop.optLong("lan_up_bps", 0L).coerceAtLeast(0L)
+        val lanTotalBps = lanDownBps + lanUpBps
+        val lanTopTotalBps = lanTopDownBps + lanTopUpBps
         val top = snapshot.optJSONObject("top_consumer") ?: JSONObject()
         val app = top.optJSONObject("active_app") ?: JSONObject()
         val appName = app.optString("name").ifBlank {
@@ -1348,7 +1398,17 @@ class MainActivity : ComponentActivity() {
             activeAppIcon = app.optString("icon").ifBlank { "activity" },
             activeAppColorHex = app.optString("color").ifBlank { "#64748B" },
             activeAppDomain = app.optString("domain"),
-            activeAppRecentDomains = recentDomains
+            activeAppRecentDomains = recentDomains,
+            lanDownloadMbps = lanDownBps.toDouble() / 1_000_000.0,
+            lanUploadMbps = lanUpBps.toDouble() / 1_000_000.0,
+            lanTopConsumerDeviceName = lanTop.optString("name").ifBlank { "No active device yet" },
+            lanTopConsumerUserName = lanTop.optString("user_name").ifBlank { "Unassigned user" },
+            lanTopConsumerIp = lanTop.optString("ip"),
+            lanTopConsumerDownloadMbps = lanTopDownBps.toDouble() / 1_000_000.0,
+            lanTopConsumerUploadMbps = lanTopUpBps.toDouble() / 1_000_000.0,
+            lanTopConsumerSharePercent = if (lanTotalBps > 0L) {
+                (lanTopTotalBps.toDouble() / lanTotalBps.toDouble() * 100.0).coerceIn(0.0, 100.0)
+            } else 0.0
         )
     }
 
@@ -1584,6 +1644,18 @@ class MainActivity : ComponentActivity() {
     private fun applyDailyUsagePayload(payload: JSONObject) {
         val rows = (payload.optJSONArray("items") ?: payload.optJSONArray("rows")).toObjectList()
         dailyUsageHistory = rows
+        val lanByDate = payload.optJSONArray("lan_rows").toObjectList().associateBy { it.optString("date") }
+        dailyLanUsageHistory = rows.map { wanRow ->
+            val day = wanRow.optString("date")
+            lanByDate[day] ?: JSONObject()
+                .put("date", day)
+                .put("upload_gb", 0.0)
+                .put("download_gb", 0.0)
+                .put("total_gb", 0.0)
+                .put("up_bytes", 0L)
+                .put("down_bytes", 0L)
+                .put("total_bytes", 0L)
+        }
         analyticsDailyUsage = rows
         analyticsDailySince = payload.optString("since").ifBlank { payload.optString("start_date") }
 
@@ -1596,7 +1668,7 @@ class MainActivity : ComponentActivity() {
 
     private fun loadDailyUsageHistory() {
         lifecycleScope.launch {
-            dailyHistoryLoading = dailyUsageHistory.isEmpty()
+            dailyHistoryLoading = dailyUsageHistory.isEmpty() && dailyLanUsageHistory.isEmpty()
             try {
                 val payload = api.getObject("/api/usage/daily?days=30")
                 applyDailyUsagePayload(payload)
@@ -1610,15 +1682,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun loadDailyUsageDetails(date: String) {
+    private fun loadDailyUsageDetails(date: String, lan: Boolean = dailyUsageScopeLan) {
         lifecycleScope.launch {
             selectedHistoryDate = date
             dailyUserDetails = emptyList()
             dailyUserDetailsError = null
             dailyUserDetailsLoading = true
             try {
-                val payload = api.getObject("/api/usage/daily/$date/users")
-                dailyUserDetails = payload.optJSONArray("items").toObjectList()
+                val payload = if (lan) {
+                    api.getObject("/api/usage/daily/$date/devices?scope=lan")
+                } else {
+                    api.getObject("/api/usage/daily/$date/users")
+                }
+                dailyUserDetails = if (lan) buildLanDailyUserDetails(payload)
+                    else payload.optJSONArray("items").toObjectList()
                 errorMessage = null
             } catch (e: Exception) {
                 handleAuthError(e)
@@ -1627,6 +1704,50 @@ class MainActivity : ComponentActivity() {
                 dailyUserDetailsLoading = false
             }
         }
+    }
+
+    private fun buildLanDailyUserDetails(payload: JSONObject): List<JSONObject> {
+        val deviceRows = (payload.optJSONArray("items")
+            ?: payload.optJSONArray("devices")
+            ?: payload.optJSONArray("rows")).toObjectList()
+        val grouped = linkedMapOf<String, JSONObject>()
+
+        fun amountGb(row: JSONObject, gbKeys: List<String>, byteKeys: List<String>): Double {
+            for (key in gbKeys) {
+                if (row.has(key) && !row.isNull(key)) {
+                    return row.optDouble(key, 0.0).coerceAtLeast(0.0)
+                }
+            }
+            for (key in byteKeys) {
+                if (row.has(key) && !row.isNull(key)) {
+                    return row.optDouble(key, 0.0).coerceAtLeast(0.0) / 1_073_741_824.0
+                }
+            }
+            return 0.0
+        }
+
+        deviceRows.forEach { device ->
+            val userId = device.optInt("user_id", 0)
+            val userName = device.optString("user_name")
+                .ifBlank { device.optString("owner_name").ifBlank { "Unassigned" } }
+            val key = if (userId > 0) "id:$userId" else "name:${userName.lowercase()}"
+            val upGb = amountGb(device, listOf("upload_gb", "up_gb"), listOf("upload_bytes", "up_bytes"))
+            val downGb = amountGb(device, listOf("download_gb", "down_gb"), listOf("download_bytes", "down_bytes"))
+            val user = grouped.getOrPut(key) {
+                JSONObject()
+                    .put("user_id", userId)
+                    .put("user_name", userName)
+                    .put("upload_gb", 0.0)
+                    .put("download_gb", 0.0)
+                    .put("total_gb", 0.0)
+            }
+            val totalUp = user.optDouble("upload_gb", 0.0) + upGb
+            val totalDown = user.optDouble("download_gb", 0.0) + downGb
+            user.put("upload_gb", totalUp)
+                .put("download_gb", totalDown)
+                .put("total_gb", totalUp + totalDown)
+        }
+        return grouped.values.toList()
     }
 
     private fun dismissDailyUsageDetails() {
@@ -2386,6 +2507,9 @@ private fun MainShell(
     onRefreshAnalytics: () -> Unit,
     portalAccounts: List<JSONObject>,
     dailyUsageHistory: List<JSONObject>,
+    dailyLanUsageHistory: List<JSONObject>,
+    dailyUsageScopeLan: Boolean,
+    onDailyUsageScopeChange: (Boolean) -> Unit,
     dailyHistoryLoading: Boolean,
     historyOverview: JSONObject?,
     historyLoading: Boolean,
@@ -2578,7 +2702,9 @@ private fun MainShell(
                     )
                     AppScreen.Overview -> OverviewScreen(dashboard, devices, users, liveTraffic, quotaGaugeStyle, busy, onNavigate)
                     AppScreen.DailyUsageHistory -> DailyUsageHistoryScreen(
-                        dailyItems = dailyUsageHistory,
+                        dailyItems = if (dailyUsageScopeLan) dailyLanUsageHistory else dailyUsageHistory,
+                        isLan = dailyUsageScopeLan,
+                        onScopeChange = onDailyUsageScopeChange,
                         loading = dailyHistoryLoading,
                         selectedDate = selectedHistoryDate,
                         userDetails = dailyUserDetails,
@@ -2717,6 +2843,23 @@ private fun OverviewScreen(dashboard: JSONObject, devices: List<JSONObject>, use
 
 @Composable
 private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
+    var lanSelected by remember { mutableStateOf(false) }
+    val shown = if (lanSelected) metrics.copy(
+        downloadMbps = metrics.lanDownloadMbps,
+        uploadMbps = metrics.lanUploadMbps,
+        topConsumerUserName = metrics.lanTopConsumerUserName,
+        topConsumerDeviceName = metrics.lanTopConsumerDeviceName,
+        topConsumerIp = metrics.lanTopConsumerIp,
+        topConsumerDownloadMbps = metrics.lanTopConsumerDownloadMbps,
+        topConsumerUploadMbps = metrics.lanTopConsumerUploadMbps,
+        topConsumerSharePercent = metrics.lanTopConsumerSharePercent,
+        activeAppName = uiText("Local network traffic"),
+        activeAppCategory = uiText("LAN device traffic"),
+        activeAppIcon = "activity",
+        activeAppColorHex = "#64748B",
+        activeAppDomain = uiText("Local network traffic"),
+        activeAppRecentDomains = emptyList()
+    ) else metrics
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -2733,7 +2876,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(uiText("Real-Time Bandwidth Monitor"), color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text(uiText("All managed devices"), color = Muted, fontSize = 10.sp)
+                    Text(uiText(if (lanSelected) "LAN managed devices" else "All managed devices"), color = Muted, fontSize = 10.sp)
                 }
                 Surface(color = OnlineSurface, shape = RoundedCornerShape(8.dp)) {
                     Row(
@@ -2746,6 +2889,8 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
                     }
                 }
             }
+
+            InterfaceScopeSwitch(isLan = lanSelected, onScopeChange = { lanSelected = it })
 
             // Match the web dashboard's "Top consumer right now" information hierarchy.
             Card(
@@ -2760,7 +2905,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
                         Text(uiText("TOP CONSUMER RIGHT NOW"), color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        metrics.topConsumerDeviceName,
+                        shown.topConsumerDeviceName,
                         color = Ink,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
@@ -2769,8 +2914,8 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
                     )
                     Text(
                         buildString {
-                            append(metrics.topConsumerUserName)
-                            if (metrics.topConsumerIp.isNotBlank()) append(" · ").append(metrics.topConsumerIp)
+                            append(shown.topConsumerUserName)
+                            if (shown.topConsumerIp.isNotBlank()) append(" · ").append(shown.topConsumerIp)
                         },
                         color = Muted,
                         fontSize = 11.sp,
@@ -2778,12 +2923,12 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
                         overflow = TextOverflow.Ellipsis
                     )
                     LiveAppActivityTile(
-                        appName = metrics.activeAppName,
-                        category = metrics.activeAppCategory,
-                        icon = metrics.activeAppIcon,
-                        colorHex = metrics.activeAppColorHex,
-                        domain = metrics.activeAppDomain,
-                        recentDomains = metrics.activeAppRecentDomains
+                        appName = shown.activeAppName,
+                        category = shown.activeAppCategory,
+                        icon = shown.activeAppIcon,
+                        colorHex = shown.activeAppColorHex,
+                        domain = shown.activeAppDomain,
+                        recentDomains = shown.activeAppRecentDomains
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(
@@ -2794,7 +2939,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
                                 Icon(Icons.Filled.ArrowDownward, contentDescription = null, tint = Mint, modifier = Modifier.size(13.dp))
                                 Text(uiText("DOWNLOAD"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                             }
-                            Text(ltrText("${metrics.topConsumerDownloadMbps.fmtMbps()} Mbps"), color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(ltrText("${shown.topConsumerDownloadMbps.fmtMbps()} Mbps"), color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                         Column(
                             Modifier.weight(1f).background(AppSurface, RoundedCornerShape(11.dp)).padding(10.dp),
@@ -2804,14 +2949,14 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
                                 Icon(Icons.Filled.ArrowUpward, contentDescription = null, tint = Blue, modifier = Modifier.size(13.dp))
                                 Text(uiText("UPLOAD"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                             }
-                            Text(ltrText("${metrics.topConsumerUploadMbps.fmtMbps()} Mbps"), color = Blue, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(ltrText("${shown.topConsumerUploadMbps.fmtMbps()} Mbps"), color = Blue, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                         Column(
                             Modifier.weight(1f).background(AppSurface, RoundedCornerShape(11.dp)).padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(uiText("SHARE"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-                            Text(ltrText(String.format(java.util.Locale.US, "%.1f%%", metrics.topConsumerSharePercent)),
+                            Text(ltrText(String.format(java.util.Locale.US, "%.1f%%", shown.topConsumerSharePercent)),
                                 color = Ink,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
@@ -2829,7 +2974,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
                         Text(uiText("DOWNLOAD"), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(3.dp))
-                    Text(ltrText("${metrics.downloadMbps.fmtMbps()} Mbps"), color = Mint, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(ltrText("${shown.downloadMbps.fmtMbps()} Mbps"), color = Mint, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
                 Column(Modifier.weight(1f).background(AppSurfaceAlt, RoundedCornerShape(14.dp)).padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2837,7 +2982,7 @@ private fun LiveTrafficCard(metrics: LiveTrafficMetrics) {
                         Text(uiText("UPLOAD"), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(3.dp))
-                    Text(ltrText("${metrics.uploadMbps.fmtMbps()} Mbps"), color = Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(ltrText("${shown.uploadMbps.fmtMbps()} Mbps"), color = Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
             Text(uiText("Speed values use the server's latest measured counter sample."),
@@ -2987,9 +3132,40 @@ private fun DailyUsageCard(todayUsageGb: Double, onClick: () -> Unit) {
     }
 }
 
+
+@Composable
+private fun InterfaceScopeSwitch(isLan: Boolean, onScopeChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .background(AppSurfaceAlt, RoundedCornerShape(11.dp))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        listOf(false, true).forEach { lan ->
+            val selected = isLan == lan
+            Surface(
+                modifier = Modifier.weight(1f).clickable { onScopeChange(lan) },
+                shape = RoundedCornerShape(8.dp),
+                color = if (selected) IconSurface else Color.Transparent
+            ) {
+                Box(Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        uiText(if (lan) "LAN" else "WAN"),
+                        color = if (selected) Ink else Muted,
+                        fontSize = 12.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun DailyUsageHistoryScreen(
     dailyItems: List<JSONObject>,
+    isLan: Boolean,
+    onScopeChange: (Boolean) -> Unit,
     loading: Boolean,
     selectedDate: String?,
     userDetails: List<JSONObject>,
@@ -3005,10 +3181,12 @@ private fun DailyUsageHistoryScreen(
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(uiText("Last 30 days"), color = Color(0xFFB8C5E2), fontSize = 13.sp)
                 Text(ltrText("${total30.fmt()} GB"), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                Text(uiText("Total traffic across all managed devices"), color = Color(0xFFB8C5E2), fontSize = 12.sp)
+                Text(uiText(if (isLan) "Total local traffic across all managed devices" else "Total traffic across all managed devices"), color = Color(0xFFB8C5E2), fontSize = 12.sp)
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
+        InterfaceScopeSwitch(isLan = isLan, onScopeChange = onScopeChange)
+        Spacer(Modifier.height(10.dp))
         Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(uiText("Daily usage"), color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -3046,7 +3224,7 @@ private fun DailyUsageHistoryScreen(
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(uiText("DAY BY DAY"), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text(uiText("Download + upload · Tap a day"), color = Muted, fontSize = 10.sp)
+            Text(uiText(if (isLan) "Local network download + upload · Tap a day" else "Download + upload · Tap a day"), color = Muted, fontSize = 10.sp)
         }
         Spacer(Modifier.height(6.dp))
         Column(verticalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
@@ -3093,7 +3271,7 @@ private fun DailyUsageHistoryScreen(
                     Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    Text(uiText("Each user's download, upload and total for this day."), color = Muted, fontSize = 12.sp)
+                    Text(uiText(if (isLan) "Each user's local network download, upload and total for this day." else "Each user's download, upload and total for this day."), color = Muted, fontSize = 12.sp)
                     when {
                         detailsLoading -> Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator()
