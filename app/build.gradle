@@ -12,19 +12,18 @@ android {
         applicationId 'com.ahmed.quotamanager.nativeapp'
         minSdk 23
         targetSdk 34
-        versionCode 18
-        versionName '3.5.0-redfield'
+        versionCode 19
+        versionName '3.6.0-redfield'
     }
 
+    // Fixed project signing key, matching the Quota app's stable-update approach.
+    // Keep this repository private: the keystore is stored at signing/redfield-debug.keystore.
     signingConfigs {
-        release {
-            def releaseStorePath = System.getenv("REDFIELD_KEYSTORE_PATH")
-            if (releaseStorePath != null && !releaseStorePath.isEmpty()) {
-                storeFile file(releaseStorePath)
-                storePassword System.getenv("REDFIELD_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("REDFIELD_KEY_ALIAS")
-                keyPassword System.getenv("REDFIELD_KEY_PASSWORD")
-            }
+        debug {
+            storeFile rootProject.file("signing/redfield-debug.keystore")
+            storePassword 'LmmXbjm1llDfnf3k3Vum35xti1dBMy88'
+            keyAlias 'redfield-release'
+            keyPassword 'LmmXbjm1llDfnf3k3Vum35xti1dBMy88'
         }
     }
 
@@ -32,12 +31,11 @@ android {
         debug {
             applicationIdSuffix '.debug'
             versionNameSuffix '-debug'
+            signingConfig signingConfigs.debug
         }
         release {
             minifyEnabled false
-            if (System.getenv("REDFIELD_KEYSTORE_PATH") != null) {
-                signingConfig signingConfigs.release
-            }
+            signingConfig signingConfigs.debug
         }
     }
     compileOptions {

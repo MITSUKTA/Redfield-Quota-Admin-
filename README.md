@@ -33,3 +33,7 @@ Download the `redfield-native-apk` artifact from a successful Actions run, extra
 ## Network and security
 
 The app connects to the configured Quota Manager gateway API and does not bundle the server database or backend. HTTP is permitted for a trusted private LAN only; do not expose the admin endpoint directly to the public internet. Saved credentials use Android Keystore-backed AES-GCM encryption.
+
+## Stable Android updates
+
+Redfield Android builds use a fixed project signing key from `signing/redfield-debug.keystore`, matching the Quota app workflow. The repository must remain private. The first APK signed with this key replaces the earlier temporary-debug-signed APK once; subsequent builds install over the app without uninstalling.
