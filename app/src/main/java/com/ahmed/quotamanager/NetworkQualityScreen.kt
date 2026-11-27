@@ -468,9 +468,13 @@ private fun NqChart(rows: List<JSONObject>) {
     val average = points.map { it.optDouble("latency_ms", 0.0).toFloat() }
     val p95 = points.map { it.optDouble("p95_ms", it.optDouble("latency_ms", 0.0)).toFloat() }
     val maximum = maxOf(10f, (average + p95).maxOrNull() ?: 10f) * 1.15f
+    // Read theme colors in the composable scope. Canvas drawing callbacks are not composable.
+    val chartBackground = MaterialTheme.colorScheme.surfaceVariant
+    val chartGrid = MaterialTheme.colorScheme.outlineVariant
+    val averageColor = MaterialTheme.colorScheme.primary
     Canvas(
         Modifier.fillMaxWidth().height(170.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
+            .background(chartBackground, RoundedCornerShape(14.dp))
             .padding(10.dp)
     ) {
         fun drawSeries(values: List<Float>, color: Color) {
@@ -485,10 +489,10 @@ private fun NqChart(rows: List<JSONObject>) {
         }
         for (index in 1..3) {
             val y = size.height * index / 4f
-            drawLine(MaterialTheme.colorScheme.outlineVariant, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+            drawLine(chartGrid, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
         }
         drawSeries(p95, Color(0xFF32B68A))
-        drawSeries(average, MaterialTheme.colorScheme.primary)
+        drawSeries(average, averageColor)
     }
 }
 
