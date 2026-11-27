@@ -413,7 +413,6 @@ internal fun NetworkQualityScreen(
 }
 
 @Composable
-private fun NqMessage(@Composable
 private fun NqStyledDropdown(
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
@@ -424,6 +423,7 @@ private fun NqStyledDropdown(
     enabled: Boolean = true
 ) {
     val scheme = MaterialTheme.colorScheme
+    val menuShape = RoundedCornerShape(14.dp)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, color = scheme.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.Medium)
         Box {
@@ -431,11 +431,15 @@ private fun NqStyledDropdown(
                 onClick = { if (enabled) onExpandedChange(true) },
                 enabled = enabled,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = menuShape,
                 color = scheme.surfaceVariant,
                 border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant)
             ) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 15.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(selected, Modifier.weight(1f), color = scheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Icon(Icons.Filled.ExpandMore, contentDescription = null, tint = scheme.primary)
                 }
@@ -443,24 +447,38 @@ private fun NqStyledDropdown(
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { onExpandedChange(false) },
-                shape = RoundedCornerShape(14.dp),
-                containerColor = scheme.surfaceVariant,
-                tonalElevation = 0.dp,
-                shadowElevation = 12.dp,
-                border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant)
+                modifier = Modifier
             ) {
-                options.forEach { option ->
-                    val isSelected = option == selected
-                    DropdownMenuItem(
-                        text = { Text(option, color = if (isSelected) scheme.primary else scheme.onSurface, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium) },
-                        onClick = { onSelect(option) },
-                        modifier = Modifier.background(if (isSelected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
-                    )
+                Surface(
+                    shape = menuShape,
+                    color = scheme.surfaceVariant,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant),
+                    shadowElevation = 10.dp
+                ) {
+                    Column {
+                        options.forEach { option ->
+                            val isSelected = option == selected
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        option,
+                                        color = if (isSelected) scheme.primary else scheme.onSurface,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                },
+                                onClick = { onSelect(option) },
+                                modifier = Modifier.background(
+                                    if (isSelected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent
+                                )
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
+
 @Composable
 private fun NqMessage(message: String, isError: Boolean, isArabic: Boolean) {
     val color = if (isError) Color(0xFFE45D6C) else Color(0xFF32B68A)
