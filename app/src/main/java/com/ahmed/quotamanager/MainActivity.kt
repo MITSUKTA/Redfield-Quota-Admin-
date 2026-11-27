@@ -1053,6 +1053,14 @@ class MainActivity : ComponentActivity() {
     private var wanMessage by mutableStateOf<String?>(null)
     private var wanMessageIsError by mutableStateOf(false)
     private var wanPppoeTest by mutableStateOf<JSONObject?>(null)
+    private var networkQualityStatus by mutableStateOf(JSONObject())
+    private var networkQualitySettings by mutableStateOf(JSONObject())
+    private var networkQualityHistory by mutableStateOf(emptyList<JSONObject>())
+    private var networkQualityResult by mutableStateOf<JSONObject?>(null)
+    private var networkQualityLoading by mutableStateOf(false)
+    private var networkQualityBusy by mutableStateOf(false)
+    private var networkQualityMessage by mutableStateOf<String?>(null)
+    private var networkQualityMessageIsError by mutableStateOf(false)
     private var liveTraffic by mutableStateOf(LiveTrafficMetrics())
     // Daily totals from /api/usage/daily are the canonical GB source for every screen.
     private var canonicalTodayUsageGb: Double? = null
@@ -1202,6 +1210,18 @@ class MainActivity : ComponentActivity() {
                         onRebootRouter = ::rebootPhysicalRouter,
                         onSaveRouterDsl = ::saveRouterDsl,
                         onRefreshRouterDsl = ::refreshRouterDsl,
+                        networkQualityStatus = networkQualityStatus,
+                        networkQualitySettings = networkQualitySettings,
+                        networkQualityHistory = networkQualityHistory,
+                        networkQualityResult = networkQualityResult,
+                        networkQualityLoading = networkQualityLoading,
+                        networkQualityBusy = networkQualityBusy,
+                        networkQualityMessage = networkQualityMessage,
+                        networkQualityMessageIsError = networkQualityMessageIsError,
+                        onRefreshNetworkQuality = ::loadNetworkQuality,
+                        onRunNetworkQualityTest = ::runNetworkQualityTest,
+                        onRunNetworkQualityMonitor = ::runNetworkQualityMonitor,
+                        onSaveNetworkQualitySettings = ::saveNetworkQualitySettings,
                         busy = busy,
                         errorMessage = errorMessage,
                         infoMessage = infoMessage,
@@ -1602,6 +1622,7 @@ class MainActivity : ComponentActivity() {
             AppScreen.Analytics -> loadAnalytics()
             AppScreen.PortalAccounts -> loadPortalAccounts()
             AppScreen.WAN -> loadWan()
+            AppScreen.NetworkQuality -> loadNetworkQuality()
             AppScreen.Overview, AppScreen.Devices, AppScreen.Users, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings -> refreshData()
             AppScreen.Themes -> Unit
         }
@@ -1622,6 +1643,7 @@ class MainActivity : ComponentActivity() {
             AppScreen.UserHistory -> loadUserHistory()
             AppScreen.Analytics -> loadAnalytics()
             AppScreen.WAN -> loadWan()
+            AppScreen.NetworkQuality -> loadNetworkQuality()
             AppScreen.Overview, AppScreen.Devices, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.DNS, AppScreen.Network, AppScreen.More, AppScreen.Settings, AppScreen.Themes -> Unit
         }
     }
@@ -1867,6 +1889,9 @@ class MainActivity : ComponentActivity() {
                 users = d.optJSONArray("users").toObjectList()
                 applyDailyUsagePayload(api.getObject("/api/usage/daily?days=30"))
             }
+            AppScreen.NetworkQuality -> {
+                refreshNetworkQualityData()
+            }
             AppScreen.WAN -> {
                 wanStatus = api.getObject("/api/wan")
                 routerDslStatus = try {
@@ -1876,7 +1901,109 @@ class MainActivity : ComponentActivity() {
                     JSONObject().put("enabled", false).put("configured", false).put("state", "unavailable")
                 }
             }
+            AppScreen.NetworkQuality -> refreshNetworkQualityData()
             AppScreen.More, AppScreen.Settings, AppScreen.Themes, AppScreen.Analytics -> Unit
+        }
+    }
+
+    private suspend fun refreshNetworkQualityData() {
+        networkQualityStatus = api.getObject("/api/network-quality/admin/status")
+        networkQualitySettings = api.getObject("/api/network-quality/settings")
+        val historyPayload = api.getObject("/api/network-quality/history?hours=24")
+        networkQualityHistory = historyPayload.optJSONArray("items").toObjectList()
+    }
+
+    private fun loadNetworkQuality() {
+        lifecycleScope.launch {
+            networkQualityLoading = true
+            networkQualityMessage = null
+            networkQualityMessageIsError = false
+            try {
+                refreshNetworkQualityData()
+                networkQualityResult = null
+            } catch (e: Exception) {
+                handleAuthError(e)
+                networkQualityMessage = e.message ?: "Could not load Network Quality data."
+                networkQualityMessageIsError = true
+            } finally {
+                networkQualityLoading = false
+            }
+        }
+    }
+
+    private fun runNetworkQualityTest(mode: String, gameId: String = "pubg_mobile") {
+        if (networkQualityBusy) return
+        lifecycleScope.launch {
+            networkQualityBusy = true
+            networkQualityMessage = null
+            networkQualityMessageIsError = false
+            try {
+                val body = JSONObject().put("mode", mode)
+                if (mode == "gaming") body.put("game_id", gameId)
+                networkQualityResult = api.postObject(
+                    "/api/network-quality/test", body, mapOf("X-QM-CSRF" to "1")
+                )
+                networkQualityStatus = api.getObject("/api/network-quality/admin/status")
+                if (mode == "general") {
+                    val payload = api.getObject("/api/network-quality/history?hours=24")
+                    networkQualityHistory = payload.optJSONArray("items").toObjectList()
+                }
+                networkQualityMessage = if (mode == "general") {
+                    "General diagnostics completed and saved to history."
+                } else {
+                    "Game connectivity test completed."
+                }
+            } catch (e: Exception) {
+                handleAuthError(e)
+                networkQualityMessage = e.message ?: "Network Quality test failed."
+                networkQualityMessageIsError = true
+            } finally {
+                networkQualityBusy = false
+            }
+        }
+    }
+
+    private fun runNetworkQualityMonitor() {
+        if (networkQualityBusy) return
+        lifecycleScope.launch {
+            networkQualityBusy = true
+            networkQualityMessage = null
+            networkQualityMessageIsError = false
+            try {
+                val result = api.postObject(
+                    "/api/network-quality/monitor/run", JSONObject(), mapOf("X-QM-CSRF" to "1")
+                )
+                refreshNetworkQualityData()
+                networkQualityMessage = "Monitoring cycle completed: " + result.optInt("reachable") + "/" + result.optInt("total") + " targets reachable."
+            } catch (e: Exception) {
+                handleAuthError(e)
+                networkQualityMessage = e.message ?: "Could not run a monitoring cycle."
+                networkQualityMessageIsError = true
+            } finally {
+                networkQualityBusy = false
+            }
+        }
+    }
+
+    private fun saveNetworkQualitySettings(body: JSONObject) {
+        if (networkQualityBusy) return
+        lifecycleScope.launch {
+            networkQualityBusy = true
+            networkQualityMessage = null
+            networkQualityMessageIsError = false
+            try {
+                networkQualitySettings = api.postObject(
+                    "/api/network-quality/settings", body, mapOf("X-QM-CSRF" to "1")
+                )
+                networkQualityStatus = api.getObject("/api/network-quality/admin/status")
+                networkQualityMessage = "Network Quality settings saved."
+            } catch (e: Exception) {
+                handleAuthError(e)
+                networkQualityMessage = e.message ?: "Could not save Network Quality settings."
+                networkQualityMessageIsError = true
+            } finally {
+                networkQualityBusy = false
+            }
         }
     }
 
@@ -2146,7 +2273,7 @@ class MainActivity : ComponentActivity() {
 }
 private enum class AppScreen {
     Overview, UserHistory, DailyUsageHistory, Devices, DeviceSettings, Users, UserSettings,
-    DNS, PortalAccounts, More, Analytics, Themes, Network, WAN, Firewall, Logs, Settings;
+    DNS, PortalAccounts, More, Analytics, Themes, Network, WAN, Firewall, Logs, Settings, NetworkQuality;
 
     val label: String
         get() = if (appArabicLanguageState.value) when (this) {
@@ -2167,6 +2294,7 @@ private enum class AppScreen {
             Firewall -> "جدار الحماية"
             Logs -> "سجلات النظام"
             Settings -> "الإعدادات"
+            NetworkQuality -> "جودة الإنترنت"
         } else when (this) {
             Overview -> "Overview"
             UserHistory -> "History"
@@ -2185,6 +2313,7 @@ private enum class AppScreen {
             Firewall -> "Firewall"
             Logs -> "System Logs"
             Settings -> "Settings"
+            NetworkQuality -> "Network Quality"
         }
 }
 
@@ -2314,20 +2443,20 @@ private class ApiClient(private val sessionStore: SessionStore, base: String) {
 
     suspend fun getObject(path: String): JSONObject = JSONObject(request("GET", path, null))
     suspend fun getArray(path: String): JSONArray = JSONArray(request("GET", path, null))
-    suspend fun postObject(path: String, body: JSONObject): JSONObject = JSONObject(request("POST", path, body.toString()))
+    suspend fun postObject(path: String, body: JSONObject, headers: Map<String, String> = emptyMap()): JSONObject = JSONObject(request("POST", path, body.toString(), headers))
     suspend fun patchObject(path: String, body: JSONObject): JSONObject = JSONObject(request("PATCH", path, body.toString()))
     suspend fun deleteObject(path: String): JSONObject = JSONObject(request("DELETE", path, null))
 
     private val reauthLock = Any()
 
-    private suspend fun request(method: String, path: String, body: String?): String = withContext(Dispatchers.IO) {
+    private suspend fun request(method: String, path: String, body: String?, headers: Map<String, String> = emptyMap()): String = withContext(Dispatchers.IO) {
         val tokenBefore = sessionStore.sessionToken()
         try {
-            requestOnce(method, path, body)
+            requestOnce(method, path, body, headers)
         } catch (e: ApiException) {
             if (e.statusCode != 401 || path.substringBefore('?') == "/api/login") throw e
             if (silentlyReauthenticate(tokenBefore)) {
-                requestOnce(method, path, body)
+                requestOnce(method, path, body, headers)
             } else {
                 throw e
             }
@@ -2361,10 +2490,11 @@ private class ApiClient(private val sessionStore: SessionStore, base: String) {
         }
     }
 
-    private fun requestOnce(method: String, path: String, body: String?): String {
+    private fun requestOnce(method: String, path: String, body: String?, headers: Map<String, String> = emptyMap()): String {
         val normalizedBase = normalizeServerUrl(baseUrl)
         val url = normalizedBase.trimEnd('/') + path
         val builder = Request.Builder().url(url)
+        headers.forEach { (name, value) -> builder.header(name, value) }
         when (method) {
             "GET" -> builder.get()
             "POST" -> builder.post((body ?: "{}").toRequestBody(JsonMediaType))
@@ -2547,6 +2677,18 @@ private fun MainShell(
     wanMessage: String?,
     wanMessageIsError: Boolean,
     wanPppoeTest: JSONObject?,
+    networkQualityStatus: JSONObject,
+    networkQualitySettings: JSONObject,
+    networkQualityHistory: List<JSONObject>,
+    networkQualityResult: JSONObject?,
+    networkQualityLoading: Boolean,
+    networkQualityBusy: Boolean,
+    networkQualityMessage: String?,
+    networkQualityMessageIsError: Boolean,
+    onRefreshNetworkQuality: () -> Unit,
+    onRunNetworkQualityTest: (String, String) -> Unit,
+    onRunNetworkQualityMonitor: () -> Unit,
+    onSaveNetworkQualitySettings: (JSONObject) -> Unit,
     onRefreshWan: () -> Unit,
     onApplyWan: (JSONObject) -> Unit,
     onTestPppoe: (JSONObject) -> Unit,
@@ -2575,7 +2717,7 @@ private fun MainShell(
 ) {
     val selectedUser = users.firstOrNull { it.optInt("id") == selectedUserId }
     val selectedDevice = devices.firstOrNull { it.optInt("id") == selectedDeviceId }
-    BackHandler(enabled = selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.Analytics, AppScreen.DNS, AppScreen.Network, AppScreen.WAN, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
+    BackHandler(enabled = selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.Analytics, AppScreen.DNS, AppScreen.Network, AppScreen.NetworkQuality, AppScreen.WAN, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
         onNavigate(when (selected) {
             AppScreen.UserHistory -> AppScreen.More
             AppScreen.DailyUsageHistory -> AppScreen.Overview
@@ -2612,7 +2754,7 @@ private fun MainShell(
                     }
                 },
                 navigationIcon = {
-                    if (selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.Analytics, AppScreen.DNS, AppScreen.Network, AppScreen.WAN, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
+                    if (selected in setOf(AppScreen.UserHistory, AppScreen.DailyUsageHistory, AppScreen.Analytics, AppScreen.DNS, AppScreen.Network, AppScreen.NetworkQuality, AppScreen.WAN, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.UserSettings, AppScreen.DeviceSettings, AppScreen.PortalAccounts, AppScreen.Themes)) {
                         IconButton(onClick = { onNavigate(when (selected) {
                             AppScreen.UserHistory -> AppScreen.More
                             AppScreen.DailyUsageHistory -> AppScreen.Overview
@@ -2646,7 +2788,7 @@ private fun MainShell(
             ) {
                 listOf(AppScreen.Overview, AppScreen.Users, AppScreen.Devices, AppScreen.WAN, AppScreen.More).forEach { destination ->
                     NavigationBarItem(
-                        selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || (selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.UserHistory, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.PortalAccounts, AppScreen.Themes, AppScreen.Analytics) && destination == AppScreen.More),
+                        selected = selected == destination || (selected == AppScreen.DailyUsageHistory && destination == AppScreen.Overview) || (selected == AppScreen.UserSettings && destination == AppScreen.Users) || (selected == AppScreen.DeviceSettings && destination == AppScreen.Devices) || (selected in setOf(AppScreen.DNS, AppScreen.Network, AppScreen.NetworkQuality, AppScreen.UserHistory, AppScreen.Firewall, AppScreen.Logs, AppScreen.Settings, AppScreen.PortalAccounts, AppScreen.Themes, AppScreen.Analytics) && destination == AppScreen.More),
                         onClick = { onNavigate(destination) },
                         icon = { Icon(destination.icon(), contentDescription = destination.label) },
                         label = { Text(destination.label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
@@ -2719,6 +2861,21 @@ private fun MainShell(
                     AppScreen.UserSettings -> if (selectedUser != null) UserSettingsScreen(selectedUser, busy, onAction, onNavigate, onOpenDeviceSettings) else EmptyState("User not found", "Refresh the user list and try again.")
                     AppScreen.DNS -> DnsScreen(dnsRules, busy, onAction)
                     AppScreen.Network -> NetworkScreen(network, busy, onSaveNetwork)
+                    AppScreen.NetworkQuality -> NetworkQualityScreen(
+                        status = networkQualityStatus,
+                        settings = networkQualitySettings,
+                        history = networkQualityHistory,
+                        result = networkQualityResult,
+                        loading = networkQualityLoading,
+                        busy = networkQualityBusy,
+                        message = networkQualityMessage,
+                        messageIsError = networkQualityMessageIsError,
+                        isArabic = isArabic,
+                        onRefresh = onRefreshNetworkQuality,
+                        onRunTest = onRunNetworkQualityTest,
+                        onRunMonitor = onRunNetworkQualityMonitor,
+                        onSaveSettings = onSaveNetworkQualitySettings
+                    )
                     AppScreen.WAN -> WanScreen(
                         wanStatus = wanStatus,
                         isArabic = isArabic,
@@ -2764,6 +2921,7 @@ private fun AppScreen.icon() = when (this) {
     AppScreen.More -> Icons.Filled.MoreHoriz
     AppScreen.Themes -> Icons.Filled.Palette
     AppScreen.Network -> Icons.Filled.Speed
+    AppScreen.NetworkQuality -> Icons.Filled.Speed
     AppScreen.WAN -> Icons.Filled.Router
     AppScreen.Firewall -> Icons.Filled.Shield
     AppScreen.Logs -> Icons.Filled.History
@@ -4789,6 +4947,7 @@ private fun MoreScreen(onNavigate: (AppScreen) -> Unit, onLogout: () -> Unit) {
         QuickAction("User history", "View browsing and app activity by user", Icons.Filled.History) { onNavigate(AppScreen.UserHistory) }
         QuickAction("DNS rules", "Review and manage domain filters", Icons.Filled.Dns) { onNavigate(AppScreen.DNS) }
         QuickAction("Network configuration", "Bandwidth shaping and routing", Icons.Filled.Speed) { onNavigate(AppScreen.Network) }
+        QuickAction("Network quality", "Ping, stability, diagnostics and history", Icons.Filled.Speed) { onNavigate(AppScreen.NetworkQuality) }
         QuickAction("Firewall", "Status, recent events and temporary IP bans", Icons.Filled.Shield) { onNavigate(AppScreen.Firewall) }
         QuickAction("System logs", "Review recent server events", Icons.Filled.History) { onNavigate(AppScreen.Logs) }
         QuickAction("Quota accounts", "Create and manage read-only customer app logins", Icons.Filled.People) { onNavigate(AppScreen.PortalAccounts) }

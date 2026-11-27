@@ -12,6 +12,8 @@ Native Kotlin + Jetpack Compose client for the Quota Manager gateway API.
 
 ## Screens
 
+- Network Quality: live Ping/P95/jitter/packet-loss status, general and game tests, manual monitoring cycle, worker health, monitoring settings, target readings, 24-hour history, state events and latency trend.
+
 - Overview: monthly quota, remaining allowance, daily usage and live managed-device traffic.
 - Users and Devices: account/device policy, quotas, speed limits and connection controls.
 - WAN: router/PPPoE/DSL state and existing router controls.
