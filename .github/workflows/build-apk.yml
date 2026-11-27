@@ -17,6 +17,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      REDFIELD_KEYSTORE_BASE64: ${{ secrets.REDFIELD_KEYSTORE_BASE64 }}
     steps:
       - name: Check out project
         uses: actions/checkout@v4
@@ -38,21 +40,61 @@ jobs:
       - name: Install Android platform and build tools
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
+      - name: Configure persistent release signing
+        if: ${{ env.REDFIELD_KEYSTORE_BASE64 != '' }}
+        env:
+          REDFIELD_KEYSTORE_BASE64: ${{ secrets.REDFIELD_KEYSTORE_BASE64 }}
+          REDFIELD_KEYSTORE_PASSWORD: ${{ secrets.REDFIELD_KEYSTORE_PASSWORD }}
+          REDFIELD_KEY_ALIAS: ${{ secrets.REDFIELD_KEY_ALIAS }}
+          REDFIELD_KEY_PASSWORD: ${{ secrets.REDFIELD_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          echo "$REDFIELD_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/redfield-release.jks"
+          chmod 600 "$RUNNER_TEMP/redfield-release.jks"
+          echo "REDFIELD_KEYSTORE_PATH=$RUNNER_TEMP/redfield-release.jks" >> "$GITHUB_ENV"
+          echo "REDFIELD_KEYSTORE_PASSWORD=$REDFIELD_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "REDFIELD_KEY_ALIAS=$REDFIELD_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "REDFIELD_KEY_PASSWORD=$REDFIELD_KEY_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        if: ${{ env.REDFIELD_KEYSTORE_BASE64 != '' }}
+        run: gradle --no-daemon assembleRelease
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
       # Actions artifact storage is currently full for this repository.
       # Store downloadable APKs as GitHub Release assets instead. GitHub Releases
       # have a separate quota model and allow files up to 2 GiB.
-      - name: Publish APK release asset
-        if: github.ref == 'refs/heads/main'
+      - name: Publish stable signed APK
+        if: github.ref == 'refs/heads/main' && env.REDFIELD_KEYSTORE_BASE64 != ''
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3
         with:
           tag_name: redfield-native-build-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Redfield Native APK - Build ${{ github.run_number }}
+          name: Redfield Native APK - Build ${{ github.run_number }} (Stable Signed)
           body: |
-            Automated Android debug APK build.
+            Stable-signed Android release APK.
+
+            Application ID: com.ahmed.quotamanager.nativeapp
+            Version: 3.5.0-redfield
+            Signing certificate SHA-256: EF:97:6D:49:DF:C0:E8:75:36:00:56:9C:09:BB:1F:5C:F5:C8:6D:A8:0F:E0:2E:AB:D4:32:A2:81:3A:D0:82:92
+
+            Commit: ${{ github.sha }}
+            Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          prerelease: true
+          make_latest: false
+          files: app/build/outputs/apk/release/app-release.apk
+          fail_on_unmatched_files: true
+
+      - name: Publish debug APK (signing secrets not configured)
+        if: github.ref == 'refs/heads/main' && env.REDFIELD_KEYSTORE_BASE64 == ''
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3
+        with:
+          tag_name: redfield-native-build-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: Redfield Native APK - Build ${{ github.run_number }} (Debug)
+          body: |
+            Debug-only APK. Configure REDFIELD_KEYSTORE_* repository secrets to publish a stable-signed release.
 
             Commit: ${{ github.sha }}
             Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

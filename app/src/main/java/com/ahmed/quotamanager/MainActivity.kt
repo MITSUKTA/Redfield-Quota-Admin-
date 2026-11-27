@@ -1220,7 +1220,6 @@ class MainActivity : ComponentActivity() {
                         networkQualityMessageIsError = networkQualityMessageIsError,
                         onRefreshNetworkQuality = ::loadNetworkQuality,
                         onRunNetworkQualityTest = ::runNetworkQualityTest,
-                        onRunNetworkQualityMonitor = ::runNetworkQualityMonitor,
                         onSaveNetworkQualitySettings = ::saveNetworkQualitySettings,
                         busy = busy,
                         errorMessage = errorMessage,
@@ -1963,28 +1962,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun runNetworkQualityMonitor() {
-        if (networkQualityBusy) return
-        lifecycleScope.launch {
-            networkQualityBusy = true
-            networkQualityMessage = null
-            networkQualityMessageIsError = false
-            try {
-                val result = api.postObject(
-                    "/api/network-quality/monitor/run", JSONObject(), mapOf("X-QM-CSRF" to "1")
-                )
-                refreshNetworkQualityData()
-                networkQualityMessage = "Monitoring cycle completed: " + result.optInt("reachable") + "/" + result.optInt("total") + " targets reachable."
-            } catch (e: Exception) {
-                handleAuthError(e)
-                networkQualityMessage = e.message ?: "Could not run a monitoring cycle."
-                networkQualityMessageIsError = true
-            } finally {
-                networkQualityBusy = false
-            }
-        }
-    }
-
     private fun saveNetworkQualitySettings(body: JSONObject) {
         if (networkQualityBusy) return
         lifecycleScope.launch {
@@ -2687,7 +2664,6 @@ private fun MainShell(
     networkQualityMessageIsError: Boolean,
     onRefreshNetworkQuality: () -> Unit,
     onRunNetworkQualityTest: (String, String) -> Unit,
-    onRunNetworkQualityMonitor: () -> Unit,
     onSaveNetworkQualitySettings: (JSONObject) -> Unit,
     onRefreshWan: () -> Unit,
     onApplyWan: (JSONObject) -> Unit,
@@ -2873,7 +2849,6 @@ private fun MainShell(
                         isArabic = isArabic,
                         onRefresh = onRefreshNetworkQuality,
                         onRunTest = onRunNetworkQualityTest,
-                        onRunMonitor = onRunNetworkQualityMonitor,
                         onSaveSettings = onSaveNetworkQualitySettings
                     )
                     AppScreen.WAN -> WanScreen(

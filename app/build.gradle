@@ -12,10 +12,22 @@ android {
         applicationId 'com.ahmed.quotamanager.nativeapp'
         minSdk 23
         targetSdk 34
-        versionCode 17
-        versionName '3.4.0-redfield'
+        versionCode 18
+        versionName '3.5.0-redfield'
     }
 
+    buildTypes {
+    signingConfigs {
+        release {
+            def releaseStorePath = System.getenv("REDFIELD_KEYSTORE_PATH")
+            if (releaseStorePath != null && !releaseStorePath.isEmpty()) {
+                storeFile file(releaseStorePath)
+                storePassword System.getenv("REDFIELD_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("REDFIELD_KEY_ALIAS")
+                keyPassword System.getenv("REDFIELD_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         debug {
             applicationIdSuffix '.debug'
@@ -23,6 +35,9 @@ android {
         }
         release {
             minifyEnabled false
+            if (System.getenv("REDFIELD_KEYSTORE_PATH") != null) {
+                signingConfig signingConfigs.release
+            }
         }
     }
     compileOptions {

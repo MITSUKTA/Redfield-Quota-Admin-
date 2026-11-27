@@ -45,7 +45,6 @@ internal fun NetworkQualityScreen(
     isArabic: Boolean,
     onRefresh: () -> Unit,
     onRunTest: (String, String) -> Unit,
-    onRunMonitor: () -> Unit,
     onSaveSettings: (JSONObject) -> Unit
 ) {
     var gameId by remember { mutableStateOf("pubg_mobile") }
@@ -71,9 +70,21 @@ internal fun NetworkQualityScreen(
     val chartRows = history.filter { it.optBoolean("success") && it.has("latency_ms") }
         .sortedBy { it.optDouble("ts") }.takeLast(120)
     val state = status.optString("state", "unknown")
-    val stateColor = when (state) {
+    val averagePingMs = status.optDoubleOrNull("average_ms_recent")
+    val pingColor = when {
+        averagePingMs == null -> MaterialTheme.colorScheme.primary
+        averagePingMs > 150.0 -> Color(0xFFFF5C5C)
+        averagePingMs > 100.0 -> Color(0xFFFFBE46)
+        else -> Color(0xFF32B68A)
+    }
+    val visibleState = when {
+        averagePingMs != null && averagePingMs > 100.0 -> "unstable"
+        averagePingMs != null -> "stable"
+        else -> state
+    }
+    val stateColor = when (visibleState) {
         "stable" -> Color(0xFF32B68A)
-        "unstable" -> Color(0xFFE1A541)
+        "unstable" -> if (averagePingMs != null && averagePingMs > 150.0) Color(0xFFFF5C5C) else Color(0xFFFFBE46)
         "poor" -> Color(0xFFE45D6C)
         else -> MaterialTheme.colorScheme.outline
     }
@@ -113,10 +124,10 @@ internal fun NetworkQualityScreen(
         NqCard(t("Connection quality", "جودة الاتصال"), t("Live server-side measurements", "قياسات السيرفر الحالية")) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(t("Connection state", "حالة الاتصال"), color = muted, fontSize = 12.sp)
-                NqPill(nqStateLabel(state, isArabic), stateColor)
+                NqPill(nqStateLabel(visibleState, isArabic), stateColor)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NqMetric(t("Average Ping", "متوسط Ping"), nqMs(status.optDoubleOrNull("average_ms_recent")), Modifier.weight(1f), MaterialTheme.colorScheme.primary)
+                NqMetric(t("Average Ping", "متوسط Ping"), nqMs(averagePingMs), Modifier.weight(1f), pingColor)
                 NqMetric("P95", nqMs(status.optDoubleOrNull("p95_ms_recent")), Modifier.weight(1f), Color(0xFFE1A541))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -146,23 +157,22 @@ internal fun NetworkQualityScreen(
             Button(onClick = { onRunTest("general", gameId) }, enabled = !busy && !loading, modifier = Modifier.fillMaxWidth()) {
                 Text(t("Run general test", "بدء الفحص العام"))
             }
-            OutlinedButton(onClick = onRunMonitor, enabled = !busy && !loading, modifier = Modifier.fillMaxWidth()) {
-                Text(t("Run monitoring cycle now", "تشغيل دورة المراقبة الآن"))
-            }
         }
 
         NqCard(t("Game connectivity test", "اختبار اتصال الألعاب"), t("Check the game's public service endpoint", "اختبار الوصول إلى خادم الخدمة العامة للعبة")) {
             var gameExpanded by remember { mutableStateOf(false) }
-            Box {
-                OutlinedButton(onClick = { gameExpanded = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (gameId == "pubg_mobile") "PUBG Mobile" else "Free Fire", modifier = Modifier.weight(1f))
-                    Icon(Icons.Filled.ExpandMore, contentDescription = null)
-                }
-                DropdownMenu(expanded = gameExpanded, onDismissRequest = { gameExpanded = false }) {
-                    DropdownMenuItem(text = { Text("PUBG Mobile") }, onClick = { gameId = "pubg_mobile"; gameExpanded = false })
-                    DropdownMenuItem(text = { Text("Free Fire") }, onClick = { gameId = "free_fire"; gameExpanded = false })
-                }
-            }
+            NqStyledDropdown(
+                expanded = gameExpanded,
+                onExpandedChange = { gameExpanded = it },
+                selected = if (gameId == "pubg_mobile") "PUBG Mobile" else "Free Fire",
+                label = t("Select game", "اختر اللعبة"),
+                options = listOf("PUBG Mobile", "Free Fire"),
+                onSelect = { selected ->
+                    gameId = if (selected == "PUBG Mobile") "pubg_mobile" else "free_fire"
+                    gameExpanded = false
+                },
+                enabled = !busy
+            )
             Button(onClick = { onRunTest("gaming", gameId) }, enabled = !busy && !loading, modifier = Modifier.fillMaxWidth()) {
                 Text(t("Test selected game", "اختبار اللعبة المختارة"))
             }
@@ -206,20 +216,18 @@ internal fun NetworkQualityScreen(
             }
 
             var intervalExpanded by remember { mutableStateOf(false) }
-            Box {
-                OutlinedButton(onClick = { intervalExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(t("Interval", "الفاصل") + ": " + interval + " " + t("seconds", "ثانية"), modifier = Modifier.weight(1f))
-                    Icon(Icons.Filled.ExpandMore, null)
-                }
-                DropdownMenu(expanded = intervalExpanded, onDismissRequest = { intervalExpanded = false }) {
-                    listOf(30, 60, 120, 300, 900, 1800, 3600).forEach { seconds ->
-                        DropdownMenuItem(
-                            text = { Text(seconds.toString() + " " + t("seconds", "ثانية")) },
-                            onClick = { interval = seconds.toString(); intervalExpanded = false }
-                        )
-                    }
-                }
-            }
+            NqStyledDropdown(
+                expanded = intervalExpanded,
+                onExpandedChange = { intervalExpanded = it },
+                selected = interval + " " + t("seconds", "ثانية"),
+                label = t("Monitoring interval", "فاصل المراقبة"),
+                options = listOf(30, 60, 120, 300, 900, 1800, 3600).map { it.toString() + " " + t("seconds", "ثانية") },
+                onSelect = { selected ->
+                    interval = selected.substringBefore(" ").toIntOrNull()?.toString() ?: interval
+                    intervalExpanded = false
+                },
+                enabled = !busy
+            )
 
             OutlinedTextField(
                 value = iface, onValueChange = { iface = it }, modifier = Modifier.fillMaxWidth(),
@@ -405,6 +413,55 @@ internal fun NetworkQualityScreen(
 }
 
 @Composable
+private fun NqMessage(@Composable
+private fun NqStyledDropdown(
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    selected: String,
+    label: String,
+    options: List<String>,
+    onSelect: (String) -> Unit,
+    enabled: Boolean = true
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, color = scheme.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Box {
+            Surface(
+                onClick = { if (enabled) onExpandedChange(true) },
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = scheme.surfaceVariant,
+                border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant)
+            ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(selected, Modifier.weight(1f), color = scheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Icon(Icons.Filled.ExpandMore, contentDescription = null, tint = scheme.primary)
+                }
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { onExpandedChange(false) },
+                shape = RoundedCornerShape(14.dp),
+                containerColor = scheme.surfaceVariant,
+                tonalElevation = 0.dp,
+                shadowElevation = 12.dp,
+                border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant)
+            ) {
+                options.forEach { option ->
+                    val isSelected = option == selected
+                    DropdownMenuItem(
+                        text = { Text(option, color = if (isSelected) scheme.primary else scheme.onSurface, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium) },
+                        onClick = { onSelect(option) },
+                        modifier = Modifier.background(if (isSelected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+                    )
+                }
+            }
+        }
+    }
+}
+@Composable
 private fun NqMessage(message: String, isError: Boolean, isArabic: Boolean) {
     val color = if (isError) Color(0xFFE45D6C) else Color(0xFF32B68A)
     Surface(shape = RoundedCornerShape(12.dp), color = color.copy(alpha = .12f)) {
@@ -437,7 +494,7 @@ private fun NqMetric(title: String, value: String, modifier: Modifier, tint: Col
     ) {
         Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-            Text(value, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+            Text(value, color = tint, fontWeight = FontWeight.Bold, fontSize = 19.sp)
         }
     }
 }
