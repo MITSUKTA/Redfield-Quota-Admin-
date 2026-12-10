@@ -1059,7 +1059,6 @@ class MainActivity : ComponentActivity() {
     private var firewallLog by mutableStateOf(JSONObject())
     private var systemLogs by mutableStateOf(emptyList<String>())
     private var wanStatus by mutableStateOf(JSONObject())
-    private var wanPeak by mutableStateOf(JSONObject())
     private var routerDslStatus by mutableStateOf(JSONObject())
     private var autoRebootStatus by mutableStateOf(JSONObject())
     private var wanLoading by mutableStateOf(false)
@@ -1219,8 +1218,6 @@ class MainActivity : ComponentActivity() {
                         onTestPppoe = ::testPppoe,
                         onRenewWan = ::renewWanIp,
                         onSaveWanRenew = ::saveWanRenew,
-                        wanPeak = wanPeak,
-                        onSaveWanPeak = ::saveWanPeak,
                         onSaveWanAutoReboot = ::saveWanAutoReboot,
                         onApplyWanMtu = ::applyWanMtu,
                         onRebootRouter = ::rebootPhysicalRouter,
@@ -2011,12 +2008,6 @@ class MainActivity : ComponentActivity() {
             wanMessageIsError = false
             try {
                 wanStatus = api.getObject("/api/wan")
-                wanPeak = try {
-                    api.getObject("/api/network")
-                } catch (e: Exception) {
-                    if (e is ApiException && e.statusCode == 401) throw e
-                    JSONObject()
-                }
                 autoRebootStatus = try {
                     JSONObject(api.getObject("/api/wan/router/auto-reboot").toString())
                         .put("available", true)
@@ -2135,13 +2126,6 @@ class MainActivity : ComponentActivity() {
                 mode == "daily" -> "The gateway does not support a set renewal time yet. Update the gateway first."
                 else -> "Auto-renew saved: every " + result.optInt("minutes") + " minutes. Each redial briefly interrupts Internet."
             }
-        }
-    }
-
-    private fun saveWanPeak(body: JSONObject) {
-        runWanAction {
-            wanPeak = api.postObject("/api/network", body)
-            "Peak-hour limits saved."
         }
     }
 
@@ -2704,8 +2688,6 @@ private fun MainShell(
     onTestPppoe: (JSONObject) -> Unit,
     onRenewWan: () -> Unit,
     onSaveWanRenew: (Boolean, Int, String, String) -> Unit,
-    wanPeak: JSONObject,
-    onSaveWanPeak: (JSONObject) -> Unit,
     onSaveWanAutoReboot: (Boolean, Int) -> Unit,
     onApplyWanMtu: (Int) -> Unit,
     onRebootRouter: () -> Unit,
@@ -2901,8 +2883,6 @@ private fun MainShell(
                         onTestPppoe = onTestPppoe,
                         onRenewWan = onRenewWan,
                         onSaveRenew = onSaveWanRenew,
-                        peak = wanPeak,
-                        onSavePeak = onSaveWanPeak,
                         autoRebootStatus = autoRebootStatus,
                         onSaveAutoReboot = onSaveWanAutoReboot,
                         onApplyMtu = onApplyWanMtu,
@@ -4255,6 +4235,9 @@ private fun NetworkScreen(network: JSONObject, busy: Boolean, onSave: (JSONObjec
             }
             OutlinedTextField(lan, { lan = it }, modifier = Modifier.fillMaxWidth(), label = { Text(uiText("LAN rate Mbps")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
         }
+        if (network.has("peak_periods")) {
+            PeakLimitsCard(network, busy, onSave)
+        }
         SettingsCard("Network behavior", "These switches change gateway enforcement.") {
             SwitchRow("VPN sharing", "Route eligible client traffic through the configured tunnel", vpnShare, { vpnShare = it })
             HorizontalDivider(color = AppDivider)
@@ -5116,8 +5099,6 @@ private fun WanScreen(
     onTestPppoe: (JSONObject) -> Unit,
     onRenewWan: () -> Unit,
     onSaveRenew: (Boolean, Int, String, String) -> Unit,
-    peak: JSONObject,
-    onSavePeak: (JSONObject) -> Unit,
     autoRebootStatus: JSONObject,
     onSaveAutoReboot: (Boolean, Int) -> Unit,
     onApplyMtu: (Int) -> Unit,
@@ -5289,10 +5270,6 @@ private fun WanScreen(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = activeWan && !busy && (renewMode == "daily" || renewMinutes.toIntOrNull() != null)
             ) { Text(uiText("Save auto-renew")) }
-        }
-
-        if (peak.has("peak_periods")) {
-            WanPeakCard(peak, busy, onSavePeak)
         }
 
         WanSectionCard("PPPoE MTU / MRU", "MTU and MRU are changed together. Applying the value restarts quota-wan-ppp and briefly disconnects Internet.") {
@@ -5560,9 +5537,10 @@ private fun WanTimeButton(label: String, value: String, enabled: Boolean, modifi
 private data class PeakRow(val start: String, val end: String, val down: String, val up: String)
 
 @Composable
-private fun WanPeakCard(peak: JSONObject, busy: Boolean, onSave: (JSONObject) -> Unit) {
-    var enabled by remember(peak) { mutableStateOf(peak.optBoolean("peak_enabled")) }
-    var rows by remember(peak) {
+private fun PeakLimitsCard(peak: JSONObject, busy: Boolean, onSave: (JSONObject) -> Unit) {
+    val savedPeriods = peak.optJSONArray("peak_periods")?.toString()
+    var enabled by remember(peak.optBoolean("peak_enabled")) { mutableStateOf(peak.optBoolean("peak_enabled")) }
+    var rows by remember(savedPeriods) {
         val items = peak.optJSONArray("peak_periods")
         mutableStateOf((0 until (items?.length() ?: 0)).mapNotNull { index ->
             items?.optJSONObject(index)?.let {
@@ -5579,7 +5557,7 @@ private fun WanPeakCard(peak: JSONObject, busy: Boolean, onSave: (JSONObject) ->
             (it.up.ifBlank { "0" }.toDoubleOrNull() ?: -1.0) >= 0.0
     }
 
-    WanSectionCard("Peak-hour limits", "These speeds replace the line totals during the set times. 0 = unchanged.") {
+    SettingsCard("Peak-hour limits", "These speeds replace the line totals during the set times. 0 = unchanged.") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(uiText("Enable peak-hour limits"), color = Ink, modifier = Modifier.weight(1f))
             Switch(enabled, { enabled = it }, enabled = !busy)
