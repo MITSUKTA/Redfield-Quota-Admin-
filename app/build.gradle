@@ -12,8 +12,8 @@ android {
         applicationId 'com.ahmed.quotamanager.nativeapp'
         minSdk 23
         targetSdk 34
-        versionCode 19
-        versionName '3.6.0-redfield'
+        versionCode 20
+        versionName '3.7.0-redfield'
     }
 
     // Fixed project signing key, matching the Quota app's stable-update approach.

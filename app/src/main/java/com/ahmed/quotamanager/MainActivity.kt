@@ -622,6 +622,19 @@ private val arabicUiText: Map<String, String> = mapOf(
     "Auto-renew" to "تجديد تلقائي",
     "Renew every (minutes · min 5)" to "تجديد الاتصال كل (دقيقة · الحد الأدنى 5)",
     "Save auto-renew" to "احفظ إعدادات التجديد التلقائي",
+    "Every N minutes" to "كل عدد دقايق",
+    "Daily at a set time" to "كل يوم في ساعة ثابتة",
+    "Renewal time" to "ساعة التجديد",
+    "Peak-hour limits" to "حدود وقت الذروة",
+    "These speeds replace the line totals during the set times. 0 = unchanged." to "السرعات دي بتحل محل إجمالي الخط في الأوقات المحددة. 0 = من غير تغيير.",
+    "Enable peak-hour limits" to "تفعيل حدود الذروة",
+    "From" to "من",
+    "To" to "لحد",
+    "Remove period" to "امسح الفترة",
+    "Add period" to "إضافة فترة",
+    "Save peak limits" to "احفظ حدود الذروة",
+    "No periods yet" to "مفيش فترات لسه",
+    "Peak limits are active now" to "الذروة شغالة دلوقتي",
     "PPPoE MTU / MRU" to "إعدادات MTU / MRU للـPPPoE",
     "MTU and MRU are changed together. Applying the value restarts quota-wan-ppp and briefly disconnects Internet." to "MTU وMRU بيتغيروا مع بعض. تطبيق القيمة هيعيد تشغيل خدمة quota-wan-ppp وهيفصل النت لحظات.",
     "CURRENT MTU" to "MTU الحالي",
@@ -1046,6 +1059,7 @@ class MainActivity : ComponentActivity() {
     private var firewallLog by mutableStateOf(JSONObject())
     private var systemLogs by mutableStateOf(emptyList<String>())
     private var wanStatus by mutableStateOf(JSONObject())
+    private var wanPeak by mutableStateOf(JSONObject())
     private var routerDslStatus by mutableStateOf(JSONObject())
     private var autoRebootStatus by mutableStateOf(JSONObject())
     private var wanLoading by mutableStateOf(false)
@@ -1205,6 +1219,8 @@ class MainActivity : ComponentActivity() {
                         onTestPppoe = ::testPppoe,
                         onRenewWan = ::renewWanIp,
                         onSaveWanRenew = ::saveWanRenew,
+                        wanPeak = wanPeak,
+                        onSaveWanPeak = ::saveWanPeak,
                         onSaveWanAutoReboot = ::saveWanAutoReboot,
                         onApplyWanMtu = ::applyWanMtu,
                         onRebootRouter = ::rebootPhysicalRouter,
@@ -1995,6 +2011,12 @@ class MainActivity : ComponentActivity() {
             wanMessageIsError = false
             try {
                 wanStatus = api.getObject("/api/wan")
+                wanPeak = try {
+                    api.getObject("/api/network")
+                } catch (e: Exception) {
+                    if (e is ApiException && e.statusCode == 401) throw e
+                    JSONObject()
+                }
                 autoRebootStatus = try {
                     JSONObject(api.getObject("/api/wan/router/auto-reboot").toString())
                         .put("available", true)
@@ -2093,21 +2115,33 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun saveWanRenew(enabled: Boolean, minutes: Int) {
+    private fun saveWanRenew(enabled: Boolean, minutes: Int, mode: String, time: String) {
         runWanAction {
             val result = api.postObject(
                 "/api/wan/renew-config",
-                JSONObject().put("enabled", enabled).put("minutes", minutes)
+                JSONObject().put("enabled", enabled).put("minutes", minutes).put("mode", mode).put("time", time)
             )
+            val savedMode = result.optString("mode", "interval")
             wanStatus = JSONObject(wanStatus.toString())
                 .put("renew_enabled", result.optBoolean("enabled"))
                 .put("renew_minutes", result.optInt("minutes"))
                 .put("renew_last", result.optString("last"))
-            if (result.optBoolean("enabled")) {
-                "Auto-renew saved: every " + result.optInt("minutes") + " minutes. Each redial briefly interrupts Internet."
-            } else {
-                "Automatic public-IP renewal disabled."
+                .put("renew_mode", savedMode)
+                .put("renew_time", result.optString("time", time))
+                .put("renew_next", "")
+            when {
+                !result.optBoolean("enabled") -> "Automatic public-IP renewal disabled."
+                savedMode == "daily" -> "Auto-renew saved: daily at " + result.optString("time") + ". Each redial briefly interrupts Internet."
+                mode == "daily" -> "The gateway does not support a set renewal time yet. Update the gateway first."
+                else -> "Auto-renew saved: every " + result.optInt("minutes") + " minutes. Each redial briefly interrupts Internet."
             }
+        }
+    }
+
+    private fun saveWanPeak(body: JSONObject) {
+        runWanAction {
+            wanPeak = api.postObject("/api/network", body)
+            "Peak-hour limits saved."
         }
     }
 
@@ -2669,7 +2703,9 @@ private fun MainShell(
     onApplyWan: (JSONObject) -> Unit,
     onTestPppoe: (JSONObject) -> Unit,
     onRenewWan: () -> Unit,
-    onSaveWanRenew: (Boolean, Int) -> Unit,
+    onSaveWanRenew: (Boolean, Int, String, String) -> Unit,
+    wanPeak: JSONObject,
+    onSaveWanPeak: (JSONObject) -> Unit,
     onSaveWanAutoReboot: (Boolean, Int) -> Unit,
     onApplyWanMtu: (Int) -> Unit,
     onRebootRouter: () -> Unit,
@@ -2865,6 +2901,8 @@ private fun MainShell(
                         onTestPppoe = onTestPppoe,
                         onRenewWan = onRenewWan,
                         onSaveRenew = onSaveWanRenew,
+                        peak = wanPeak,
+                        onSavePeak = onSaveWanPeak,
                         autoRebootStatus = autoRebootStatus,
                         onSaveAutoReboot = onSaveWanAutoReboot,
                         onApplyMtu = onApplyWanMtu,
@@ -5077,7 +5115,9 @@ private fun WanScreen(
     onApplyWan: (JSONObject) -> Unit,
     onTestPppoe: (JSONObject) -> Unit,
     onRenewWan: () -> Unit,
-    onSaveRenew: (Boolean, Int) -> Unit,
+    onSaveRenew: (Boolean, Int, String, String) -> Unit,
+    peak: JSONObject,
+    onSavePeak: (JSONObject) -> Unit,
     autoRebootStatus: JSONObject,
     onSaveAutoReboot: (Boolean, Int) -> Unit,
     onApplyMtu: (Int) -> Unit,
@@ -5093,6 +5133,10 @@ private fun WanScreen(
     var wanIf by remember(wanStatus.optString("wan_if")) { mutableStateOf(wanStatus.optString("wan_if")) }
     var renewEnabled by remember(wanStatus.optBoolean("renew_enabled")) { mutableStateOf(wanStatus.optBoolean("renew_enabled")) }
     var renewMinutes by remember(wanStatus.optInt("renew_minutes")) { mutableStateOf(wanStatus.optInt("renew_minutes", 480).toString()) }
+    val serverMode = wanStatus.optString("renew_mode").ifBlank { "interval" }
+    val serverTime = wanStatus.optString("renew_time").ifBlank { "05:00" }
+    var renewMode by remember(serverMode) { mutableStateOf(serverMode) }
+    var renewTime by remember(serverTime) { mutableStateOf(serverTime) }
     var autoRebootEnabled by remember(autoRebootStatus.optBoolean("enabled")) { mutableStateOf(autoRebootStatus.optBoolean("enabled")) }
     var autoRebootMinutes by remember(autoRebootStatus.optInt("interval_minutes")) { mutableStateOf(autoRebootStatus.optInt("interval_minutes", 480).toString()) }
     val mtu = wanStatus.optJSONObject("mtu") ?: JSONObject()
@@ -5114,7 +5158,7 @@ private fun WanScreen(
     // Display-only clock based on the gateway renewal schedule; it never initiates a PPPoE redial.
     var countdownNow by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(activeWan, renewEnabled, autoRebootEnabled, wanStatus.optString("renew_last"),
-        wanStatus.optInt("renew_minutes"), autoRebootStatus.optString("next_run")) {
+        wanStatus.optInt("renew_minutes"), serverMode, serverTime, autoRebootStatus.optString("next_run")) {
         while (isActive) {
             countdownNow = System.currentTimeMillis()
             delay(1_000L)
@@ -5168,6 +5212,8 @@ private fun WanScreen(
                 linkUp = pppUp,
                 lastRenewed = wanStatus.optString("renew_last"),
                 intervalMinutes = wanStatus.optInt("renew_minutes", 480),
+                dailyTime = if (serverMode == "daily") serverTime else null,
+                dailyNext = wanStatus.optString("renew_next"),
                 nowMillis = countdownNow
             )
             WanAutoRebootCountdown(
@@ -5222,19 +5268,31 @@ private fun WanScreen(
                 Text(uiText("Auto-renew"), color = Ink, modifier = Modifier.weight(1f))
                 Switch(renewEnabled, { renewEnabled = it }, enabled = activeWan && !busy)
             }
-            OutlinedTextField(
-                value = renewMinutes,
-                onValueChange = { renewMinutes = it.filter(Char::isDigit).take(6) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(uiText("Renew every (minutes · min 5)")) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = renewMode != "daily", onClick = { renewMode = "interval" }, enabled = activeWan && !busy, label = { Text(uiText("Every N minutes")) })
+                FilterChip(selected = renewMode == "daily", onClick = { renewMode = "daily" }, enabled = activeWan && !busy, label = { Text(uiText("Daily at a set time")) })
+            }
+            if (renewMode == "daily") {
+                WanTimeButton("Renewal time", renewTime, activeWan && !busy, Modifier.fillMaxWidth()) { renewTime = it }
+            } else {
+                OutlinedTextField(
+                    value = renewMinutes,
+                    onValueChange = { renewMinutes = it.filter(Char::isDigit).take(6) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(uiText("Renew every (minutes · min 5)")) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+            }
             Button(
-                onClick = { onSaveRenew(renewEnabled, renewMinutes.toIntOrNull()?.coerceAtLeast(5) ?: 480) },
+                onClick = { onSaveRenew(renewEnabled, renewMinutes.toIntOrNull()?.coerceAtLeast(5) ?: 480, renewMode, renewTime) },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = activeWan && !busy && renewMinutes.toIntOrNull() != null
+                enabled = activeWan && !busy && (renewMode == "daily" || renewMinutes.toIntOrNull() != null)
             ) { Text(uiText("Save auto-renew")) }
+        }
+
+        if (peak.has("peak_periods")) {
+            WanPeakCard(peak, busy, onSavePeak)
         }
 
         WanSectionCard("PPPoE MTU / MRU", "MTU and MRU are changed together. Applying the value restarts quota-wan-ppp and briefly disconnects Internet.") {
@@ -5466,29 +5524,133 @@ private fun WanMetric(label: String, value: String, modifier: Modifier = Modifie
 }
 
 
+private fun nextDailyMillis(time: String, nowMillis: Long): Long? {
+    val parts = time.split(":")
+    val hour = parts.getOrNull(0)?.toIntOrNull() ?: return null
+    val minute = parts.getOrNull(1)?.toIntOrNull() ?: return null
+    val calendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Africa/Cairo"))
+    calendar.timeInMillis = nowMillis
+    calendar.set(java.util.Calendar.HOUR_OF_DAY, hour)
+    calendar.set(java.util.Calendar.MINUTE, minute)
+    calendar.set(java.util.Calendar.SECOND, 0)
+    calendar.set(java.util.Calendar.MILLISECOND, 0)
+    if (calendar.timeInMillis <= nowMillis) calendar.add(java.util.Calendar.DAY_OF_MONTH, 1)
+    return calendar.timeInMillis
+}
+
+@Composable
+private fun WanTimeButton(label: String, value: String, enabled: Boolean, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
+    val context = LocalContext.current
+    OutlinedButton(
+        onClick = {
+            val parts = value.split(":")
+            android.app.TimePickerDialog(
+                context,
+                { _, hour, minute -> onPick(String.format(java.util.Locale.US, "%02d:%02d", hour, minute)) },
+                parts.getOrNull(0)?.toIntOrNull() ?: 0,
+                parts.getOrNull(1)?.toIntOrNull() ?: 0,
+                true
+            ).show()
+        },
+        modifier = modifier,
+        enabled = enabled
+    ) { Text(uiText(label) + ": " + value) }
+}
+
+private data class PeakRow(val start: String, val end: String, val down: String, val up: String)
+
+@Composable
+private fun WanPeakCard(peak: JSONObject, busy: Boolean, onSave: (JSONObject) -> Unit) {
+    var enabled by remember(peak) { mutableStateOf(peak.optBoolean("peak_enabled")) }
+    var rows by remember(peak) {
+        val items = peak.optJSONArray("peak_periods")
+        mutableStateOf((0 until (items?.length() ?: 0)).mapNotNull { index ->
+            items?.optJSONObject(index)?.let {
+                PeakRow(it.optString("start"), it.optString("end"), it.optDouble("down", 0.0).toEditable(), it.optDouble("up", 0.0).toEditable())
+            }
+        })
+    }
+    fun update(index: Int, row: PeakRow) {
+        rows = rows.mapIndexed { i, old -> if (i == index) row else old }
+    }
+    val valid = rows.all {
+        it.start != it.end &&
+            (it.down.ifBlank { "0" }.toDoubleOrNull() ?: -1.0) >= 0.0 &&
+            (it.up.ifBlank { "0" }.toDoubleOrNull() ?: -1.0) >= 0.0
+    }
+
+    WanSectionCard("Peak-hour limits", "These speeds replace the line totals during the set times. 0 = unchanged.") {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(uiText("Enable peak-hour limits"), color = Ink, modifier = Modifier.weight(1f))
+            Switch(enabled, { enabled = it }, enabled = !busy)
+        }
+        if (peak.optJSONObject("peak_active") != null) {
+            Text(uiText("Peak limits are active now"), color = Amber, fontSize = 12.sp)
+        }
+        if (rows.isEmpty()) Text(uiText("No periods yet"), color = Muted, fontSize = 12.sp)
+        rows.forEachIndexed { index, row ->
+            HorizontalDivider(color = AppDivider)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WanTimeButton("From", row.start, !busy, Modifier.weight(1f)) { update(index, row.copy(start = it)) }
+                WanTimeButton("To", row.end, !busy, Modifier.weight(1f)) { update(index, row.copy(end = it)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(row.down, { update(index, row.copy(down = it)) }, modifier = Modifier.weight(1f), singleLine = true, label = { Text(uiText("Download Mbps")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                OutlinedTextField(row.up, { update(index, row.copy(up = it)) }, modifier = Modifier.weight(1f), singleLine = true, label = { Text(uiText("Upload Mbps")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            }
+            TextButton(onClick = { rows = rows.filterIndexed { i, _ -> i != index } }, enabled = !busy) { Text(uiText("Remove period")) }
+        }
+        OutlinedButton(onClick = { rows = rows + PeakRow("18:00", "00:00", "0", "0") }, modifier = Modifier.fillMaxWidth(), enabled = !busy && rows.size < 12) {
+            Text(uiText("Add period"))
+        }
+        Button(
+            onClick = {
+                val periods = org.json.JSONArray()
+                rows.forEach {
+                    periods.put(JSONObject().put("start", it.start).put("end", it.end)
+                        .put("down", it.down.ifBlank { "0" }.toDouble()).put("up", it.up.ifBlank { "0" }.toDouble()))
+                }
+                onSave(JSONObject().put("peak_enabled", enabled).put("peak_periods", periods))
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !busy && valid
+        ) { Text(uiText("Save peak limits")) }
+    }
+}
+
 @Composable
 private fun WanRenewCountdown(
     enabled: Boolean,
     linkUp: Boolean,
     lastRenewed: String,
     intervalMinutes: Int,
+    dailyTime: String?,
+    dailyNext: String,
     nowMillis: Long
 ) {
     val lastMillis = remember(lastRenewed) { parseTimestampMillis(lastRenewed) }
     val intervalMs = intervalMinutes.coerceAtLeast(5).toLong() * 60_000L
-    val remainingMs = lastMillis?.let { (it + intervalMs - nowMillis).coerceAtLeast(0L) }
+    // Daily mode counts to the gateway's next run; the interval mode counts from the last renewal.
+    val dailyTarget = dailyTime?.let { time ->
+        parseTimestampMillis(dailyNext)?.takeIf { it > nowMillis } ?: nextDailyMillis(time, nowMillis)
+    }
+    val remainingMs = if (dailyTime != null) {
+        dailyTarget?.let { (it - nowMillis).coerceAtLeast(0L) }
+    } else {
+        lastMillis?.let { (it + intervalMs - nowMillis).coerceAtLeast(0L) }
+    }
     val isDue = enabled && linkUp && remainingMs == 0L
     val label = when {
         !enabled -> "Auto-renew disabled"
         !linkUp -> "Paused · PPPoE offline"
-        lastMillis == null -> "Waiting for first renewal timestamp"
+        remainingMs == null -> "Waiting for first renewal timestamp"
         isDue -> "Renewal due · waiting for gateway"
         else -> "Next automatic renewal"
     }
     val value = when {
         !enabled -> "OFF"
         !linkUp -> "PAUSED"
-        lastMillis == null -> "—"
+        remainingMs == null -> "—"
         else -> {
             val totalSeconds = (remainingMs ?: 0L) / 1_000L
             val hours = totalSeconds / 3_600L
